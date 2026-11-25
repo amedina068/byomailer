@@ -96,7 +96,6 @@ const fromEditorHtml = (html: string): string => {
 const uploading = ref(false);
 const uploadError = ref<string | null>(null);
 const isLinkModalOpen = ref(false);
-const linkModalInitialUrl = ref('');
 const isGalleryModalOpen = ref(false);
 const isBlockModalOpen = ref(false);
 
@@ -212,26 +211,7 @@ defineExpose({
 });
 
 const openLinkModal = (): void => {
-    if (!editor.value || props.disabled) {
-        return;
-    }
-
-    const previousUrl = editor.value.getAttributes('link').href ?? '';
-    linkModalInitialUrl.value = previousUrl;
-    isLinkModalOpen.value = true;
-};
-
-const handleLinkConfirm = (url: string): void => {
-    if (!editor.value) {
-        return;
-    }
-
-    editor.value
-        .chain()
-        .focus()
-        .extendMarkRange('link')
-        .setLink({ href: url })
-        .run();
+    isLinkModalOpen.value = Boolean(editor.value) && !props.disabled;
 };
 
 const triggerImageUpload = (): void => {
@@ -604,9 +584,8 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
         <InsertLinkModal
             :is-open="isLinkModalOpen"
-            :initial-url="linkModalInitialUrl"
+            :editor="editor"
             @update:is-open="(open: boolean) => (isLinkModalOpen = open)"
-            @confirm="handleLinkConfirm"
         />
 
         <ImageGalleryModal
