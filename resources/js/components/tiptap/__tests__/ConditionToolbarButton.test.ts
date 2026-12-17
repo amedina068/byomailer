@@ -35,6 +35,8 @@ vi.mock('@/composables/useConditionOptions', () => ({
 }));
 
 const LABEL = 'Show only to…';
+const BLOCKED =
+    'This part of the email cannot be limited. Select whole paragraphs, or move the cursor out of the list.';
 const VIP =
     '[{&quot;connector&quot;:&quot;and&quot;,&quot;category&quot;:&quot;tags&quot;,&quot;mode&quot;:&quot;any&quot;,&quot;values&quot;:[&quot;vip&quot;]}]';
 
@@ -126,6 +128,7 @@ describe('ConditionToolbarButton', () => {
         await applyVip();
 
         expect(html).toContain(`<div data-bm-condition="${VIP}"><p style=`);
+        expect(document.activeElement).toBe(toolbarButton());
         expect(html.indexOf('Two')).toBeLessThan(html.indexOf('</div>'));
         expect(html.indexOf('Three')).toBeGreaterThan(html.indexOf('</div>'));
 
@@ -154,27 +157,19 @@ describe('ConditionToolbarButton', () => {
         );
     });
 
-    it('is pressed inside a section and not pressed outside it', async () => {
+    it('edits the section at the cursor, and is pressed only then', async () => {
         const editor = await mountEditor(
-            `<div data-bm-condition="${VIP}"><p>In</p></div><p>Out</p>`,
+            '<div data-bm-condition="{&quot;segment_id&quot;:3}"><p>In</p></div><p>Out</p>',
         );
         editor.commands.setTextSelection(3);
         await settle();
 
         expect(toolbarButton()!.getAttribute('aria-pressed')).toBe('true');
-
-        editor.commands.setTextSelection(editor.state.doc.content.size - 1);
-        await settle();
-
-        expect(toolbarButton()!.getAttribute('aria-pressed')).toBe('false');
-    });
-
-    it('updates the section that asked for the edit', async () => {
-        await mountEditor(
-            '<p>Before</p><div data-bm-condition="{&quot;segment_id&quot;:3}"><p>In</p></div>',
+        expect(toolbarButton()!.title).toBe(
+            'Edit who sees the section at the cursor.',
         );
 
-        button('Edit who sees this').click();
+        toolbarButton()!.click();
         await dialogOpens();
 
         expect(
@@ -190,6 +185,49 @@ describe('ConditionToolbarButton', () => {
             '<div data-bm-condition="{&quot;segment_id&quot;:4}">',
         );
         expect(html.match(/data-bm-condition/g)).toHaveLength(1);
+
+        editor.commands.setTextSelection({ from: 2, to: 4 });
+        await settle();
+
+        expect(toolbarButton()!.getAttribute('aria-pressed')).toBe('false');
+        expect(toolbarButton()!.title).toBe(
+            'Show the selected blocks only to some contacts.',
+        );
+
+        editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+        await settle();
+
+        expect(toolbarButton()!.getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('updates the section that asked for the edit', async () => {
+        await mountEditor(
+            '<p>Before</p><div data-bm-condition="{&quot;segment_id&quot;:3}"><p>In</p></div>',
+        );
+
+        const edit = button('Edit who sees this');
+        edit.focus();
+        edit.click();
+        await dialogOpens();
+
+        expect(
+            document.querySelector<HTMLSelectElement>('#condition-segment')!
+                .value,
+        ).toBe('3');
+
+        await choose('condition-segment', '4');
+        button('Apply').click();
+        await settle();
+
+        expect(html).toContain(
+            '<div data-bm-condition="{&quot;segment_id&quot;:4}">',
+        );
+        expect(html.match(/data-bm-condition/g)).toHaveLength(1);
+        expect(document.activeElement).not.toBe(document.body);
+        expect(document.activeElement!.isConnected).toBe(true);
+        expect(document.activeElement!.textContent!.trim()).toBe(
+            'Edit who sees this',
+        );
     });
 
     it('removes the condition and keeps the text', async () => {
@@ -202,21 +240,44 @@ describe('ConditionToolbarButton', () => {
         expect(html).toContain('In');
     });
 
-    it('is disabled with a reason where no block can be wrapped', async () => {
-        const editor = await mountEditor('<ul><li><p>Item</p></li></ul>');
+    it('is disabled with a reason that every user gets', async () => {
+        const editor = await mountEditor(
+            '<ul><li><p>Item</p></li></ul><p>After</p>',
+        );
         editor.commands.setTextSelection(3);
         await settle();
 
         const item = toolbarButton()!;
+        const description = document.getElementById(
+            item.getAttribute('aria-describedby')!,
+        )!;
+        const notice = (): string =>
+            document.querySelector('[role="status"]')!.textContent!.trim();
+
         expect(item.getAttribute('aria-disabled')).toBe('true');
-        expect(item.title).toBe(
-            'No block here can take a section. Select whole blocks, or move the cursor out of the list.',
-        );
+        expect(item.title).toBe(BLOCKED);
+        expect(description.textContent!.trim()).toBe(BLOCKED);
+        expect(description.className).toContain('sr-only');
+        expect(notice()).toBe('');
 
         item.click();
         await flushPromises();
 
         expect(document.querySelector('[role="dialog"]')).toBeNull();
+        expect(notice()).toBe(BLOCKED);
+
+        editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+        await settle();
+
+        expect(item.getAttribute('aria-disabled')).toBe('false');
+        expect(item.hasAttribute('aria-describedby')).toBe(false);
+        expect(notice()).toBe('');
+    });
+
+    it('keeps its label on one line', async () => {
+        await mountEditor('<p>One</p>');
+
+        expect(toolbarButton()!.className).toContain('whitespace-nowrap');
     });
 
     it('is reachable by keyboard and gets the focus back when the dialog closes', async () => {
