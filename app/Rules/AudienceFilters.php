@@ -185,7 +185,7 @@ class AudienceFilters implements ValidationRule, ValidatorAwareRule
         $names = [];
 
         foreach ($values as $value) {
-            $error = $this->attributeValueError($value);
+            $error = self::attributeValueError($value);
 
             if ($error !== null) {
                 $validator->errors()->add("{$key}.values", $error);
@@ -209,7 +209,11 @@ class AudienceFilters implements ValidationRule, ValidatorAwareRule
         }
     }
 
-    private function attributeValueError(mixed $value): ?string
+    /**
+     * The error of one attribute filter value, or null. ValidContentConditions
+     * runs the same check on a condition.
+     */
+    public static function attributeValueError(mixed $value): ?string
     {
         if (! is_array($value) || ! isset($value['key']) || ! is_string($value['key']) || trim($value['key']) === '') {
             return 'Choose an attribute for this filter.';
