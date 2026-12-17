@@ -54,6 +54,30 @@ class LiquidSaveValidationTest extends TestCase
         $this->assertSame($message === null ? [] : [$field => [$message]], $errors->toArray());
     }
 
+    /**
+     * @return array<string, array{string, string, string, ?string}>
+     */
+    public static function storedValues(): array
+    {
+        $off = 'The html content is not valid Liquid. The {% off %} tag is not available in email content.';
+
+        return [
+            'the editor writes the old tags again' => ['html_content', '<p>Use {% off %} today</p>', '<p style="margin: 0">Use {%&nbsp;off  %} today now </p>', null],
+            'an old tag is changed' => ['html_content', '<p>Use {% off %} today</p>', '<p>Use {% of %} today</p>', 'The html content is not valid Liquid. The {% of %} tag is not available in email content.'],
+            'a new tag is added' => ['html_content', '<p>Use {% off %} today</p>', '<p>Use {% off %} today {% if vip %}VIP</p>', $off],
+            'the stored value is valid' => ['html_content', '<p>{% if vip %}VIP{% endif %}</p>', '<p>{% if vip %}VIP</p>', 'The html content is not valid Liquid on line 1. '.self::HINT],
+            'a trimmed subject' => ['subject', 'Save 50{% off %} ', 'Save 50{% off %}', null],
+        ];
+    }
+
+    #[DataProvider('storedValues')]
+    public function test_a_value_with_the_tags_of_an_invalid_stored_value_saves(string $field, string $stored, string $value, ?string $message): void
+    {
+        $errors = Validator::make([$field => $value], [$field => [new ValidLiquid($stored, showsLine: $field !== 'subject')]])->errors();
+
+        $this->assertSame($message === null ? [] : [$field => [$message]], $errors->toArray());
+    }
+
     public function test_a_value_identical_to_the_stored_value_saves(): void
     {
         $stored = '<p>50{% off %} {% if vip %}VIP</p>';
@@ -61,7 +85,7 @@ class LiquidSaveValidationTest extends TestCase
         $this->assertTrue(Validator::make(['body' => $stored], ['body' => [new ValidLiquid($stored)]])->passes());
         $this->assertSame(
             ['The body is not valid Liquid. The {% off %} tag is not available in email content.'],
-            Validator::make(['body' => $stored.' '], ['body' => [new ValidLiquid($stored)]])->errors()->get('body'),
+            Validator::make(['body' => str_replace('vip', 'gold', $stored)], ['body' => [new ValidLiquid($stored)]])->errors()->get('body'),
         );
     }
 }

@@ -86,24 +86,23 @@ class LegacyDraftSaveTest extends TestCase
         $message = 'The '.str_replace('_', ' ', $field).' is not valid Liquid'
             .(str_contains($field, 'content') ? ' on line 1. ' : '. ').self::HINT;
 
-        // Checks 1 and 2: an old draft saves unchanged and with an unrelated edit.
+        // Checks 1 and 2: an old draft saves unchanged, and with an edit of other fields and of the text around its tags.
         foreach ($creates ? ['Hi {{ first name }}'] : ['Hi {{ first name }}', '50{% off %} today'] as $old) {
             $value = $this->value($path, $old);
             $record = $creates ? null : $this->store($path, $user, $field, $value);
             $this->assertSaved($this->send($path, $user, $record, [$field => $value]));
-            $this->assertSaved($this->send($path, $user, $record, [$field => $value], edited: true));
+            $this->assertSaved($this->send($path, $user, $record, [$field => $value.' now'], edited: true));
         }
 
         // Check 3: a newly typed broken tag is refused with a message that names the field.
         $record = $creates ? null : $this->store($path, $user, $field, $this->value($path, 'Hi'));
         $this->assertRefused($this->send($path, $user, $record, [$field => $broken]), $field, $message);
 
-        // Check 4: only the stored value of the record of the client passes. A create has no stored value.
+        // Check 4: only the stored tags of the record of the client pass. A create has no stored value.
         $record = $this->store($path, $user, $field, $broken);
         $identical = $this->send($path, $user, $creates ? null : $record, [$field => $broken]);
         $creates ? $this->assertRefused($identical, $field, $message) : $this->assertSaved($identical);
-        $spaced = str_replace('%}x', '%} x', $broken); // Inside, because the HTTP paths trim the input.
-        $this->assertRefused($this->send($path, $user, $creates ? null : $record, [$field => $spaced]), $field, $message);
+        $this->assertRefused($this->send($path, $user, $creates ? null : $record, [$field => str_replace('if a', 'if b', $broken)]), $field, $message);
 
         if (! $creates) {
             $foreign = $this->store($path, User::factory()->create(), $field, $broken);
