@@ -1,12 +1,15 @@
 import { findParentNode, Node } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { liftTarget } from '@tiptap/pm/transform';
+import { VueNodeViewRenderer } from '@tiptap/vue-3';
 
 import {
     parseCondition,
     serializeCondition,
     type StoredCondition,
 } from '@/lib/conditionFilters';
+
+import ConditionalSectionView from './ConditionalSectionView.vue';
 
 export interface ConditionalSectionStorage {
     /** The node view calls this when the author asks to edit a condition. */
@@ -75,6 +78,11 @@ export const ConditionalSection = Node.create<
 
     renderHTML({ HTMLAttributes }) {
         return ['div', HTMLAttributes, 0];
+    },
+
+    // The editor shows a header. The saved HTML comes from renderHTML only.
+    addNodeView() {
+        return VueNodeViewRenderer(ConditionalSectionView);
     },
 
     addCommands() {
