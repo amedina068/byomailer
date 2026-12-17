@@ -32,6 +32,7 @@ import HtmlPreview from '@/components/templates/HtmlPreview.vue';
 import BlockTypeMenu from '@/components/tiptap/BlockTypeMenu.vue';
 import ColorMenu from '@/components/tiptap/ColorMenu.vue';
 import { ConditionalSection } from '@/components/tiptap/ConditionalSection';
+import ConditionToolbarButton from '@/components/tiptap/ConditionToolbarButton.vue';
 import { ContentSlotBadge } from '@/components/tiptap/ContentSlotBadge';
 import { inlineElementDefaults } from '@/components/tiptap/elementDefaults';
 import { EMAIL_CONTENT_EXTENSIONS } from '@/components/tiptap/emailExtensions';
@@ -59,10 +60,12 @@ const props = withDefaults(
         disabled?: boolean;
         mode?: EditorMode;
         template?: TemplateChrome | null;
+        allowConditions?: boolean;
     }>(),
     {
         mode: 'plain',
         template: null,
+        allowConditions: true,
     },
 );
 
@@ -516,6 +519,12 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
             >
                 <PhPuzzlePiece weight="regular" class="h-4 w-4" />
             </button>
+
+            <ConditionToolbarButton
+                v-if="allowConditions && mode !== 'template'"
+                :editor="editor"
+                :disabled="disabled ?? false"
+            />
 
             <button
                 v-if="mode === 'template'"
