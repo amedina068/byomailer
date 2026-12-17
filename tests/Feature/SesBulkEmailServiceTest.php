@@ -2,26 +2,40 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendNewsletterChunkJob;
+use App\Models\Contact;
+use App\Models\ContactMail;
 use App\Models\EmailCredential;
 use App\Models\EmailIdentity;
+use App\Models\Message;
 use App\Models\Newsletter;
 use App\Models\User;
+use App\Services\NewsletterTransport;
 use App\Services\SesBulkEmailService;
 use App\Services\SesClientManager;
 use App\Services\SesTenantService;
+use App\Services\UserMailerFactory;
 use Aws\Result;
 use Aws\SesV2\SesV2Client;
 use DOMDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\PendingMail;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
+use RuntimeException;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mime\Email;
 use Tests\TestCase;
 
 class SesBulkEmailServiceTest extends TestCase
 {
     use MockeryPHPUnitIntegration;
     use RefreshDatabase;
+
+    private const VIP_SECTION = '<div data-bm-condition="[{&quot;category&quot;:&quot;tags&quot;,&quot;mode&quot;:&quot;any&quot;,&quot;values&quot;:[&quot;vip&quot;]}]"><p>VIP code 1234</p></div>';
 
     public function test_it_sends_bulk_email_with_unsubscribe_headers(): void
     {
@@ -735,6 +749,85 @@ class SesBulkEmailServiceTest extends TestCase
         ], $hrefs[2]);
     }
 
+    public function test_a_message_whose_only_liquid_is_a_section_sends_per_contact_and_creates_no_ses_template(): void
+    {
+        [$user, $newsletter] = $this->sectionNewsletter();
+        $contact = Contact::factory()->for($user)->create(['name' => 'Bob']);
+
+        $clients = Mockery::mock(SesClientManager::class);
+        $clients->shouldNotReceive('v2ClientFor');
+        $this->app->instance(SesClientManager::class, $clients);
+        $this->mailerSends();
+
+        $transport = app(NewsletterTransport::class);
+        $templateName = $transport->createTemplate($newsletter, $user, $newsletter->message);
+        $this->chunkJob($newsletter, $user, [$contact], $templateName, $newsletter->message)->handle($transport);
+
+        $this->assertNull($templateName);
+        $html = (string) $this->sentEmails()->sole()->getHtmlBody();
+        $this->assertStringContainsString('<p>Hi Bob</p>', $html);
+        $this->assertStringNotContainsString('VIP code', $html);
+        $this->assertSame('sent', ContactMail::query()->where('contact_id', $contact->id)->value('status'));
+    }
+
+    public function test_an_ab_send_with_a_section_only_in_variant_b_sends_a_through_ses_bulk_and_b_per_contact(): void
+    {
+        [$user, , $identity] = $this->sectionNewsletter();
+        $newsletter = Newsletter::factory()->for($user)->withAbTest()->create(['status' => 'queued']);
+        $newsletter->messages()->update(['email_identity_id' => $identity->id, 'from_email' => $identity->email]);
+        $newsletter->messageA->update(['subject' => 'A', 'html_content' => '<p>A {{ name }}</p>', 'text_content' => null]);
+        $newsletter->messageB->update(['subject' => 'B', 'html_content' => '<p>B</p>'.self::VIP_SECTION, 'text_content' => null]);
+        [$contactA, $contactB] = Contact::factory()->for($user)->count(2)->create()->all();
+
+        $bulkEntries = [];
+        $v2 = Mockery::mock(SesV2Client::class);
+        $v2->shouldReceive('createEmailTemplate')->once()->withArgs(fn (array $payload): bool => ! str_contains($payload['TemplateContent']['Html'], 'VIP'))->andReturn(new Result([]));
+        $v2->shouldReceive('sendBulkEmail')->once()->andReturnUsing(function (array $payload) use (&$bulkEntries): Result {
+            $bulkEntries = $payload['BulkEmailEntries'];
+
+            return new Result(['BulkEmailEntryResults' => [['Status' => 'SUCCESS']]]);
+        });
+        $clients = Mockery::mock(SesClientManager::class);
+        $clients->shouldReceive('v2ClientFor')->andReturn($v2);
+        $this->app->instance(SesClientManager::class, $clients);
+        $this->mailerSends();
+
+        $transport = app(NewsletterTransport::class);
+        $templateA = $transport->createTemplate($newsletter, $user, $newsletter->messageA);
+        $this->assertNull($transport->createTemplate($newsletter, $user, $newsletter->messageB));
+        $this->chunkJob($newsletter, $user, [$contactA], $templateA, $newsletter->messageA)->handle($transport);
+        $this->chunkJob($newsletter, $user, [$contactB], null, $newsletter->messageB)->handle($transport);
+
+        $this->assertNotNull($templateA);
+        $this->assertSame([$contactA->email], $bulkEntries[0]['Destination']['ToAddresses']);
+        $email = $this->sentEmails()->sole();
+        $this->assertSame($contactB->email, $email->getTo()[0]->getAddress());
+        $this->assertStringNotContainsString('VIP code', (string) $email->getHtmlBody());
+    }
+
+    public function test_a_forced_bulk_call_with_a_section_throws_and_sends_nothing(): void
+    {
+        [$user, $newsletter, $identity] = $this->sectionNewsletter(html: '<p>Hi</p><DIV Data-Bm-Condition="[]">x</DIV>');
+
+        $v2 = Mockery::mock(SesV2Client::class);
+        $v2->shouldNotReceive('createEmailTemplate', 'sendBulkEmail');
+        $clients = Mockery::mock(SesClientManager::class);
+        $clients->shouldReceive('v2ClientFor')->andReturn($v2);
+        $service = new SesBulkEmailService($clients, Mockery::mock(SesTenantService::class));
+        $refusal = 'SES bulk email cannot send a conditional section. The message must send one email for each contact.';
+
+        try {
+            $service->createNewsletterTemplate($newsletter, $user);
+            $this->fail('The template call did not throw.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame($refusal, $exception->getMessage());
+        }
+
+        $this->expectExceptionObject(new RuntimeException($refusal));
+
+        $service->sendBulkTemplatedEmail('tpl', $identity->email, null, [['email' => 'bob@example.com', 'data' => [], 'tags' => []]], $user, [], null, $newsletter->message);
+    }
+
     /**
      * Fill the placeholders of a template the way SES does, and list the hrefs.
      *
@@ -796,5 +889,64 @@ class SesBulkEmailServiceTest extends TestCase
         );
 
         return $capturedPayload;
+    }
+
+    /**
+     * @return array{User, Newsletter, EmailIdentity}
+     */
+    private function sectionNewsletter(string $html = '<p>Hi {{ name }}</p>'.self::VIP_SECTION): array
+    {
+        config(['mail.use_ses_api' => true]);
+        Mail::mailer('array')->getSymfonyTransport()->flush();
+
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $identity = EmailIdentity::factory()->for($user)->create(['configuration_set_name' => 'cs-1']);
+        $newsletter = Newsletter::factory()->for($user)->create(['status' => 'queued']);
+        $newsletter->message()->update([
+            'email_identity_id' => $identity->id,
+            'from_email' => $identity->email,
+            'subject' => 'News',
+            'html_content' => $html,
+            'text_content' => null,
+        ]);
+
+        return [$user, $newsletter->fresh(), $identity];
+    }
+
+    /**
+     * @param  list<Contact>  $contacts
+     */
+    private function chunkJob(Newsletter $newsletter, User $user, array $contacts, ?string $templateName, Message $message): SendNewsletterChunkJob
+    {
+        $message = $message->fresh();
+
+        return new SendNewsletterChunkJob(
+            newsletter: $newsletter,
+            user: $user,
+            fromEmail: $message->from_email,
+            fromName: $message->from_name,
+            contactIds: collect($contacts)->pluck('id')->all(),
+            templateName: $templateName,
+            message: $message,
+            tenantName: null,
+        );
+    }
+
+    private function mailerSends(): void
+    {
+        $factory = Mockery::mock(UserMailerFactory::class);
+        $factory->shouldReceive('mailerFor')->andReturnUsing(fn (): PendingMail => new PendingMail(Mail::mailer('array')));
+        $this->app->instance(UserMailerFactory::class, $factory);
+    }
+
+    /**
+     * @return Collection<int, Email>
+     */
+    private function sentEmails(): Collection
+    {
+        return Mail::mailer('array')->getSymfonyTransport()->messages()
+            ->map(fn (SentMessage $sent): Email => $sent->getOriginalMessage())
+            ->values();
     }
 }
