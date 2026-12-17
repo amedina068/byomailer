@@ -4,13 +4,11 @@ namespace App\Models;
 
 use App\Enums\AbVariant;
 use App\Models\Concerns\BelongsToClient;
-use App\Rules\SafeHtml;
 use App\Scopes\ClientScope;
-use App\Support\ContentConditions;
 use App\Support\ContentSlot;
 use App\Support\HtmlToText;
-use App\Support\Liquid;
 use App\Support\Liquid\LiquidException;
+use App\Support\MessageRenderer;
 use App\Support\ReplacesBlockVariables;
 use App\Support\ReplacesTemplateVariables;
 use Database\Factories\MessageFactory;
@@ -19,7 +17,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
-use RuntimeException;
 
 /**
  * @property int $id
@@ -54,14 +51,10 @@ class Message extends Model
      */
     protected $guarded = [];
 
-    /**
-     * @var list<string>|null
-     */
-    private ?array $templateParts = null;
+    private ?MessageRenderer $renderer = null;
 
     /**
-     * The compiled HTML for each HTML source, so a send compiles it one time
-     * and not one time for each contact.
+     * The compile memo of the renderer. See MessageRenderer.
      *
      * @var array<string, string>
      */
@@ -123,75 +116,23 @@ class Message extends Model
     }
 
     /**
-     * A send asks for the fields once for each contact. The message keeps the
-     * result, so the template is parsed one time for each instance.
-     *
      * @return array<int, string>
      */
     public function templateFields(): array
     {
-        return once(function (): array {
-            if ($this->usesLiquid()) {
-                return collect($this->templateParts())
-                    ->flatMap(fn (string $part): array => Liquid::contactVariables($part) ?? [])
-                    ->unique()
-                    ->values()
-                    ->all();
-            }
-
-            $haystack = $this->withBlocksExpanded(
-                $this->body()
-                .' '.($this->currentTemplate() ? $this->composedHtml() : '')
-                .' '.((string) $this->subject)
-                .' '.((string) $this->preview_text)
-            );
-
-            if (trim($haystack) === '') {
-                return [];
-            }
-
-            preg_match_all('/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/', $haystack, $matches);
-
-            return collect($matches[1] ?? [])
-                ->map(fn (string $match) => trim($match))
-                ->filter()
-                ->reject(fn (string $field): bool => str_starts_with($field, 'block.'))
-                ->unique()
-                ->values()
-                ->all();
-        });
+        return $this->renderer()->templateFields();
     }
 
     /**
-     * True when the message uses Liquid code and each part of it is valid
-     * Liquid. Plain `{{ name }}` content and content that is not valid Liquid
-     * keep the replacement from before Liquid, so they send the same as before.
-     * A conditional section is always Liquid, because the old replacement
-     * shows the section to every contact.
+     * True when the message renders through Liquid. See MessageRenderer.
      */
     public function usesLiquid(): bool
     {
-        return once(function (): bool {
-            $parts = $this->templateParts();
-
-            if ($this->hasConditionalSections()) {
-                return true;
-            }
-
-            if (Liquid::isPlain(implode("\n", $parts))) {
-                return false;
-            }
-
-            // Each part must parse, a plain part too: `{{ 1st_url }}` is plain
-            // but not valid Liquid.
-            return collect($parts)->every(fn (string $part): bool => Liquid::contactVariables($part) !== null);
-        });
+        return $this->renderer()->usesLiquid();
     }
 
     /**
      * Render one part of the message with the template data of a contact.
-     * Text parts (the subject, the preview text and the text body) are not
-     * escaped. The HTML part escapes each value.
      *
      * @param  array<string, mixed>  $data
      *
@@ -199,85 +140,20 @@ class Message extends Model
      */
     public function render(string $content, array $data, bool $html = true): string
     {
-        if ($this->usesLiquid()) {
-            $rendered = Liquid::render($html ? ($this->compiled[$content] ??= ContentConditions::compile($content)) : $content, $data, $html);
-            $violation = $html ? SafeHtml::violation($rendered) : null;
-
-            // Liquid or contact data can join safe parts into a forbidden
-            // shape that no save check sees, so the rendered HTML is checked.
-            if ($violation !== null) {
-                throw new LiquidException(null, new RuntimeException(str_replace(':attribute', 'rendered HTML', $violation)), LiquidException::UNSAFE_HTML);
-            }
-
-            return $rendered;
-        }
-
-        return $html
-            ? $this->replaceTemplateVariablesInHtml($content, $data)
-            : $this->replaceTemplateVariables($content, $data);
+        return $this->renderer()->render($content, $data, $html);
     }
 
     /**
-     * The parts of the message that a send renders, with the blocks expanded.
-     * templateFields() and usesLiquid() both read them, so the instance keeps
-     * them and expands the blocks one time.
-     *
-     * @return list<string>
-     */
-    private function templateParts(): array
-    {
-        return $this->templateParts ??= array_values(array_filter([
-            $this->compiledHtml(),
-            ...array_map(
-                fn (?string $part): string => $this->withBlocksExpanded((string) $part),
-                [$this->text_content, $this->subject, $this->preview_text],
-            ),
-        ], fn (string $part): bool => trim($part) !== ''));
-    }
-
-    /**
-     * True when the HTML that a send renders has a conditional section. The
-     * text part of such a message comes from the rendered HTML, because the
-     * stored text holds the text of each section for every contact.
+     * True when the HTML that a send renders has a conditional section.
      */
     public function hasConditionalSections(): bool
     {
-        return ContentConditions::mentions($this->expandedHtml());
+        return $this->renderer()->hasConditionalSections();
     }
 
-    /**
-     * The HTML that a send renders, with the blocks expanded. The mailable
-     * also expands the blocks before render(), so both compile the same HTML.
-     */
-    private function expandedHtml(): string
+    private function renderer(): MessageRenderer
     {
-        return once(fn (): string => $this->withBlocksExpanded((string) ($this->currentTemplate() ? $this->composedHtml() : $this->html_content)));
-    }
-
-    /**
-     * The HTML part with each section compiled. HTML that does not compile
-     * has no fields here, because render() throws for each contact.
-     */
-    private function compiledHtml(): string
-    {
-        try {
-            return $this->compiled[$this->expandedHtml()] ??= ContentConditions::compile($this->expandedHtml());
-        } catch (LiquidException) {
-            return '';
-        }
-    }
-
-    /**
-     * The send expands the blocks before it replaces the variables, so the
-     * variables of a block must be in the template data too.
-     */
-    private function withBlocksExpanded(string $content): string
-    {
-        if (! str_contains($content, 'block.') || ! $this->client) {
-            return $content;
-        }
-
-        return $this->replaceBlockVariables($content, $this->client);
+        return $this->renderer ??= new MessageRenderer($this, $this->compiled);
     }
 
     /**
