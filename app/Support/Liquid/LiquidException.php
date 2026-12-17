@@ -14,6 +14,12 @@ class LiquidException extends RuntimeException
 {
     public const UNSAFE_HTML = 'The rendered email contains unsafe HTML. Correct the content and send again.';
 
+    public const SECTION_NOT_CLOSED = 'A conditional section is not closed. Correct the content and send again.';
+
+    public const SECTION_NOT_READABLE = 'The email has a conditional section that BYOMailer cannot read. Correct the content and send again.';
+
+    public const TOO_MANY_SECTIONS = 'The email has too many conditional sections. Correct the content and send again.';
+
     public function __construct(public readonly ?int $lineNumber, Throwable $previous, ?string $message = null)
     {
         parent::__construct(

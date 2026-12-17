@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Support\ContentConditions\ConditionValue;
 use App\Support\ContentConditions\HtmlTagScanner;
+use App\Support\Liquid\LiquidException;
+use RuntimeException;
 
 /**
  * Reads the conditional sections of an email body. A section is a
@@ -139,6 +141,85 @@ class ContentConditions
             'conditions' => count(array_unique(array_filter(array_column($sections, 'key')))),
             'depth' => $sections === [] ? 0 : max(array_column($sections, 'depth')),
         ];
+    }
+
+    /**
+     * True when the HTML has the words data-bm-condition anywhere, in any
+     * case. Only such HTML can have a section, so the send routes it away
+     * from the SES bulk template.
+     */
+    public static function mentions(string $html): bool
+    {
+        return stripos($html, self::ATTRIBUTE) !== false;
+    }
+
+    /**
+     * Compile each section into `{% if bm_condition.<key> %}…{% endif %}`.
+     * The open tag and the close tag of the section go, and its content
+     * stays. A section with an error goes with its content, so it is hidden.
+     * HTML that does not mention the attribute stays byte-identical.
+     *
+     * After the compile, the attribute name must not occur anywhere in the
+     * output. This check is stricter than a parse() of the output.
+     *
+     * @throws LiquidException
+     */
+    public static function compile(string $html): string
+    {
+        if (! self::mentions($html)) {
+            return $html;
+        }
+
+        $result = self::parse($html);
+
+        if (! $result['balanced']) {
+            throw self::failure(self::balancedWithoutAttribute($html) ? LiquidException::SECTION_NOT_READABLE : LiquidException::SECTION_NOT_CLOSED);
+        }
+
+        if ($result['stray'] > 0) {
+            throw self::failure(LiquidException::SECTION_NOT_READABLE);
+        }
+
+        if ($result['conditions'] > self::MAX_CONDITIONS || $result['depth'] > self::MAX_DEPTH) {
+            throw self::failure(LiquidException::TOO_MANY_SECTIONS);
+        }
+
+        $edits = [];
+        $hiddenUntil = 0;
+
+        foreach ($result['sections'] as $section) {
+            if ($section['open_start'] < $hiddenUntil) {
+                continue;
+            }
+
+            if ($section['key'] === null) {
+                $hiddenUntil = (int) $section['close_end'];
+                $edits[] = [$section['open_start'], $hiddenUntil, ''];
+
+                continue;
+            }
+
+            $edits[] = [$section['open_start'], $section['open_end'], '{% if '.Liquid::CONDITION_VARIABLE_PREFIX.'.'.$section['key'].' %}'];
+            $edits[] = [(int) $section['close_start'], (int) $section['close_end'], '{% endif %}'];
+        }
+
+        // Apply the last edit first, so the offsets of the other edits stay correct.
+        usort($edits, fn (array $a, array $b): int => $b[0] <=> $a[0]);
+
+        foreach ($edits as [$start, $end, $replacement]) {
+            $html = substr_replace($html, $replacement, $start, $end - $start);
+        }
+
+        if (self::mentions($html)) {
+            throw self::failure(LiquidException::SECTION_NOT_READABLE);
+        }
+
+        return $html;
+    }
+
+    private static function failure(string $message): LiquidException
+    {
+        return new LiquidException(null, new RuntimeException("Conditional section compile: {$message}"), $message);
     }
 
     /**
