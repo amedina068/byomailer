@@ -33,6 +33,7 @@ class SafeHtmlLiquidTest extends TestCase
             'markdown href' => ['markdown_content', "<div>\n{$href}\n</div>", self::UNSAFE_CONTENT],
             'markdown script' => ['markdown_content', "<div>\n{$script}\n</div>", self::SCRIPT_TAG],
             'markdown handler' => ['markdown_content', "<div>\n{$handler}\n</div>", self::UNSAFE_CONTENT],
+            'markdown link destination' => ['markdown_content', '[x](java{% if a %}{% endif %}script:alert(1))', self::UNSAFE_CONTENT],
         ];
     }
 
@@ -55,6 +56,21 @@ class SafeHtmlLiquidTest extends TestCase
             'html_content' => '<p>{% if vip %}Hi {{ name | upcase }}{% endif %}</p><a href="{{ site_url }}">Shop</a>',
             'status' => 'draft',
         ])->assertCreated();
+    }
+
+    public function test_a_quote_inside_a_tag_in_a_markdown_link_renders_harmless(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user, ['*']);
+
+        $this->postJson('/api/v1/newsletters', ['title' => 'Quote', 'markdown_content' => '[x](u{% if "a" %})', 'status' => 'draft'])
+            ->assertJsonValidationErrors(['markdown_content' => 'The markdown content is not valid Liquid on line 1. Check that each {% if %} and {% for %} has its closing tag.']);
+
+        $html = $this->postJson('/api/v1/newsletters', ['title' => 'Quote', 'markdown_content' => '[x](u{% if "a" %}v{% endif %})', 'status' => 'draft'])
+            ->assertCreated()->json('data.html_content');
+
+        $this->assertStringContainsString('href="u{% if "a" %}v{% endif %}"', $html);
+        $this->assertStringContainsString('href="uv"', Liquid::render($html, []));
     }
 
     public function test_strip_removes_each_tag_and_output_and_keeps_the_text(): void
