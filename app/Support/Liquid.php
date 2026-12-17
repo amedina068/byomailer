@@ -3,12 +3,13 @@
 namespace App\Support;
 
 use App\Support\Liquid\EmailExtension;
+use App\Support\Liquid\LiquidException;
 use App\Support\Liquid\RenderLimits;
 use Generator;
 use Keepsuit\Liquid\Contracts\HasParseTreeVisitorChildren;
 use Keepsuit\Liquid\Environment;
 use Keepsuit\Liquid\EnvironmentFactory;
-use Keepsuit\Liquid\Exceptions\LiquidException;
+use Keepsuit\Liquid\Exceptions\LiquidException as EngineException;
 use Keepsuit\Liquid\Exceptions\SyntaxException;
 use Keepsuit\Liquid\Exceptions\UndefinedFilterException;
 use Keepsuit\Liquid\Nodes\Node;
@@ -21,6 +22,7 @@ use Keepsuit\Liquid\Tags\CaptureTag;
 use Keepsuit\Liquid\Tags\ForTag;
 use Keepsuit\Liquid\Tags\IncrementTag;
 use Keepsuit\Liquid\Tags\TableRowTag;
+use Throwable;
 
 /**
  * The Liquid engine of email content: subjects, preview texts and bodies.
@@ -89,18 +91,23 @@ class Liquid
      * Render the content with the template data of one contact. The keys of
      * the data can be paths, for example `address.city`.
      *
+     * Each failure, also a PHP error inside a filter, comes out as a
+     * `LiquidException` with a fixed text. The engine error is its previous.
+     *
      * @param  array<string, mixed>  $data
      *
      * @throws LiquidException
      */
     public static function render(string $content, array $data, bool $html = true): string
     {
-        $environment = self::environment($html);
-
-        return self::parse($content, $html)->render($environment->newRenderContext(
-            data: self::nest($data),
-            resourceLimits: new RenderLimits(self::MAX_RENDER_SECONDS, self::MAX_OUTPUT_BYTES, self::MAX_RENDER_SCORE, self::MAX_OUTPUT_BYTES),
-        ));
+        try {
+            return self::parse($content, $html)->render(self::environment($html)->newRenderContext(
+                data: self::nest($data),
+                resourceLimits: new RenderLimits(self::MAX_RENDER_SECONDS, self::MAX_OUTPUT_BYTES, self::MAX_RENDER_SCORE, self::MAX_OUTPUT_BYTES),
+            ));
+        } catch (Throwable $exception) {
+            throw new LiquidException($exception instanceof EngineException ? $exception->lineNumber : null, $exception);
+        }
     }
 
     /**
@@ -115,7 +122,7 @@ class Liquid
 
         try {
             self::parse($content, html: true);
-        } catch (LiquidException $exception) {
+        } catch (EngineException $exception) {
             return $exception->lineNumber
                 ? "The Liquid code has an error on line {$exception->lineNumber}: {$exception->getMessage()}"
                 : "The Liquid code has an error: {$exception->getMessage()}";
@@ -131,7 +138,7 @@ class Liquid
      *
      * @return list<string>
      *
-     * @throws LiquidException
+     * @throws EngineException
      */
     public static function variables(string $content): array
     {
@@ -163,7 +170,7 @@ class Liquid
     }
 
     /**
-     * @throws LiquidException
+     * @throws EngineException
      */
     private static function parse(string $content, bool $html): ParsedTemplate
     {
@@ -208,7 +215,7 @@ class Liquid
     }
 
     /**
-     * @throws LiquidException
+     * @throws EngineException
      */
     private static function assertSafe(ParsedTemplate $template, Environment $environment): void
     {

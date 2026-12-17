@@ -3,12 +3,15 @@
 namespace Tests\Unit;
 
 use App\Support\Liquid;
+use App\Support\Liquid\LiquidException;
 use App\Support\Liquid\RenderLimits;
-use Keepsuit\Liquid\Exceptions\LiquidException;
+use Keepsuit\Liquid\Exceptions\ArithmeticException;
+use Keepsuit\Liquid\Exceptions\InternalException;
 use Keepsuit\Liquid\Exceptions\ResourceLimitException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
+use TypeError;
 
 class LiquidTest extends TestCase
 {
@@ -159,9 +162,10 @@ class LiquidTest extends TestCase
 
         $this->assertSame(500000, strlen(Liquid::render($loop(500), $data)));
 
-        $this->expectException(ResourceLimitException::class);
+        $failure = $this->renderFailure($loop(600), $data);
 
-        Liquid::render($loop(600), $data);
+        $this->assertSame('Liquid error. Correct the content and send again.', $failure->getMessage());
+        $this->assertInstanceOf(ResourceLimitException::class, $failure->getPrevious());
     }
 
     public function test_html_output_escapes_after_all_author_filters(): void
@@ -199,11 +203,10 @@ class LiquidTest extends TestCase
 
     public function test_a_loop_that_renders_too_much_stops(): void
     {
-        $list = range(1, 400);
+        $failure = $this->renderFailure('{% for a in list %}{% for b in list %}{{ b }}{% endfor %}{% endfor %}', ['list' => range(1, 400)]);
 
-        $this->expectException(ResourceLimitException::class);
-
-        Liquid::render('{% for a in list %}{% for b in list %}{{ b }}{% endfor %}{% endfor %}', ['list' => $list]);
+        $this->assertSame('Liquid error. Correct the content and send again.', $failure->getMessage());
+        $this->assertInstanceOf(ResourceLimitException::class, $failure->getPrevious());
     }
 
     public function test_a_render_that_runs_past_its_time_limit_stops(): void
@@ -227,11 +230,41 @@ class LiquidTest extends TestCase
         $this->assertNull(Liquid::error('Hi {{ 1st_order }}'));
     }
 
-    public function test_a_render_error_is_thrown(): void
+    public function test_a_render_error_has_the_fixed_text_with_its_line(): void
     {
-        $this->expectException(LiquidException::class);
+        $failure = $this->renderFailure("<p>a</p>\n<p>b</p>\n{% assign x = 10 | divided_by: 0 %}");
 
-        Liquid::render('{{ 10 | divided_by: 0 }}', []);
+        $this->assertSame('Liquid error on line 3. Correct the content and send again.', $failure->getMessage());
+        $this->assertSame(3, $failure->lineNumber);
+        $this->assertInstanceOf(ArithmeticException::class, $failure->getPrevious());
+        $this->assertStringContainsString('divided by 0', $failure->getPrevious()->getMessage());
+    }
+
+    public function test_a_render_error_with_no_line_has_the_fixed_text_without_a_line(): void
+    {
+        $failure = $this->renderFailure('{{ 10 | divided_by: 0 }}');
+
+        $this->assertSame('Liquid error. Correct the content and send again.', $failure->getMessage());
+        $this->assertNull($failure->lineNumber);
+        $this->assertInstanceOf(ArithmeticException::class, $failure->getPrevious());
+    }
+
+    public function test_a_type_error_in_a_filter_has_the_fixed_text_and_no_contact_value(): void
+    {
+        $failure = $this->renderFailure('{{ interests | date: "%Y" }}', ['interests' => ['secret-value']]);
+
+        $this->assertSame('Liquid error. Correct the content and send again.', $failure->getMessage());
+        $this->assertStringNotContainsString('secret-value', $failure->getMessage());
+        $this->assertInstanceOf(InternalException::class, $failure->getPrevious());
+        $this->assertInstanceOf(TypeError::class, $failure->getPrevious()->getPrevious());
+    }
+
+    public function test_a_refused_tag_at_render_has_the_fixed_text(): void
+    {
+        $failure = $this->renderFailure('{% for i in (1..5000) %}x{% endfor %}');
+
+        $this->assertSame('Liquid error. Correct the content and send again.', $failure->getMessage());
+        $this->assertStringContainsString('A range must use two whole numbers', $failure->getPrevious()->getMessage());
     }
 
     public function test_it_lists_the_contact_variables_of_the_content(): void
@@ -244,5 +277,19 @@ class LiquidTest extends TestCase
         );
 
         $this->assertSame(['address.city', 'items', 'name', 'postal_address', 'profile', 'unsubscribe_url', 'vip'], $variables);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function renderFailure(string $content, array $data = []): LiquidException
+    {
+        try {
+            Liquid::render($content, $data);
+        } catch (LiquidException $exception) {
+            return $exception;
+        }
+
+        $this->fail('The render did not fail.');
     }
 }
