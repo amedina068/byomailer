@@ -585,6 +585,38 @@ class VisualAutomationValidationTest extends TestCase
         $this->assertSame('draft', $automation->fresh()->status);
     }
 
+    public function test_activation_names_the_step_that_breaks_a_rule(): void
+    {
+        $user = User::factory()->create();
+        $list = MailList::factory()->for($user)->create();
+        $tag = Tag::factory()->for($user)->create();
+        $workflow = $this->linearWorkflow($list->id, $tag->id);
+        $workflow['nodes'][] = self::node('delay-1', 'delay', ['duration' => 1000, 'unit' => 'days']);
+        $workflow['edges'][] = self::edge('edge-2', 'action-1', 'delay-1');
+        $automation = VisualAutomation::factory()->for($user)->create(['workflow' => $workflow]);
+
+        $this->activate($automation)->assertSessionHasErrors([
+            'status' => 'Step 3 (Delay): A delay can be at most 365 days, 8760 hours or 525600 minutes.',
+        ]);
+    }
+
+    public function test_activation_names_the_steps_of_a_broken_connection(): void
+    {
+        $user = User::factory()->create();
+        $list = MailList::factory()->for($user)->create();
+        $tag = Tag::factory()->for($user)->create();
+        $workflow = $this->linearWorkflow($list->id, $tag->id);
+        $workflow['edges'][] = self::edge('edge-2', 'action-1', 'trigger-1');
+        $automation = VisualAutomation::factory()->for($user)->create(['workflow' => $workflow]);
+
+        $this->activate($automation)->assertSessionHasErrors('status');
+
+        $this->assertStringContainsString(
+            'The connection from step 2 (Action) to step 1 (Trigger): A step cannot connect back to the trigger.',
+            session('errors')->first('status'),
+        );
+    }
+
     public function test_activation_of_a_valid_workflow_succeeds(): void
     {
         $user = User::factory()->create();
