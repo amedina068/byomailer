@@ -1,0 +1,166 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Jobs\SendNewsletterChunkJob;
+use App\Models\Contact;
+use App\Models\ContactMail;
+use App\Models\EmailIdentity;
+use App\Models\Newsletter;
+use App\Models\User;
+use App\Services\NewsletterTransport;
+use App\Support\ContentConditions;
+use App\Support\EmailMarkdown;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mime\Email;
+use Tests\TestCase;
+
+/**
+ * A message with a conditional section renders through Liquid on every send
+ * (T-026). Until the send sets the condition results (S13), each section is
+ * hidden for each contact.
+ */
+class ConditionalSectionRoutingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const VIP_OPEN = '<div data-bm-condition="[{&quot;connector&quot;:&quot;and&quot;,&quot;category&quot;:&quot;tags&quot;,&quot;mode&quot;:&quot;any&quot;,&quot;values&quot;:[&quot;vip&quot;]}]">';
+
+    private User $user;
+
+    private EmailIdentity $identity;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->user = User::factory()->create();
+        $this->identity = EmailIdentity::factory()->for($this->user)->create(['configuration_set_name' => 'cs-sections']);
+        $this->actingAsTenant($this->user->client_id);
+
+        config(['mail.use_ses_api' => false]);
+        Mail::mailer('array')->getSymfonyTransport()->flush();
+    }
+
+    public function test_a_section_in_plain_content_is_hidden_in_the_html_and_the_text_part(): void
+    {
+        $newsletter = $this->newsletter(
+            html: '<p>Hi {{ name }}</p>'.self::VIP_OPEN.'<p>VIP code 1234</p></div><p>Bye</p>',
+            text: "Hi {{ name }}\nVIP code 1234\nBye",
+        );
+
+        $this->assertTrue($newsletter->message->usesLiquid());
+
+        $email = $this->sendTo($newsletter, $this->contact('Bob'));
+
+        $this->assertStringContainsString('<p>Hi Bob</p><p>Bye</p>', (string) $email->getHtmlBody());
+        $this->assertStringNotContainsString('VIP code', (string) $email->getHtmlBody());
+        $this->assertStringContainsString('Hi Bob', (string) $email->getTextBody());
+        $this->assertStringNotContainsString('VIP code', (string) $email->getTextBody());
+        $this->assertStringNotContainsStringIgnoringCase('data-bm-condition', (string) $email->getHtmlBody());
+    }
+
+    public function test_a_section_with_invalid_liquid_elsewhere_fails_the_row_and_sends_nothing(): void
+    {
+        Exceptions::fake();
+        $newsletter = $this->newsletter(html: '<p>{% if name %}Hi</p>'.self::VIP_OPEN.'<p>VIP code 1234</p></div>');
+        $contact = $this->contact('Bob');
+
+        $this->runChunk($newsletter, $contact);
+
+        $this->assertSame([], $this->sentEmails());
+        $this->assertSame('failed', ContactMail::query()->where('contact_id', $contact->id)->value('status'));
+        $this->assertSame('Liquid error on line 1. Correct the content and send again.', ContactMail::query()->where('contact_id', $contact->id)->value('failure_reason'));
+    }
+
+    public function test_a_section_with_no_close_tag_fails_the_row_with_the_fixed_text(): void
+    {
+        Exceptions::fake();
+        $newsletter = $this->newsletter(html: '<p>Hi</p>'.self::VIP_OPEN.'<p>VIP code 1234</p>');
+        $contact = $this->contact('Bob');
+
+        $this->runChunk($newsletter, $contact);
+
+        $this->assertSame([], $this->sentEmails());
+        $this->assertSame(
+            'A conditional section is not closed. Correct the content and send again.',
+            ContactMail::query()->where('contact_id', $contact->id)->value('failure_reason'),
+        );
+    }
+
+    public function test_a_markdown_section_block_keeps_its_div_and_is_hidden_at_send(): void
+    {
+        $html = EmailMarkdown::toHtml("Hi {{ name }}\n\n".self::VIP_OPEN."\n\nVIP code 1234\n\n</div>\n\nBye");
+
+        $this->assertNotNull(ContentConditions::parse($html)['sections'][0]['key'] ?? null);
+
+        $email = $this->sendTo($this->newsletter(html: $html), $this->contact('Bob'));
+
+        $this->assertStringContainsString('Hi Bob', (string) $email->getHtmlBody());
+        $this->assertStringContainsString('Bye', (string) $email->getHtmlBody());
+        $this->assertStringNotContainsString('VIP code', (string) $email->getHtmlBody());
+        $this->assertStringNotContainsString('VIP code', (string) $email->getTextBody());
+    }
+
+    private function newsletter(string $html, ?string $text = null): Newsletter
+    {
+        $newsletter = Newsletter::factory()->for($this->user)->create(['status' => 'queued']);
+        $newsletter->message()->update([
+            'email_identity_id' => $this->identity->id,
+            'from_email' => $this->identity->email,
+            'from_name' => 'Section Sender',
+            'subject' => 'News',
+            'html_content' => $html,
+            'text_content' => $text,
+        ]);
+
+        return $newsletter->fresh();
+    }
+
+    private function contact(string $name): Contact
+    {
+        return Contact::factory()->for($this->user)->create(['name' => $name]);
+    }
+
+    private function sendTo(Newsletter $newsletter, Contact $contact): Email
+    {
+        $this->runChunk($newsletter, $contact);
+
+        $this->assertSame('sent', ContactMail::query()->where('contact_id', $contact->id)->value('status'));
+
+        $emails = $this->sentEmails();
+        $this->assertCount(1, $emails);
+
+        return $emails[0];
+    }
+
+    private function runChunk(Newsletter $newsletter, Contact $contact): void
+    {
+        $message = $newsletter->message->fresh();
+
+        (new SendNewsletterChunkJob(
+            newsletter: $newsletter,
+            user: $this->user,
+            fromEmail: $message->from_email,
+            fromName: $message->from_name,
+            contactIds: [$contact->id],
+            templateName: null,
+            message: $message,
+            tenantName: null,
+        ))->handle(app(NewsletterTransport::class));
+    }
+
+    /**
+     * @return list<Email>
+     */
+    private function sentEmails(): array
+    {
+        return Mail::mailer('array')->getSymfonyTransport()->messages()
+            ->map(fn (SentMessage $sent): Email => $sent->getOriginalMessage())
+            ->values()
+            ->all();
+    }
+}
