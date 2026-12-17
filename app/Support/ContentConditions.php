@@ -143,7 +143,7 @@ class ContentConditions
                     $sections[$index]['close_end'] = $position;
                 }
             } elseif (! $closing && in_array($name, self::RAW_TEXT_ELEMENTS, true)) {
-                $found = preg_match('/<\/'.$name.'[ \t\n\f\r\/>]/i', $html, $match, PREG_OFFSET_CAPTURE, $position);
+                $found = preg_match('/<\/'.$name.'['.self::WHITESPACE.'\/>]/i', $html, $match, PREG_OFFSET_CAPTURE, $position);
                 $position = $found === 1 ? $match[0][1] : strlen($html);
             } elseif (! $closing && $name === 'div' && $conditionAttributes === []) {
                 $openDivs[] = null;
