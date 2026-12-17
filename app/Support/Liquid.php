@@ -36,6 +36,12 @@ class Liquid
     public const MAX_RANGE_LENGTH = 1000;
 
     /**
+     * A variable name in a `{{ name }}` placeholder, as a regex part. Plain
+     * content, the query string separator and its output use this one rule.
+     */
+    public const VARIABLE_NAME = '[A-Za-z0-9_.-]+';
+
+    /**
      * `render` reads files. `echo`, `liquid`, `cycle` and `ifchanged` print
      * values that the output escaping does not see.
      *
@@ -68,7 +74,7 @@ class Liquid
         preg_match_all('/\{\{.*?\}\}/s', $content, $matches);
 
         foreach ($matches[0] as $output) {
-            if (preg_match('/^\{\{\s*[A-Za-z0-9_.-]+\s*\}\}$/', $output) !== 1) {
+            if (preg_match('/^\{\{\s*'.self::VARIABLE_NAME.'\s*\}\}$/', $output) !== 1) {
                 return false;
             }
         }
@@ -173,7 +179,7 @@ class Liquid
         }
 
         return preg_replace_callback(
-            '/\{\{\s*([\w.-]+)\s*\}\}\?(?=[\w.~%\-\[\]]+=)/',
+            '/\{\{\s*('.self::VARIABLE_NAME.')\s*\}\}\?(?=[\w.~%\-\[\]]+=)/',
             fn (array $match): string => '{{ '.$match[1].' }}{{ '.$match[1].QueryStringJoiner::SEPARATOR_SUFFIX.' }}',
             $content,
         ) ?? $content;

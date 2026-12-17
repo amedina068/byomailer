@@ -86,6 +86,35 @@ class LiquidTest extends TestCase
         $this->assertSame('<a href="https://shop.example.com/cart?coupon=X">Buy</a>', Liquid::render($html, ['url' => 'https://shop.example.com/cart']));
     }
 
+    /**
+     * @return array<string, array{0: string, 1: bool}>
+     */
+    public static function variableNames(): array
+    {
+        return [
+            'underscore' => ['first_name', true],
+            'hyphen' => ['first-name', true],
+            'dotted' => ['link.url', true],
+            'index' => ['links[0]', false],
+        ];
+    }
+
+    /**
+     * A placeholder is plain only when it is a variable name. The query string
+     * separator after a link variable uses the same rule.
+     */
+    #[DataProvider('variableNames')]
+    public function test_plain_placeholders_and_link_separators_use_one_variable_name_rule(string $name, bool $isName): void
+    {
+        $data = ['first_name' => 'https://a.example?x=1', 'first-name' => 'https://a.example?x=1', 'link.url' => 'https://a.example?x=1', 'links' => ['https://a.example?x=1']];
+
+        $this->assertSame($isName, Liquid::isPlain("{{ {$name} }}"));
+        $this->assertSame(
+            $isName ? 'https://a.example?x=1&coupon=X' : 'https://a.example?x=1?coupon=X',
+            Liquid::render("{{ {$name} }}?coupon=X{% if v %}{% endif %}", $data, html: false),
+        );
+    }
+
     public function test_contact_data_cannot_set_the_query_string_separator(): void
     {
         $html = Liquid::render('{{ url }}?a=1{% if x %}{% endif %}', ['url' => 'https://example.com', 'url__qs' => '"><script>']);

@@ -2,6 +2,7 @@
 
 namespace App\Support\Liquid;
 
+use App\Support\Liquid;
 use App\Support\QueryStringJoiner;
 use Keepsuit\Liquid\Contracts\NodeVisitor;
 use Keepsuit\Liquid\Nodes\BodyNode;
@@ -60,6 +61,6 @@ class EscapeOutput implements NodeVisitor
     {
         return $variable->filters === []
             && $variable->name instanceof VariableLookup
-            && str_ends_with($variable->name->toString(), QueryStringJoiner::SEPARATOR_SUFFIX);
+            && preg_match('/^'.Liquid::VARIABLE_NAME.preg_quote(QueryStringJoiner::SEPARATOR_SUFFIX, '/').'$/', $variable->name->toString()) === 1;
     }
 }
