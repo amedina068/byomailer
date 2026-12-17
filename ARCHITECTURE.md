@@ -184,7 +184,7 @@ The `mailable` of a contact mail is a `Newsletter`, a `SequenceStep`, a `MailLis
 automations: id, client_id (FK), user_id (FK), name, type, condition (JSON), actions (JSON), is_live
 visual_automations: id, client_id (FK), user_id (FK), name, status, workflow (JSON)
 visual_automation_enrollments: id, visual_automation_id (FK), contact_id (FK), status, enrolled_at, completed_at
-visual_automation_contact_steps: id, enrollment_id (FK), node_id, status, wait_until, processed_at
+visual_automation_contact_steps: id, enrollment_id (FK), node_id, status, wait_until, next_check_at, processed_at
 ```
 
 ### Integrations
@@ -473,6 +473,8 @@ An **automation** has one condition and a list of actions (`App\Support\Automati
 The `RunAutomationsFor*` listeners dispatch `RunAutomationForContactJob` for the automations that match the event. A new automation is paused. An automation can go live only when its target sequences are live.
 
 A **visual automation** stores a workflow graph in `workflow` (JSON). Its nodes are triggers, actions, delays and conditions. The `EnrollVisualAutomationsFor*` listeners enroll contacts. `visual-automations:process` runs each minute and dispatches `ProcessVisualAutomationEnrollmentJob` for each enrollment with due steps. `VisualAutomationEngine` processes each step.
+
+The engine enrolls a contact only in a live automation of the same client, and only when the contact is subscribed. One run processes the pending steps until a delay, a sequence wait, or the end of the workflow stops it. A delay step waits until `wait_until`. An `add_sequence` step waits until the contact finishes the sequence. The `ContactSequenceFinished` listener advances that step at once. As a safety net, the cron polls the step again after `next_check_at`, one hour later. If the tag, list, or sequence of an action no longer exists, the engine skips the action and continues the workflow.
 
 ---
 
