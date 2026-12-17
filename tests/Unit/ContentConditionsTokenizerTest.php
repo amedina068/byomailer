@@ -149,6 +149,28 @@ class ContentConditionsTokenizerTest extends TestCase
         $this->assertSame(0, ContentConditions::parse(self::open('[]').'x</div>')['conditions']);
     }
 
+    public function test_parse_time_grows_linearly_with_the_number_of_nested_sections(): void
+    {
+        $html = str_repeat('<div data-bm-condition>', 21700);
+        $started = microtime(true);
+
+        $result = ContentConditions::parse($html);
+
+        $this->assertLessThan(2.0, microtime(true) - $started);
+        $this->assertCount(21700, $result['sections']);
+        $this->assertSame(21700, $result['sections'][21699]['depth']);
+    }
+
+    public function test_html_over_the_length_cap_is_unbalanced(): void
+    {
+        $this->assertTrue(ContentConditions::parse(str_repeat('x', ContentConditions::MAX_HTML_BYTES))['balanced']);
+
+        $result = ContentConditions::parse(str_repeat('x', ContentConditions::MAX_HTML_BYTES + 1));
+
+        $this->assertFalse($result['balanced']);
+        $this->assertSame([], $result['sections']);
+    }
+
     public function test_a_condition_attribute_on_a_tag_that_is_not_a_div_is_counted_as_stray(): void
     {
         $result = ContentConditions::parse('<div><p data-bm-condition="'.self::attribute().'">x</p></div data-bm-condition="[]">');

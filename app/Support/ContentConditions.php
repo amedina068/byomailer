@@ -56,6 +56,9 @@ class ContentConditions
 
     public const MAX_FILTERS = 10;
 
+    /** The size cap of an email body (500KB). parse() reports longer HTML as unbalanced. */
+    public const MAX_HTML_BYTES = 524288;
+
     public const MAX_VALUE_BYTES = 4096;
 
     public const CATEGORIES = ['attributes', 'tags', 'lists', 'topics'];
@@ -70,8 +73,8 @@ class ContentConditions
 
     /**
      * Read every section of the HTML. "balanced" is false when a </div> has
-     * no open <div>, when a <div> has no </div>, or when the HTML ends inside
-     * a tag. "stray" counts the data-bm-condition attributes on tags that are
+     * no open <div>, when a <div> has no </div>, when the HTML ends inside
+     * a tag, or when the HTML is longer than MAX_HTML_BYTES. "stray" counts the data-bm-condition attributes on tags that are
      * not a <div> start tag. "conditions" counts the distinct keys of the
      * valid sections, and "depth" is the deepest section depth.
      *
@@ -79,8 +82,13 @@ class ContentConditions
      */
     public static function parse(string $html): array
     {
+        if (strlen($html) > self::MAX_HTML_BYTES) {
+            return ['sections' => [], 'balanced' => false, 'stray' => 0, 'conditions' => 0, 'depth' => 0];
+        }
+
         $sections = [];
         $openDivs = [];
+        $openSections = 0;
         $balanced = true;
         $stray = 0;
         $position = 0;
@@ -114,6 +122,7 @@ class ContentConditions
                 $balanced = $balanced && $index !== null;
 
                 if ($index !== null && $index >= 0) {
+                    $openSections--;
                     $sections[$index]['close_start'] = $start;
                     $sections[$index]['close_end'] = $position;
                 }
@@ -123,8 +132,7 @@ class ContentConditions
             } elseif (! $closing && $name === 'div' && $conditionAttributes === []) {
                 $openDivs[] = -1;
             } elseif (! $closing && $name === 'div') {
-                $depth = count(array_filter($openDivs, fn (int $index): bool => $index >= 0)) + 1;
-                $sections[] = self::section(count($sections) + 1, $start, $position, $depth, $conditionAttributes);
+                $sections[] = self::section(count($sections) + 1, $start, $position, ++$openSections, $conditionAttributes);
                 $openDivs[] = count($sections) - 1;
             }
         }
