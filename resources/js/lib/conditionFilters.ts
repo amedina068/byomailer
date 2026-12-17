@@ -36,10 +36,27 @@ const CATEGORIES: ConditionCategory[] = [
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null;
 
+const isOptionalString = (value: unknown): boolean =>
+    value === undefined || typeof value === 'string';
+
+/** The element type of `values` for each category, as the server reads it. */
+const IS_FILTER_VALUE: Record<ConditionCategory, (value: unknown) => boolean> =
+    {
+        attributes: (pair) =>
+            isRecord(pair) &&
+            typeof pair.key === 'string' &&
+            isOptionalString(pair.operator) &&
+            isOptionalString(pair.value),
+        tags: (name) => typeof name === 'string',
+        lists: (id) => Number.isInteger(id) && (id as number) > 0,
+        topics: (id) => Number.isInteger(id) && (id as number) > 0,
+    };
+
 const isFilter = (value: unknown): value is ConditionFilter =>
     isRecord(value) &&
     CATEGORIES.includes(value.category as ConditionCategory) &&
-    Array.isArray(value.values);
+    Array.isArray(value.values) &&
+    value.values.every(IS_FILTER_VALUE[value.category as ConditionCategory]);
 
 const isConditionValue = (value: unknown): value is ConditionValue =>
     Array.isArray(value)

@@ -24,7 +24,7 @@ const filterHasValues = (filter: ConditionFilter): boolean => {
             (pair) =>
                 pair.key !== '' &&
                 (VALUELESS_ATTRIBUTE_OPERATORS.includes(pair.operator) ||
-                    pair.value !== ''),
+                    (pair.value ?? '') !== ''),
         );
     }
 

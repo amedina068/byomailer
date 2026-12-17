@@ -50,13 +50,23 @@ describe('parseCondition and serializeCondition', () => {
         expect(parseCondition('{"segment_id":3}')).toEqual({ segment_id: 3 });
     });
 
-    it.each(['[{"category":', '42', '{"foo":1}', '[{"category":"date"}]'])(
-        'keeps the raw string of the invalid value %s',
-        (raw) => {
-            expect(parseCondition(raw)).toBe(raw);
-            expect(serializeCondition(parseCondition(raw))).toBe(raw);
-        },
-    );
+    it.each([
+        '[{"category":',
+        '42',
+        '{"foo":1}',
+        '[{"category":"date"}]',
+        '[{"connector":"and","category":"attributes","mode":"all","values":[null]}]',
+        '[{"connector":"and","category":"attributes","mode":"all","values":[{"operator":"is_set"}]}]',
+        '[{"connector":"and","category":"tags","mode":"any","values":[1]}]',
+        '[{"connector":"and","category":"lists","mode":"any","values":["x"]}]',
+        '[{"connector":"and","category":"topics","mode":"any","values":[0]}]',
+    ])('keeps the raw string of the invalid value %s', (raw) => {
+        expect(parseCondition(raw)).toBe(raw);
+        expect(serializeCondition(parseCondition(raw))).toBe(raw);
+        expect(isConditionComplete(parseCondition(raw)).reason).toBe(
+            'This condition is not valid. Set it again.',
+        );
+    });
 });
 
 describe('isConditionComplete', () => {
@@ -81,6 +91,17 @@ describe('isConditionComplete', () => {
         [{ segment_id: 0 }, 'Pick a segment.'],
     ])('refuses %j with its reason', (value, reason) => {
         expect(isConditionComplete(value)).toEqual({ complete: false, reason });
+    });
+
+    it('reads a hand-written attribute pair with no value as incomplete', () => {
+        const value = parseCondition(
+            '[{"connector":"and","category":"attributes","mode":"all","values":[{"key":"plan","operator":"equals"}]}]',
+        );
+
+        expect(Array.isArray(value)).toBe(true);
+        expect(isConditionComplete(value).reason).toBe(
+            'Pick an attribute and enter a value.',
+        );
     });
 
     it('accepts an attribute operator that needs no value', () => {
