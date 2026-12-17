@@ -88,6 +88,7 @@ class ContentConditionSaveRuleTest extends TestCase
         $sections = fn (array $conditions): string => implode('', array_map(self::section(...), $conditions));
         $nest = fn (int $depth): string => array_reduce(range(1, $depth), fn (string $inner, int $i): string => self::section([self::attribute("d{$i}")], $inner), '<p>x</p>');
         $vip = self::section([self::filter('tags', ['vip'])]);
+        $vips = fn (int $count): string => self::section([self::filter('tags', array_fill(0, $count, 'vip'))]);
 
         return [
             'a tag section' => [$vip, null],
@@ -102,6 +103,10 @@ class ContentConditionSaveRuleTest extends TestCase
             'depth 4' => [$nest(4), 'Section 4: sections can nest at most 3 levels deep.'],
             '10 filters' => [self::section(array_fill(0, 10, self::attribute('x'))), null],
             '11 filters' => [$vip.self::section(array_fill(0, 11, self::attribute('x'))), 'Section 2: a condition can have at most 10 filters.'],
+            '100 values in a filter' => [$vips(100), null],
+            '101 values in a filter' => [$vip.$vips(101), 'Section 2: a filter can have at most 100 values.'],
+            '200 references' => [$vips(100).$vips(100), null],
+            '201 references' => [$vips(100).$vips(100).$vip, 'Section 3: the conditions of an email can refer to at most 200 tags, lists, topics and segments.'],
             'a value of 4096 bytes' => [self::section([self::attribute(str_repeat('é', 2048))]), null],
             'a value of 4097 bytes' => [self::section([self::attribute(str_repeat('é', 2048).'a')]), 'Section 1: a filter value can have at most 4096 bytes.'],
             'an unknown category' => [self::section([self::filter('date', [])]), 'Section 1: the category "date" cannot be used in a condition.'],

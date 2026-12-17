@@ -30,6 +30,12 @@ class ValidContentConditions implements ValidationRule
 
     public const TEMPLATE = 'An email template cannot have a conditional section.';
 
+    /** The most values in one filter. */
+    private const MAX_VALUES = 100;
+
+    /** The most tag, list, topic and segment references in one body. Both caps bound the lookup queries. */
+    private const MAX_REFERENCES = 200;
+
     public function __construct(
         private readonly ?string $stored = null,
         private readonly ?string $refusal = null,
@@ -96,7 +102,9 @@ class ValidContentConditions implements ValidationRule
             }
         }
 
-        return null;
+        $over = ConditionReferences::collect($result['sections'])[self::MAX_REFERENCES] ?? null;
+
+        return $over === null ? null : "Section {$over[0]}: the conditions of an email can refer to at most ".self::MAX_REFERENCES.' tags, lists, topics and segments.';
     }
 
     /**
@@ -153,7 +161,7 @@ class ValidContentConditions implements ValidationRule
     }
 
     /**
-     * The mode and the values list of one filter.
+     * The mode and the size of the values list of one filter.
      *
      * @param  array<array-key, mixed>  $filter
      */
@@ -167,6 +175,10 @@ class ValidContentConditions implements ValidationRule
 
         if (! is_array($values) || $values === []) {
             return $label === null ? 'Choose an attribute for this filter.' : "Choose at least one {$label}.";
+        }
+
+        if (count($values) > self::MAX_VALUES) {
+            return 'A filter can have at most '.self::MAX_VALUES.' values.';
         }
 
         return null;
