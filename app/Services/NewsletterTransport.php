@@ -30,7 +30,7 @@ class NewsletterTransport
             ])->save();
         }
 
-        if (! $this->usesSesApi()) {
+        if (! $this->usesBulkTemplate($message)) {
             return null;
         }
 
@@ -62,7 +62,7 @@ class NewsletterTransport
         ?string $tenantName,
         Message $message,
     ): void {
-        if ($this->usesSesApi()) {
+        if ($this->usesBulkTemplate($message)) {
             $this->sendViaSes($templateName, $fromEmail, $fromName, $contacts, $contactMails, $user, $defaultTemplateData, $tenantName, $message);
         } else {
             $this->sendViaMailer($contacts, $contactMails, $user);
@@ -84,6 +84,16 @@ class NewsletterTransport
     public function usesSesApi(): bool
     {
         return (bool) config('mail.use_ses_api');
+    }
+
+    /**
+     * SES renders a bulk template with its own `{{ }}` engine, which knows no
+     * Liquid. A message with Liquid code renders in BYOMailer and sends one
+     * email for each contact, the same way as a sequence step.
+     */
+    private function usesBulkTemplate(Message $message): bool
+    {
+        return $this->usesSesApi() && ! $message->usesLiquid();
     }
 
     /**

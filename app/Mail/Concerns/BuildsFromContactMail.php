@@ -193,10 +193,12 @@ trait BuildsFromContactMail
     }
 
     /**
-     * Resolve the Message model — prefer the mailable's message, fall back to contactMail's direct message.
+     * Resolve the Message model: the message of the contactMail first, then
+     * the message of the mailable. `Newsletter::message()` has no variant
+     * filter, so only the contactMail knows the message of A/B variant B.
      */
     protected function resolveMessage(): ?Message
     {
-        return $this->contactMail->mailable?->message ?? $this->contactMail->message;
+        return $this->contactMail->message ?? $this->contactMail->mailable?->message;
     }
 }
