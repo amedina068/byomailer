@@ -703,9 +703,7 @@ class VisualAutomationEngineTest extends TestCase
         $user = User::factory()->create();
         $this->actingAsTenant($user->client_id);
         $tag = Tag::factory()->for($user)->create();
-        $contact = Contact::factory()->for($user)->create([
-            'unsubscribed_at' => now(),
-        ]);
+        $contact = Contact::factory()->for($user)->create();
 
         $automation = $this->createAutomationWithWorkflow($user, [
             ['id' => 'trigger-1', 'type' => 'trigger', 'position' => ['x' => 0, 'y' => 0], 'data' => []],
@@ -715,6 +713,7 @@ class VisualAutomationEngineTest extends TestCase
         ]);
 
         $enrollment = $this->engine->enroll($automation, $contact);
+        $contact->update(['unsubscribed_at' => now()]);
         $this->engine->processAllPending();
 
         $contact->refresh();
@@ -756,21 +755,16 @@ class VisualAutomationEngineTest extends TestCase
         $tag = Tag::factory()->for($user)->create();
         $contact = Contact::factory()->for($user)->create();
 
-        // Create a draft automation (not live)
-        $automation = VisualAutomation::factory()->for($user)->create([
-            'status' => 'draft',
-            'workflow' => [
-                'nodes' => [
-                    ['id' => 'trigger-1', 'type' => 'trigger', 'position' => ['x' => 0, 'y' => 0], 'data' => []],
-                    ['id' => 'action-1', 'type' => 'action', 'position' => ['x' => 0, 'y' => 280], 'data' => ['action_type' => 'add_tag', 'value' => $tag->id]],
-                ],
-                'edges' => [
-                    ['id' => 'e1', 'source' => 'trigger-1', 'target' => 'action-1'],
-                ],
-            ],
+        $automation = $this->createAutomationWithWorkflow($user, [
+            ['id' => 'trigger-1', 'type' => 'trigger', 'position' => ['x' => 0, 'y' => 0], 'data' => []],
+            ['id' => 'action-1', 'type' => 'action', 'position' => ['x' => 0, 'y' => 280], 'data' => ['action_type' => 'add_tag', 'value' => $tag->id]],
+        ], [
+            ['id' => 'e1', 'source' => 'trigger-1', 'target' => 'action-1'],
         ]);
 
+        // The contact enrolls while the automation is live. Then the user pauses it.
         $enrollment = $this->engine->enroll($automation, $contact);
+        $automation->update(['status' => 'draft']);
         $processed = $this->engine->processAllPending();
 
         $this->assertSame(0, $processed);
@@ -853,5 +847,182 @@ class VisualAutomationEngineTest extends TestCase
 
         // Should still only have one step for action-2
         $this->assertSame(1, $enrollment->steps()->where('node_id', 'action-2')->count());
+    }
+
+    public function test_enroll_does_not_enroll_an_unsubscribed_contact(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $contact = Contact::factory()->for($user)->create(['unsubscribed_at' => now()]);
+        $automation = $this->createAutomationWithWorkflow($user, [$this->node('t', 'trigger'), $this->node('a', 'action')], [$this->edge('t', 'a')]);
+
+        $this->assertNull($this->engine->enroll($automation, $contact));
+        $this->assertSame(0, $automation->enrollments()->count());
+    }
+
+    public function test_enroll_does_not_enroll_in_a_draft_automation(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $contact = Contact::factory()->for($user)->create();
+        $automation = $this->createAutomationWithWorkflow($user, [$this->node('t', 'trigger'), $this->node('a', 'action')], [$this->edge('t', 'a')]);
+        $automation->update(['status' => 'draft']);
+
+        $this->assertNull($this->engine->enroll($automation, $contact));
+        $this->assertSame(0, $automation->enrollments()->count());
+    }
+
+    public function test_enroll_does_not_enroll_a_contact_of_another_client(): void
+    {
+        $user = User::factory()->create();
+        $contact = Contact::factory()->for(User::factory())->create();
+        $automation = $this->createAutomationWithWorkflow($user, [$this->node('t', 'trigger'), $this->node('a', 'action')], [$this->edge('t', 'a')]);
+
+        $this->assertNull($this->engine->enroll($automation, $contact));
+        $this->assertSame(0, $automation->enrollments()->count());
+    }
+
+    public function test_enroll_completes_at_once_when_the_trigger_has_no_edges(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $contact = Contact::factory()->for($user)->create();
+        $automation = $this->createAutomationWithWorkflow($user, [$this->node('t', 'trigger')], []);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+
+        $this->assertSame('completed', $enrollment->fresh()->status);
+        $this->assertNotNull($enrollment->fresh()->completed_at);
+    }
+
+    public function test_enroll_creates_one_step_for_a_duplicate_trigger_edge(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $contact = Contact::factory()->for($user)->create();
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('a', 'action'),
+        ], [$this->edge('t', 'a'), $this->edge('t', 'a')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+
+        $this->assertSame(['a'], $enrollment->steps()->pluck('node_id')->all());
+    }
+
+    public function test_a_branch_that_rejoins_a_node_that_already_ran_completes_the_enrollment(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $tagA = Tag::factory()->for($user)->create();
+        $tagJ = Tag::factory()->for($user)->create();
+        $contact = Contact::factory()->for($user)->create();
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('a', 'action', ['action_type' => 'add_tag', 'value' => $tagA->id]),
+            $this->node('d', 'delay', ['duration' => 5, 'unit' => 'minutes']),
+            $this->node('j', 'action', ['action_type' => 'add_tag', 'value' => $tagJ->id]),
+        ], [$this->edge('t', 'a'), $this->edge('t', 'd'), $this->edge('a', 'j'), $this->edge('d', 'j')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+        $this->drain(3);
+        $this->travel(10)->minutes();
+        $this->drain(3);
+
+        $this->assertSame(0, $enrollment->steps()->whereIn('status', ['pending', 'waiting'])->count());
+        $this->assertSame('completed', $enrollment->fresh()->status);
+    }
+
+    public function test_an_edge_back_to_a_node_that_already_ran_completes_the_enrollment(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $tag = Tag::factory()->for($user)->create();
+        $contact = Contact::factory()->for($user)->create();
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('d', 'delay', ['duration' => 1, 'unit' => 'minutes']),
+            $this->node('c', 'condition', ['condition_type' => 'has_tag', 'value' => $tag->id]),
+            $this->node('a', 'action', ['action_type' => 'remove_tag', 'value' => $tag->id]),
+        ], [$this->edge('t', 'd'), $this->edge('d', 'c'), $this->edge('c', 'a', 'yes'), $this->edge('c', 'd', 'no')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+        for ($i = 0; $i < 5; $i++) {
+            $this->drain(2);
+            $this->travel(2)->minutes();
+        }
+
+        $this->assertSame(0, $enrollment->steps()->whereIn('status', ['pending', 'waiting'])->count());
+        $this->assertSame('completed', $enrollment->fresh()->status);
+    }
+
+    public function test_a_step_for_a_removed_node_is_skipped_and_completes_the_enrollment(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $tag = Tag::factory()->for($user)->create();
+        $contact = Contact::factory()->for($user)->create();
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('a', 'action', ['action_type' => 'add_tag', 'value' => $tag->id]),
+        ], [$this->edge('t', 'a')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+
+        // The user edits the live workflow and deletes node "a".
+        $automation->update(['workflow' => ['nodes' => [$this->node('t', 'trigger')], 'edges' => []]]);
+        $this->drain(2);
+
+        $this->assertSame('skipped', $enrollment->steps()->first()->status);
+        $this->assertSame('completed', $enrollment->fresh()->status);
+    }
+
+    public function test_a_step_with_an_unknown_node_type_is_skipped_and_completes_the_enrollment(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $contact = Contact::factory()->for($user)->create();
+        $automation = $this->createAutomationWithWorkflow($user, [$this->node('t', 'trigger'), $this->node('x', 'unknown')], [$this->edge('t', 'x')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+        $this->drain(1);
+
+        $this->assertSame('skipped', $enrollment->steps()->first()->status);
+        $this->assertSame('completed', $enrollment->fresh()->status);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function node(string $id, string $type, array $data = []): array
+    {
+        return ['id' => $id, 'type' => $type, 'position' => ['x' => 0, 'y' => 0], 'data' => $data];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function edge(string $source, string $target, ?string $handle = null): array
+    {
+        return array_filter([
+            'id' => 'e-'.$source.'-'.$target.'-'.Str::random(4),
+            'source' => $source,
+            'target' => $target,
+            'sourceHandle' => $handle,
+        ], fn (?string $value): bool => $value !== null);
+    }
+
+    /**
+     * Run the engine several times, like several cron ticks.
+     */
+    private function drain(int $ticks): void
+    {
+        for ($i = 0; $i < $ticks; $i++) {
+            $this->engine->processAllPending();
+        }
     }
 }

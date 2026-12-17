@@ -5,6 +5,7 @@ namespace App\Listeners\Concerns;
 use App\Models\Contact;
 use App\Models\VisualAutomation;
 use App\Services\VisualAutomationEngine;
+use Throwable;
 
 /**
  * Enrolls a contact in the live visual automations of its client whose
@@ -34,6 +35,19 @@ trait EnrollsVisualAutomations
             ->live()
             ->get()
             ->filter(fn (VisualAutomation $automation): bool => $automation->isTriggeredBy($triggerType, $ids))
-            ->each(fn (VisualAutomation $automation) => $this->engine->enroll($automation, $contact));
+            ->each(fn (VisualAutomation $automation) => $this->enrollIn($automation, $contact));
+    }
+
+    /**
+     * One broken workflow must not stop the enrollment in the other automations.
+     * Report the error and continue with the next automation.
+     */
+    private function enrollIn(VisualAutomation $automation, Contact $contact): void
+    {
+        try {
+            $this->engine->enroll($automation, $contact);
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 }

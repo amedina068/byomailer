@@ -13,46 +13,56 @@ use App\Models\VisualAutomationEnrollment;
 use App\Support\Tenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
 
 class VisualAutomationEngine
 {
     /**
      * Enroll a contact into a visual automation and start at the trigger's first child node.
+     * The automation must be live, and the contact must be a subscribed contact of the same client.
      */
     public function enroll(VisualAutomation $automation, Contact $contact): ?VisualAutomationEnrollment
     {
-        $existingEnrollment = $automation->enrollments()
-            ->where('contact_id', $contact->id)
-            ->first();
+        if (! $this->canEnroll($automation, $contact)) {
+            return null;
+        }
 
-        if ($existingEnrollment) {
+        if ($automation->enrollments()->where('contact_id', $contact->id)->exists()) {
             return null;
         }
 
         try {
-            $enrollment = $automation->enrollments()->create([
-                'contact_id' => $contact->id,
-                'status' => 'active',
-                'enrolled_at' => now(),
-            ]);
+            return DB::transaction(fn (): VisualAutomationEnrollment => $this->createEnrollment($automation, $contact));
         } catch (UniqueConstraintViolationException) {
             return null;
         }
+    }
+
+    private function canEnroll(VisualAutomation $automation, Contact $contact): bool
+    {
+        return $automation->status === VisualAutomation::STATUS_LIVE
+            && (int) $automation->client_id === (int) $contact->client_id
+            && $contact->unsubscribed_at === null;
+    }
+
+    /**
+     * Create the enrollment and one pending step for each node after the trigger.
+     * An enrollment with no first step is complete at once.
+     */
+    private function createEnrollment(VisualAutomation $automation, Contact $contact): VisualAutomationEnrollment
+    {
+        $enrollment = $automation->enrollments()->create([
+            'contact_id' => $contact->id,
+            'status' => 'active',
+            'enrolled_at' => now(),
+        ]);
 
         $trigger = $automation->triggerNode();
+        $edges = $trigger ? $automation->outgoingEdges($trigger['id']) : [];
 
-        if (! $trigger) {
-            return $enrollment;
-        }
-
-        $edges = $automation->outgoingEdges($trigger['id']);
-
-        foreach ($edges as $edge) {
-            $enrollment->steps()->create([
-                'node_id' => $edge['target'],
-                'status' => VisualAutomationContactStep::STATUS_PENDING,
-            ]);
+        if ($this->createPendingSteps($enrollment, $edges) === 0) {
+            $this->checkEnrollmentCompletion($enrollment);
         }
 
         return $enrollment;
@@ -159,7 +169,7 @@ class VisualAutomationEngine
             $node = $automation->findNode($step->node_id);
 
             if (! $node) {
-                $step->update(['status' => VisualAutomationContactStep::STATUS_SKIPPED]);
+                $this->skipStep($step, $enrollment);
                 $processed++;
 
                 continue;
@@ -223,26 +233,26 @@ class VisualAutomationEngine
 
         $node = $automation->findNode($step->node_id);
 
-        if (! $node) {
-            $step->update([
-                'status' => VisualAutomationContactStep::STATUS_SKIPPED,
-                'processed_at' => now(),
-            ]);
-
-            return;
-        }
-
-        $nodeType = $node['type'] ?? '';
-
-        match ($nodeType) {
+        match ($node['type'] ?? null) {
             'action' => $this->processActionNode($step, $enrollment, $automation, $contact, $node),
             'delay' => $this->processDelayNode($step, $node),
             'condition' => $this->processConditionNode($step, $enrollment, $automation, $contact, $node),
-            default => $step->update([
-                'status' => VisualAutomationContactStep::STATUS_SKIPPED,
-                'processed_at' => now(),
-            ]),
+            default => $this->skipStep($step, $enrollment),
         };
+    }
+
+    /**
+     * Skip a step whose node is missing or has an unknown type. The step has
+     * no next nodes, so the enrollment can be complete now.
+     */
+    private function skipStep(VisualAutomationContactStep $step, VisualAutomationEnrollment $enrollment): void
+    {
+        $step->update([
+            'status' => VisualAutomationContactStep::STATUS_SKIPPED,
+            'processed_at' => now(),
+        ]);
+
+        $this->checkEnrollmentCompletion($enrollment);
     }
 
     private function processActionNode(
@@ -458,18 +468,7 @@ class VisualAutomationEngine
 
         $edges = $automation->outgoingEdges($node['id'], $branch);
 
-        foreach ($edges as $edge) {
-            try {
-                $enrollment->steps()->create([
-                    'node_id' => $edge['target'],
-                    'status' => VisualAutomationContactStep::STATUS_PENDING,
-                ]);
-            } catch (UniqueConstraintViolationException) {
-                // Step already created by a concurrent process — safe to skip
-            }
-        }
-
-        if (empty($edges)) {
+        if ($this->createPendingSteps($enrollment, $edges) === 0) {
             $this->checkEnrollmentCompletion($enrollment);
         }
     }
@@ -507,22 +506,34 @@ class VisualAutomationEngine
     ): void {
         $edges = $automation->outgoingEdges($nodeId);
 
-        if (empty($edges)) {
+        if ($this->createPendingSteps($enrollment, $edges) === 0) {
             $this->checkEnrollmentCompletion($enrollment);
-
-            return;
         }
+    }
 
-        foreach ($edges as $edge) {
-            try {
-                $enrollment->steps()->create([
-                    'node_id' => $edge['target'],
-                    'status' => VisualAutomationContactStep::STATUS_PENDING,
-                ]);
-            } catch (UniqueConstraintViolationException) {
-                // Step already created by a concurrent process — safe to skip
+    /**
+     * Create one pending step for each distinct edge target. A node that
+     * already has a step for this enrollment gets no second step.
+     *
+     * @param  array<int, array<string, mixed>>  $edges
+     * @return int The number of new steps.
+     */
+    private function createPendingSteps(VisualAutomationEnrollment $enrollment, array $edges): int
+    {
+        $created = 0;
+
+        foreach (array_unique(array_column($edges, 'target')) as $nodeId) {
+            $step = $enrollment->steps()->createOrFirst(
+                ['node_id' => $nodeId],
+                ['status' => VisualAutomationContactStep::STATUS_PENDING],
+            );
+
+            if ($step->wasRecentlyCreated) {
+                $created++;
             }
         }
+
+        return $created;
     }
 
     private function checkEnrollmentCompletion(VisualAutomationEnrollment $enrollment): void
