@@ -2,12 +2,10 @@
 
 namespace App\Http\Requests\Api;
 
-use App\Enums\AbVariant;
 use App\Enums\IdentityStatus;
+use App\Http\Requests\Concerns\ReadsStoredNewsletterMessages;
 use App\Http\Requests\Concerns\ValidatesNewsletterFilters;
 use App\Http\Requests\Concerns\ValidatesProjectIds;
-use App\Models\Message;
-use App\Models\Newsletter;
 use App\Rules\NotInPast;
 use App\Rules\SafeHtml;
 use App\Rules\SafeTemplatedHtml;
@@ -19,6 +17,7 @@ use Illuminate\Validation\Validator;
 
 class UpdateNewsletterRequest extends FormRequest
 {
+    use ReadsStoredNewsletterMessages;
     use ValidatesNewsletterFilters;
     use ValidatesProjectIds;
 
@@ -32,9 +31,7 @@ class UpdateNewsletterRequest extends FormRequest
      */
     public function rules(): array
     {
-        // Read the messages only. The controller reads the newsletter later and checks its status.
-        $messages = Message::query()->whereMorphedTo('messageable', Newsletter::class)->where('messageable_id', $this->route('newsletterId'))->get();
-        [$a, $b] = [$messages->first(), $messages->firstWhere('variant', AbVariant::B)];
+        [$a, $b] = $this->storedNewsletterMessages($this->route('newsletterId'));
 
         return [
             'title' => ['sometimes', 'nullable', 'string', 'max:255'],

@@ -2,10 +2,8 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\AbVariant;
+use App\Http\Requests\Concerns\ReadsStoredNewsletterMessages;
 use App\Http\Requests\Concerns\ValidatesClientTemplate;
-use App\Models\Message;
-use App\Models\Newsletter;
 use App\Rules\SafeHtml;
 use App\Rules\SafeTemplatedHtml;
 use App\Rules\ValidLiquid;
@@ -16,6 +14,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class NewsletterContentRequest extends FormRequest
 {
+    use ReadsStoredNewsletterMessages;
     use ValidatesClientTemplate;
 
     public function authorize(): bool
@@ -28,9 +27,7 @@ class NewsletterContentRequest extends FormRequest
      */
     public function rules(): array
     {
-        // Read the messages only. The controller reads the newsletter later and checks its status.
-        $messages = Message::query()->whereMorphedTo('messageable', Newsletter::class)->where('messageable_id', $this->route('newsletter'))->get();
-        [$a, $b] = [$messages->first(), $messages->firstWhere('variant', AbVariant::B)];
+        [$a, $b] = $this->storedNewsletterMessages($this->route('newsletter'));
 
         return [
             'title' => ['required', 'string', 'max:255'],

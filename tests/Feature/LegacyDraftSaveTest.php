@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AbVariant;
 use App\Enums\SequenceStatus;
 use App\Mcp\Servers\ByoMailerServer;
 use App\Mcp\Tools\CreateEmailTemplateTool;
@@ -112,6 +113,24 @@ class LegacyDraftSaveTest extends TestCase
                 $path === 'mcp update-list' ? "No list found with id {$foreign->getKey()}." : $message,
             );
         }
+    }
+
+    public function test_variant_a_keeps_its_old_draft_when_variant_b_has_the_lower_id(): void
+    {
+        $user = User::factory()->create();
+        $old = '<p>Use {% off %} today</p>';
+        $newsletter = Tenant::run($user->client_id, function () use ($user, $old): Newsletter {
+            $newsletter = Newsletter::factory()->for($user)->create();
+            $newsletter->message->update(['variant' => AbVariant::B, 'html_content' => '<p>B</p>']);
+            $newsletter->message->replicate()->fill(['variant' => AbVariant::A, 'html_content' => $old])->save();
+
+            return $newsletter;
+        });
+
+        $this->actingAs($user)->patch(route('newsletters.content.update', $newsletter), [
+            'title' => 'News', 'subject' => 'Hi', 'html_content' => $old,
+            'ab_test_enabled' => true, 'subject_b' => 'Hi', 'html_content_b' => '<p>B</p>',
+        ])->assertValid();
     }
 
     private function value(string $path, string $text): string
