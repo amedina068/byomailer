@@ -127,6 +127,16 @@ class Liquid
     }
 
     /**
+     * The content with each `{{ }}` output and each `{% %}` tag removed. The
+     * text between them stays. Invalid Liquid is removed by token, not parsed,
+     * so this never throws.
+     */
+    public static function strip(string $content): string
+    {
+        return preg_replace('/\{\{.*?\}\}|\{%.*?%\}/s', '', $content) ?? $content;
+    }
+
+    /**
      * The variables that the content reads, as paths like `name` or
      * `address.city`. Loop variables and assigned variables are not in the
      * list.
