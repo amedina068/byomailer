@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\ContentConditions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -19,12 +20,23 @@ class ContentConditionsTokenizerTest extends TestCase
 
     private const VIP = [['connector' => 'and', 'category' => 'tags', 'mode' => 'any', 'values' => ['vip']]];
 
+    /** A ">" in the value proves that a quoted ">" does not end the tag. */
+    private const GREATER_THAN = [['category' => 'tags', 'mode' => 'any', 'values' => ['a>b']]];
+
     /**
-     * @param  array<array-key, mixed>  $condition
+     * @param  array<array-key, mixed>|string  $condition
      */
-    private function attribute(array $condition = self::VIP): string
+    private static function attribute(array|string $condition = self::VIP): string
     {
-        return htmlspecialchars((string) json_encode($condition), ENT_QUOTES);
+        return htmlspecialchars(is_string($condition) ? $condition : (string) json_encode($condition), ENT_QUOTES);
+    }
+
+    /**
+     * @param  array<array-key, mixed>|string  $condition
+     */
+    private static function open(array|string $condition = self::VIP): string
+    {
+        return '<div data-bm-condition="'.self::attribute($condition).'">';
     }
 
     /**
@@ -39,10 +51,42 @@ class ContentConditionsTokenizerTest extends TestCase
         return $result['sections'][0];
     }
 
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function readableSections(): array
+    {
+        $value = self::attribute(self::GREATER_THAN);
+
+        return [
+            'double-quoted value with ">"' => ['<div data-bm-condition="'.$value.'">x</div>'],
+            'single-quoted value with ">"' => ['<div data-bm-condition=\''.json_encode(self::GREATER_THAN).'\'>x</div>'],
+            'comment is one token' => ['<div data-bm-condition="'.$value.'">x<!-- </div> -->b</div>'],
+            'script and style text is skipped' => ['<div data-bm-condition="'.$value.'">x<script>var a = "</div><div>";</script><STYLE>/* <div> */ div { color: red }</style ><p>y</p></div>'],
+            'div in a quoted attribute of another tag' => ['<div data-bm-condition="'.$value.'">x<a title="<div>" data-x=\'</div>\'>y</a></div>'],
+            'attribute name without case' => ['<div DATA-BM-CONDITION="'.$value.'">x</div>'],
+            'whitespace around the equals sign' => ["<div data-bm-condition \t=\n \"".$value.'">x</div>'],
+            'upper-case tags and a space in the close tag' => ['<DIV data-bm-condition="'.$value.'">x</DIV >'],
+            'self-closing div opens a div as in a browser' => ['<div data-bm-condition="'.$value.'"/>x</div>'],
+        ];
+    }
+
+    #[DataProvider('readableSections')]
+    public function test_the_parser_reads_the_tag_and_the_close_tag_of_a_section(string $html): void
+    {
+        $section = $this->onlySection($html);
+
+        $this->assertTrue(ContentConditions::parse($html)['balanced']);
+        $this->assertNull($section['error']);
+        $this->assertSame(self::GREATER_THAN, $section['condition']);
+        $this->assertSame(strpos($html, '>x') + 1, $section['open_end']);
+        $this->assertSame(strripos($html, '</div'), $section['close_start']);
+        $this->assertSame(strlen($html), $section['close_end']);
+    }
+
     public function test_a_section_reports_its_offsets_value_and_condition(): void
     {
-        $open = '<div data-bm-condition="'.$this->attribute().'">';
-        $html = '<p>a</p>'.$open.'<p>VIP</p></div><p>b</p>';
+        $html = '<p>a</p>'.self::open().'<p>VIP</p></div><p>b</p>';
 
         $result = ContentConditions::parse($html);
         $section = $result['sections'][0];
@@ -50,210 +94,95 @@ class ContentConditionsTokenizerTest extends TestCase
         $this->assertTrue($result['balanced']);
         $this->assertSame(1, $section['number']);
         $this->assertSame(1, $section['depth']);
-        $this->assertSame($open, substr($html, $section['open_start'], $section['open_end'] - $section['open_start']));
+        $this->assertSame(self::open(), substr($html, $section['open_start'], $section['open_end'] - $section['open_start']));
         $this->assertSame('</div>', substr($html, $section['close_start'], $section['close_end'] - $section['close_start']));
-        $this->assertSame($this->attribute(), $section['raw']);
+        $this->assertSame(self::attribute(), $section['raw']);
         $this->assertSame(self::VIP, $section['condition']);
         $this->assertNull($section['error']);
     }
 
-    public function test_html_with_no_section_gives_no_section(): void
+    /**
+     * The close-tag offset of each section. null means that the section has no close tag.
+     *
+     * @return array<string, array{string, bool, list<int|null>}>
+     */
+    public static function balanceFlags(): array
     {
-        $result = ContentConditions::parse('<div><p>Hello {{ name }}</p></div>');
-
-        $this->assertSame([], $result['sections']);
-        $this->assertTrue($result['balanced']);
-    }
-
-    public function test_an_unquoted_value_is_an_error_and_is_never_read_as_json(): void
-    {
-        $section = $this->onlySection('<div data-bm-condition=[{"category":"tags"}]>x</div>');
-
-        $this->assertSame('Section 1: put the data-bm-condition value in quotes.', $section['error']);
-        $this->assertNull($section['condition']);
-    }
-
-    public function test_a_greater_than_sign_in_a_quoted_value_does_not_end_the_tag(): void
-    {
-        $condition = [['category' => 'tags', 'mode' => 'any', 'values' => ['a>b']]];
-        $single = '<div data-bm-condition=\''.json_encode($condition).'\'>x</div>';
-        $double = '<div data-bm-condition="'.$this->attribute($condition).'">x</div>';
-
-        foreach ([$single, $double] as $html) {
-            $section = $this->onlySection($html);
-
-            $this->assertSame($condition, $section['condition']);
-            $this->assertSame(strpos($html, '>x') + 1, $section['open_end']);
-        }
-    }
-
-    public function test_a_comment_is_one_token_and_its_content_does_nothing(): void
-    {
-        $result = ContentConditions::parse('<!-- <div data-bm-condition="'.$this->attribute().'"> <div> --><p>x</p>');
-
-        $this->assertSame([], $result['sections']);
-        $this->assertTrue($result['balanced']);
-
-        $html = '<div data-bm-condition="'.$this->attribute().'">a<!-- </div> -->b</div>';
-        $section = $this->onlySection($html);
-
-        $this->assertSame(strrpos($html, '</div>'), $section['close_start']);
-    }
-
-    public function test_script_and_style_text_is_skipped_to_the_close_tag(): void
-    {
-        $html = '<div data-bm-condition="'.$this->attribute().'">'
-            .'<script>var a = "</div><div>";</script>'
-            .'<STYLE>/* <div> */ div { color: red }</style >'
-            .'<p>x</p></div>';
-
-        $result = ContentConditions::parse($html);
-
-        $this->assertTrue($result['balanced']);
-        $this->assertSame(strrpos($html, '</div>'), $result['sections'][0]['close_start']);
-    }
-
-    public function test_the_attribute_name_matches_without_case(): void
-    {
-        $section = $this->onlySection('<div DATA-BM-CONDITION="'.$this->attribute().'">x</div>');
-
-        $this->assertSame(self::VIP, $section['condition']);
-    }
-
-    public function test_two_condition_attributes_on_one_div_are_an_error(): void
-    {
-        $html = '<div data-bm-condition="'.$this->attribute().'" Data-Bm-Condition="[]">x</div>';
-
-        $section = $this->onlySection($html);
-
-        $this->assertSame('Section 1: a section can have only one data-bm-condition attribute.', $section['error']);
-        $this->assertNull($section['condition']);
-    }
-
-    public function test_a_div_inside_a_quoted_attribute_of_another_tag_does_not_change_the_depth(): void
-    {
-        $html = '<div data-bm-condition="'.$this->attribute().'"><a title="<div>" data-x=\'</div>\'>x</a></div>';
-
-        $result = ContentConditions::parse($html);
-
-        $this->assertTrue($result['balanced']);
-        $this->assertSame(strrpos($html, '</div>'), $result['sections'][0]['close_start']);
-    }
-
-    public function test_whitespace_around_the_equals_sign_is_read(): void
-    {
-        $section = $this->onlySection("<div data-bm-condition \t=\n \"".$this->attribute().'">x</div>');
-
-        $this->assertSame(self::VIP, $section['condition']);
-    }
-
-    public function test_upper_case_div_tags_and_a_space_in_the_close_tag_are_read(): void
-    {
-        $html = '<DIV data-bm-condition="'.$this->attribute().'">x</DIV >';
-
-        $result = ContentConditions::parse($html);
-
-        $this->assertTrue($result['balanced']);
-        $this->assertSame(strlen($html), $result['sections'][0]['close_end']);
-    }
-
-    public function test_a_self_closing_div_opens_a_div_as_in_a_browser(): void
-    {
-        $this->assertFalse(ContentConditions::parse('<div/><p>x</p>')['balanced']);
-        $this->assertTrue(ContentConditions::parse('<div/><p>x</p></div>')['balanced']);
-
-        $html = '<div data-bm-condition="'.$this->attribute().'"/>x</div>';
-        $section = $this->onlySection($html);
-
-        $this->assertSame(strpos($html, '/>x') + 2, $section['open_end']);
-        $this->assertSame(strlen($html), $section['close_end']);
-    }
-
-    public function test_an_unbalanced_or_early_close_tag_sets_the_balance_flag_to_false(): void
-    {
-        $this->assertFalse(ContentConditions::parse('</div><div>x</div>')['balanced']);
-        $this->assertFalse(ContentConditions::parse('<div>x</div></div>')['balanced']);
-
-        $result = ContentConditions::parse('<div data-bm-condition="'.$this->attribute().'">x');
-
-        $this->assertFalse($result['balanced']);
-        $this->assertNull($result['sections'][0]['close_start']);
-    }
-
-    public function test_nested_sections_are_numbered_in_the_order_of_their_opening_tags(): void
-    {
-        $open = '<div data-bm-condition="'.$this->attribute().'">';
-        $html = $open.'<div>'.$open.'a</div></div>b</div>'.$open.'c</div>';
-
-        $result = ContentConditions::parse($html);
-
-        $this->assertTrue($result['balanced']);
-        $this->assertSame([1, 2, 3], array_column($result['sections'], 'number'));
-        $this->assertSame([1, 2, 1], array_column($result['sections'], 'depth'));
-        $this->assertSame(strpos($html, '</div>'), $result['sections'][1]['close_start']);
-    }
-
-    public function test_hostile_values_give_an_error_and_never_a_condition(): void
-    {
-        $values = [
-            '"x\' onmouseover=\'"' => '<div data-bm-condition="x\' onmouseover=\'">x</div>',
-            '"}]' => '<div data-bm-condition=\'"}]\'>x</div>',
-            '-->' => '<div data-bm-condition="-->">x</div>',
-            'no value' => '<div data-bm-condition>x</div>',
+        return [
+            'no section' => ['<div><p>Hello {{ name }}</p></div>', true, []],
+            'section inside a comment' => ['<!-- '.self::open().' <div> --><p>x</p>', true, []],
+            'self-closing plain div with a close tag' => ['<div/><p>x</p></div>', true, []],
+            'self-closing plain div with no close tag' => ['<div/><p>x</p>', false, []],
+            'early close tag' => ['</div><div>x</div>', false, []],
+            'extra close tag' => ['<div>x</div></div>', false, []],
+            'section with no close tag' => [self::open().'x', false, [null]],
+            'tag cut off by the end of the html' => ['<p>x</p><div data-bm-condition="[{&quot;category&quot;', false, []],
         ];
-
-        foreach ($values as $name => $html) {
-            $result = ContentConditions::parse($html);
-            $section = $result['sections'][0];
-
-            $this->assertTrue($result['balanced'], $name);
-            $this->assertSame('Section 1: the condition is not valid JSON.', $section['error'], $name);
-            $this->assertNull($section['condition'], $name);
-        }
     }
 
-    public function test_a_tag_cut_off_by_the_end_of_the_html_sets_the_balance_flag_to_false(): void
+    /**
+     * @param  list<int|null>  $closeStarts
+     */
+    #[DataProvider('balanceFlags')]
+    public function test_the_balance_flag(string $html, bool $balanced, array $closeStarts): void
     {
-        $result = ContentConditions::parse('<p>x</p><div data-bm-condition="[{&quot;category&quot;');
+        $result = ContentConditions::parse($html);
 
-        $this->assertFalse($result['balanced']);
-        $this->assertSame([], $result['sections']);
+        $this->assertSame($balanced, $result['balanced']);
+        $this->assertSame($closeStarts, array_column($result['sections'], 'close_start'));
+    }
+
+    public function test_nested_sections_are_numbered_in_order_and_the_result_counts_conditions_and_depth(): void
+    {
+        $segment = self::open(['segment_id' => 4]);
+        $html = self::open().'<div>'.$segment.self::open().'a</div></div></div></div>'.$segment.'b</div>';
+
+        $result = ContentConditions::parse($html);
+
+        $this->assertTrue($result['balanced']);
+        $this->assertSame([1, 2, 3, 4], array_column($result['sections'], 'number'));
+        $this->assertSame([1, 2, 3, 1], array_column($result['sections'], 'depth'));
+        $this->assertSame(strpos($html, '</div>'), $result['sections'][2]['close_start']);
+        $this->assertSame(2, $result['conditions']);
+        $this->assertSame(3, $result['depth']);
+        $this->assertSame(0, ContentConditions::parse('<p>x</p>')['depth']);
+        $this->assertSame(0, ContentConditions::parse(self::open('[]').'x</div>')['conditions']);
     }
 
     public function test_a_condition_attribute_on_a_tag_that_is_not_a_div_is_counted_as_stray(): void
     {
-        $result = ContentConditions::parse('<div><p data-bm-condition="'.$this->attribute().'">x</p></div data-bm-condition="[]">');
+        $result = ContentConditions::parse('<div><p data-bm-condition="'.self::attribute().'">x</p></div data-bm-condition="[]">');
 
         $this->assertSame([], $result['sections']);
         $this->assertSame(2, $result['stray']);
     }
 
     /**
-     * @param  array<array-key, mixed>|string  $condition
+     * @return array<string, array{string, string}>
      */
-    private function errorOf(array|string $condition): ?string
+    public static function tokenErrors(): array
     {
-        $value = is_string($condition) ? htmlspecialchars($condition, ENT_QUOTES) : $this->attribute($condition);
+        $json = 'Section 1: the condition is not valid JSON.';
 
-        return $this->onlySection('<div data-bm-condition="'.$value.'">x</div>')['error'];
+        return [
+            'unquoted value' => ['<div data-bm-condition=[{"category":"tags"}]>x</div>', 'Section 1: put the data-bm-condition value in quotes.'],
+            'two attributes on one div' => ['<div data-bm-condition="'.self::attribute().'" Data-Bm-Condition="[]">x</div>', 'Section 1: a section can have only one data-bm-condition attribute.'],
+            'value "x\' onmouseover=\'"' => ['<div data-bm-condition="x\' onmouseover=\'">x</div>', $json],
+            'value "}]' => ['<div data-bm-condition=\'"}]\'>x</div>', $json],
+            'value -->' => ['<div data-bm-condition="-->">x</div>', $json],
+            'no value' => ['<div data-bm-condition>x</div>', $json],
+        ];
     }
 
-    /**
-     * @param  array<array-key, mixed>|string  $condition
-     */
-    private function keyOf(array|string $condition): ?string
+    #[DataProvider('tokenErrors')]
+    public function test_a_doubtful_value_is_an_error_and_never_a_condition(string $html, string $error): void
     {
-        $value = is_string($condition) ? htmlspecialchars($condition, ENT_QUOTES) : $this->attribute($condition);
+        $section = $this->onlySection($html);
 
-        return $this->onlySection('<div data-bm-condition="'.$value.'">x</div>')['key'];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function attributeFilter(string $value): array
-    {
-        return ['connector' => 'and', 'category' => 'attributes', 'mode' => 'all', 'values' => [['key' => 'plan', 'operator' => 'equals', 'value' => $value]]];
+        $this->assertTrue(ContentConditions::parse($html)['balanced']);
+        $this->assertSame($error, $section['error']);
+        $this->assertNull($section['condition']);
+        $this->assertNull($section['key']);
     }
 
     public function test_filter_category_gets_no_segment_case_and_the_newsletter_filters_path_still_refuses_it(): void
@@ -270,108 +199,101 @@ class ContentConditionsTokenizerTest extends TestCase
             ->assertJsonValidationErrors(['filters.0.category' => 'The selected filters.0.category is invalid.']);
     }
 
-    public function test_a_condition_can_have_at_most_ten_filters(): void
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private static function attributeFilter(string $value): array
     {
-        $this->assertNull($this->errorOf(array_fill(0, 10, self::VIP[0])));
-        $this->assertSame('Section 1: a condition can have at most 10 filters.', $this->errorOf(array_fill(0, 11, self::VIP[0])));
+        return [['connector' => 'and', 'category' => 'attributes', 'mode' => 'all', 'values' => [['key' => 'plan', 'operator' => 'equals', 'value' => $value]]]];
     }
 
-    public function test_a_filter_value_can_have_at_most_4096_bytes(): void
+    /**
+     * A string condition is raw JSON. An array condition is encoded.
+     *
+     * @return array<string, array{array<array-key, mixed>|string, string|null}>
+     */
+    public static function shapes(): array
     {
-        $this->assertNull($this->errorOf([$this->attributeFilter(str_repeat('a', 4096))]));
+        $liquid = 'Section 1: a condition cannot contain {{ or {%.';
+        $segmentId = 'Section 1: segment_id must be a positive whole number.';
+        $segmentObject = 'Section 1: use {"segment_id": n} for a segment.';
+        $empty = 'Section 1: the condition has no filters.';
+        $noCategory = 'Section 1: the category "" cannot be used in a condition.';
 
-        // 2049 characters, 4098 bytes.
-        $this->assertSame('Section 1: a filter value can have at most 4096 bytes.', $this->errorOf([$this->attributeFilter(str_repeat('é', 2049))]));
+        return [
+            '10 filters' => [array_fill(0, 10, self::VIP[0]), null],
+            '11 filters' => [array_fill(0, 11, self::VIP[0]), 'Section 1: a condition can have at most 10 filters.'],
+            '4096 one-byte characters' => [self::attributeFilter(str_repeat('a', 4096)), null],
+            '2049 two-byte characters (4098 bytes)' => [self::attributeFilter(str_repeat('é', 2049)), 'Section 1: a filter value can have at most 4096 bytes.'],
+            '{{ in a value' => [self::attributeFilter('{{ first_name }}'), $liquid],
+            '{% in a value' => [self::attributeFilter('{% if true %}'), $liquid],
+            'JSON-escaped {{ in a value' => ['[{"category":"tags","mode":"any","values":["'.str_repeat(chr(92).'u007b', 2).' x }}"]}]', $liquid],
+            'Liquid that is not JSON' => ['{% endif %}{% if true %}', $liquid],
+            'segment_id 4' => [['segment_id' => 4], null],
+            'segment_id 0' => ['{"segment_id":0}', $segmentId],
+            'segment_id -1' => ['{"segment_id":-1}', $segmentId],
+            'segment_id "4"' => ['{"segment_id":"4"}', $segmentId],
+            'segment_id 4.5' => ['{"segment_id":4.5}', $segmentId],
+            'segment_id null' => ['{"segment_id":null}', $segmentId],
+            'segment category in a list' => [[['category' => 'segment', 'mode' => 'any', 'values' => [4]]], $segmentObject],
+            'segment object with another key' => [['segment_id' => 4, 'category' => 'tags'], $segmentObject],
+            'empty list' => ['[]', $empty],
+            'empty object' => ['{}', $empty],
+            'JSON string' => ['"vip"', $empty],
+            'JSON number' => ['4', $empty],
+            'category attributes' => [[['category' => 'attributes', 'mode' => 'any', 'values' => [1]]], null],
+            'category tags' => [[['category' => 'tags', 'mode' => 'any', 'values' => [1]]], null],
+            'category lists' => [[['category' => 'lists', 'mode' => 'any', 'values' => [1]]], null],
+            'category topics' => [[['category' => 'topics', 'mode' => 'any', 'values' => [1]]], null],
+            'category date' => [[['category' => 'date', 'operator' => 'opened', 'values' => ['x']]], 'Section 1: the category "date" cannot be used in a condition.'],
+            'category engagement' => [[['category' => 'engagement', 'operator' => 'opened', 'values' => ['x']]], 'Section 1: the category "engagement" cannot be used in a condition.'],
+            'category location' => [[['category' => 'location', 'operator' => 'opened', 'values' => ['x']]], 'Section 1: the category "location" cannot be used in a condition.'],
+            'no category' => [[['mode' => 'any', 'values' => ['vip']]], $noCategory],
+            'filter that is not an object' => [['vip'], $noCategory],
+        ];
     }
 
-    public function test_a_condition_cannot_contain_liquid(): void
+    /**
+     * @param  array<array-key, mixed>|string  $condition
+     */
+    #[DataProvider('shapes')]
+    public function test_the_shape_check(array|string $condition, ?string $error): void
     {
-        $message = 'Section 1: a condition cannot contain {{ or {%.';
+        $section = $this->onlySection(self::open($condition).'x</div>');
 
-        $this->assertSame($message, $this->errorOf([$this->attributeFilter('{{ first_name }}')]));
-        $this->assertSame($message, $this->errorOf([$this->attributeFilter('{% if true %}')]));
-        $this->assertSame($message, $this->errorOf('[{"category":"tags","mode":"any","values":["{{ x }}"]}]'));
-        $this->assertSame($message, $this->errorOf('{% endif %}{% if true %}'));
-    }
+        $this->assertSame($error, $section['error']);
 
-    public function test_a_segment_condition_needs_a_positive_whole_number(): void
-    {
-        $this->assertNull($this->errorOf(['segment_id' => 4]));
-
-        foreach (['{"segment_id":0}', '{"segment_id":-1}', '{"segment_id":"4"}', '{"segment_id":4.5}', '{"segment_id":null}'] as $condition) {
-            $this->assertSame('Section 1: segment_id must be a positive whole number.', $this->errorOf($condition), $condition);
+        if ($error !== null) {
+            $this->assertNull($section['condition']);
+            $this->assertNull($section['key']);
         }
     }
 
-    public function test_a_segment_goes_in_a_segment_object_only(): void
+    /**
+     * @param  array<array-key, mixed>|string  $condition
+     */
+    private function keyOf(array|string $condition): ?string
     {
-        $message = 'Section 1: use {"segment_id": n} for a segment.';
-
-        $this->assertSame($message, $this->errorOf([['category' => 'segment', 'mode' => 'any', 'values' => [4]]]));
-        $this->assertSame($message, $this->errorOf(['segment_id' => 4, 'category' => 'tags']));
+        return $this->onlySection(self::open($condition).'x</div>')['key'];
     }
 
-    public function test_an_empty_condition_has_no_filters(): void
-    {
-        foreach (['[]', '{}', '"vip"', '4'] as $condition) {
-            $this->assertSame('Section 1: the condition has no filters.', $this->errorOf($condition), $condition);
-        }
-    }
-
-    public function test_only_the_attribute_tag_list_and_topic_categories_can_be_used(): void
-    {
-        foreach (['attributes', 'tags', 'lists', 'topics'] as $category) {
-            $this->assertNull($this->errorOf([['category' => $category, 'mode' => 'any', 'values' => [1]]]), $category);
-        }
-
-        foreach (['date', 'engagement', 'location'] as $category) {
-            $this->assertSame(
-                "Section 1: the category \"{$category}\" cannot be used in a condition.",
-                $this->errorOf([['category' => $category, 'operator' => 'opened', 'values' => ['x']]]),
-            );
-        }
-
-        $this->assertSame('Section 1: the category "" cannot be used in a condition.', $this->errorOf([['mode' => 'any', 'values' => ['vip']]]));
-        $this->assertSame('Section 1: the category "" cannot be used in a condition.', $this->errorOf(['vip']));
-    }
-
-    public function test_the_result_reports_the_distinct_conditions_and_the_maximum_depth(): void
-    {
-        $vip = '<div data-bm-condition="'.$this->attribute().'">';
-        $segment = '<div data-bm-condition="'.$this->attribute(['segment_id' => 4]).'">';
-        $html = $vip.$segment.$vip.'a</div></div></div>'.$segment.'b</div>';
-
-        $result = ContentConditions::parse($html);
-
-        $this->assertSame(2, $result['conditions']);
-        $this->assertSame(3, $result['depth']);
-        $this->assertSame(0, ContentConditions::parse('<p>x</p>')['depth']);
-    }
-
-    public function test_the_key_ignores_key_order_and_changes_with_one_character(): void
+    public function test_the_key_ignores_key_order_changes_with_one_character_and_is_stable_for_unicode(): void
     {
         $key = $this->keyOf(self::VIP);
 
         $this->assertMatchesRegularExpression('/^c_[0-9a-f]{16}$/', (string) $key);
         $this->assertSame($key, $this->keyOf([['values' => ['vip'], 'mode' => 'any', 'category' => 'tags', 'connector' => 'and']]));
         $this->assertNotSame($key, $this->keyOf([['connector' => 'and', 'category' => 'tags', 'mode' => 'any', 'values' => ['vit']]]));
-    }
 
-    public function test_unicode_gives_the_same_key_on_each_run(): void
-    {
+        // Unicode gives the same key on each run, written as is or as JSON escapes.
         $canonical = '[{"category":"attributes","mode":"all","values":[{"key":"ciudad","value":"東京"}]},{"category":"tags","mode":"any","values":["café"]}]';
         $expected = 'c_'.substr(hash('sha256', $canonical), 0, 16);
 
         $this->assertSame($expected, $this->keyOf($canonical));
-        $this->assertSame($expected, $this->keyOf('[{"values":[{"value":"東京","key":"ciudad"}],"mode":"all","category":"attributes"},{"mode":"any","values":["café"],"category":"tags"}]'));
-    }
 
-    public function test_a_section_with_an_error_has_no_condition_and_no_key(): void
-    {
-        $section = $this->onlySection('<div data-bm-condition="'.$this->attribute(['segment_id' => 0]).'">x</div>');
+        $escaped = '[{"values":[{"value":'.json_encode('東京').',"key":"ciudad"}],"mode":"all","category":"attributes"},{"mode":"any","values":['.json_encode('café').'],"category":"tags"}]';
 
-        $this->assertNull($section['condition']);
-        $this->assertNull($section['key']);
-        $this->assertSame(0, ContentConditions::parse('<div data-bm-condition="[]">x</div>')['conditions']);
+        $this->assertStringContainsString(chr(92).'u6771', $escaped);
+        $this->assertSame($expected, $this->keyOf($escaped));
     }
 }
