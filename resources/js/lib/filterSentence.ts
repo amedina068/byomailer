@@ -72,11 +72,12 @@ const isEngagementFilter = (f: NewsletterFilter): f is EngagementFilter =>
 const isLocationFilter = (f: NewsletterFilter): f is LocationFilter =>
     f.category === 'location';
 
-const attributeSentence = (filter: AttributeFilter): string => {
+/** The attribute rule after "attribute", for example "plan is pro". */
+export const attributeDescription = (filter: AttributeFilter): string => {
     const configured = filter.values.filter((v) => v.key);
 
     if (configured.length === 0) {
-        return `Contact attribute ${NOT_CONFIGURED}`;
+        return NOT_CONFIGURED;
     }
 
     const describePair = (pair: AttributeFilter['values'][number]): string => {
@@ -90,7 +91,7 @@ const attributeSentence = (filter: AttributeFilter): string => {
     };
 
     if (configured.length === 1) {
-        return `Contact attribute ${describePair(configured[0])}`;
+        return describePair(configured[0]);
     }
 
     const modeText: Record<string, string> = {
@@ -100,8 +101,11 @@ const attributeSentence = (filter: AttributeFilter): string => {
     };
     const pairs = configured.map(describePair).join('; ');
 
-    return `Contact attribute ${modeText[filter.mode] ?? 'matches'}: ${pairs}`;
+    return `${modeText[filter.mode] ?? 'matches'}: ${pairs}`;
 };
+
+const attributeSentence = (filter: AttributeFilter): string =>
+    `Contact attribute ${attributeDescription(filter)}`;
 
 const tagSentence = (filter: TagFilter): string => {
     const tagNames = filter.values.filter(Boolean).join(', ') || NOT_CONFIGURED;

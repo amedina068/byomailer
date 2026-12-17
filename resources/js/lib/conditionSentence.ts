@@ -5,7 +5,7 @@ import {
     type ReferenceFilter,
     type StoredCondition,
 } from '@/lib/conditionFilters';
-import { filterClause, topicLabel } from '@/lib/filterSentence';
+import { attributeDescription, topicLabel } from '@/lib/filterSentence';
 
 const referenceName = (
     filter: ReferenceFilter,
@@ -65,13 +65,7 @@ const clause = (filter: ConditionFilter, options: ConditionOptions): string => {
         return referenceClause(filter, options);
     }
 
-    const text = filterClause(filter, {
-        lists: [],
-        topics: [],
-        newsletters: [],
-    });
-
-    return text.charAt(0).toLowerCase() + text.slice(1);
+    return `contact attribute ${attributeDescription(filter)}`;
 };
 
 /** The text after "Shown only if:", for example "has tag vip". */
