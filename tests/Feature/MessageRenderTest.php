@@ -2,12 +2,20 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendNewsletterChunkJob;
+use App\Mail\NewsletterMail;
 use App\Models\Contact;
 use App\Models\ContactMail;
+use App\Models\EmailIdentity;
 use App\Models\Message;
 use App\Models\Newsletter;
 use App\Models\User;
+use App\Services\NewsletterTransport;
+use App\Support\Liquid\LiquidException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mime\Email;
 use Tests\TestCase;
 
 class MessageRenderTest extends TestCase
@@ -120,6 +128,77 @@ class MessageRenderTest extends TestCase
         $this->assertSame(['nickname' => '', 'city' => 'your city'], $plain->resolveTemplateData($this->contact(), new ContactMail, $defaults));
     }
 
+    public function test_the_mailable_renders_liquid_in_the_html_the_text_the_preview_and_the_subject(): void
+    {
+        $message = $this->message(
+            html: '<p>{% if vip %}VIP{% else %}Hello{% endif %} {{ name }}</p><ul>{% for item in interests %}<li>{{ item }}</li>{% endfor %}</ul><p>{{ nickname | default: "friend" }} has {{ count }}</p>',
+            subject: '{% if vip %}VIP: {% endif %}News for {{ name | upcase }}',
+            preview: '{% if vip %}Early access{% else %}News{% endif %} for {{ name }}',
+        );
+
+        $email = $this->send($message, $this->contact(['vip' => 'yes']));
+        $html = (string) $email->getHtmlBody();
+        $text = (string) $email->getTextBody();
+
+        $this->assertSame('VIP: News for ANN', $email->getSubject());
+        $this->assertStringContainsString('<p>VIP Ann</p><ul><li>email</li><li>café</li></ul><p>friend has 3</p>', $html);
+        $this->assertStringContainsString('Early access for Ann', $html);
+        $this->assertStringContainsString('VIP Ann', $text);
+        $this->assertStringContainsString('friend has 3', $text);
+        $this->assertStringNotContainsString('{%', $html.$text);
+    }
+
+    public function test_a_stored_text_body_renders_in_text_mode(): void
+    {
+        $message = $this->message(
+            html: '<p>{% if vip %}VIP {% endif %}{{ name }}</p>',
+            text: '{% if vip %}VIP {% endif %}{{ name }}, you have {{ count }}',
+        );
+
+        $email = $this->send($message, $this->contact(['vip' => 'yes']));
+
+        $this->assertSame('VIP Ann, you have 3', trim((string) $email->getTextBody()));
+    }
+
+    public function test_a_preview_renders_the_same_output_as_the_send(): void
+    {
+        $message = $this->message(html: '<p>{% if vip %}VIP{% endif %} {{ name }}</p>');
+
+        $email = $this->send($message, $this->contact(['vip' => 'yes']));
+
+        $this->assertSame((string) $email->getHtmlBody(), (new NewsletterMail(ContactMail::query()->sole()))->render());
+    }
+
+    public function test_a_render_error_ends_as_the_fixed_text(): void
+    {
+        $message = $this->message(html: '<p>{{ 10 | divided_by: count }}</p>');
+        $contact = $this->contact(['count' => 0]);
+        $contactMail = ContactMail::factory()->create([
+            'contact_id' => $contact->id,
+            'mailable_id' => $message->messageable_id,
+            'message_id' => $message->id,
+            'template_data' => $message->resolveTemplateData($contact, new ContactMail),
+        ]);
+
+        try {
+            (new NewsletterMail($contactMail))->render();
+            $this->fail('The render did not fail.');
+        } catch (LiquidException $exception) {
+            $this->assertSame('Liquid error. Correct the content and send again.', $exception->getMessage());
+            $this->assertNotNull($exception->getPrevious());
+        }
+    }
+
+    public function test_a_removed_tag_in_stored_content_keeps_the_old_replacement(): void
+    {
+        $message = $this->message(html: '<p>{% if vip %}VIP{% endif %} {% echo name %} {{ name }}</p>');
+
+        $email = $this->send($message, $this->contact(['vip' => 'yes']));
+
+        $this->assertFalse($message->usesLiquid());
+        $this->assertStringContainsString('<p>{% if vip %}VIP{% endif %} {% echo name %} Ann</p>', (string) $email->getHtmlBody());
+    }
+
     private function message(string $html, string $subject = 'Hello', ?string $text = null, ?string $preview = null): Message
     {
         $newsletter = Newsletter::factory()->for($this->user)->create();
@@ -136,7 +215,10 @@ class MessageRenderTest extends TestCase
     /**
      * Contact data is mixed JSON: text, numbers, nulls and lists.
      */
-    private function contact(): Contact
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function contact(array $attributes = []): Contact
     {
         return Contact::factory()->for($this->user)->create([
             'name' => 'Ann',
@@ -146,7 +228,40 @@ class MessageRenderTest extends TestCase
                 'score' => 4.5,
                 'nickname' => null,
                 'motto' => '',
+                ...$attributes,
             ],
         ]);
+    }
+
+    /**
+     * Send the newsletter of the message to one contact through the mailer.
+     */
+    private function send(Message $message, Contact $contact): Email
+    {
+        config(['mail.use_ses_api' => false]);
+        Mail::mailer('array')->getSymfonyTransport()->flush();
+
+        $identity = EmailIdentity::factory()->for($this->user)->create(['configuration_set_name' => 'cs-render']);
+        $message->update(['email_identity_id' => $identity->id, 'from_email' => $identity->email]);
+        $newsletter = Newsletter::query()->findOrFail($message->messageable_id);
+        $newsletter->update(['status' => 'queued']);
+
+        (new SendNewsletterChunkJob(
+            newsletter: $newsletter,
+            user: $this->user,
+            fromEmail: $identity->email,
+            fromName: 'Sender',
+            contactIds: [$contact->id],
+            templateName: null,
+            message: $message->fresh(),
+            tenantName: null,
+        ))->handle(app(NewsletterTransport::class));
+
+        /** @var SentMessage $sent */
+        $sent = Mail::mailer('array')->getSymfonyTransport()->messages()->sole();
+        /** @var Email $email */
+        $email = $sent->getOriginalMessage();
+
+        return $email;
     }
 }
