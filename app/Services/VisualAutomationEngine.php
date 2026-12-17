@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Enums\SequenceStatus;
 use App\Models\Contact;
 use App\Models\ContactMail;
+use App\Models\MailList;
 use App\Models\Sequence;
 use App\Models\SequenceStep;
+use App\Models\Tag;
 use App\Models\VisualAutomation;
 use App\Models\VisualAutomationContactStep;
 use App\Models\VisualAutomationEnrollment;
@@ -14,10 +16,24 @@ use App\Support\Tenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\LazyCollection;
 
 class VisualAutomationEngine
 {
+    /**
+     * The model of the target of each action type that has a target.
+     *
+     * @var array<string, class-string<Tag|MailList|Sequence>>
+     */
+    private const ACTION_TARGETS = [
+        'add_tag' => Tag::class,
+        'remove_tag' => Tag::class,
+        'add_list' => MailList::class,
+        'remove_list' => MailList::class,
+        'add_sequence' => Sequence::class,
+    ];
+
     /**
      * Enroll a contact into a visual automation and start at the trigger's first child node.
      * The automation must be live, and the contact must be a subscribed contact of the same client.
@@ -266,6 +282,12 @@ class VisualAutomationEngine
         $actionType = $data['action_type'] ?? '';
         $value = $data['value'] ?? null;
 
+        if ($value !== null && ! $this->actionTargetExists($contact, $actionType, $value)) {
+            $this->skipActionWithMissingTarget($step, $enrollment, $automation, $node);
+
+            return;
+        }
+
         if ($value !== null) {
             match ($actionType) {
                 'add_tag' => $contact->syncTags([$value], true),
@@ -309,6 +331,52 @@ class VisualAutomationEngine
 
         $step->update([
             'status' => VisualAutomationContactStep::STATUS_COMPLETED,
+            'processed_at' => now(),
+        ]);
+
+        $this->advanceToNextNodes($step, $enrollment, $automation, $node['id']);
+    }
+
+    /**
+     * Whether the tag, list or sequence of the action still exists for the
+     * client of the contact. An action type without a target always passes.
+     */
+    private function actionTargetExists(Contact $contact, string $actionType, mixed $value): bool
+    {
+        $model = self::ACTION_TARGETS[$actionType] ?? null;
+
+        if ($model === null) {
+            return true;
+        }
+
+        return $model::withoutGlobalScopes()
+            ->where('client_id', $contact->client_id)
+            ->whereKey((int) $value)
+            ->exists();
+    }
+
+    /**
+     * The user deleted the target of the action after the workflow was saved.
+     * Skip the action and continue the workflow, so the enrollment does not stop.
+     *
+     * @param  array<string, mixed>  $node
+     */
+    private function skipActionWithMissingTarget(
+        VisualAutomationContactStep $step,
+        VisualAutomationEnrollment $enrollment,
+        VisualAutomation $automation,
+        array $node,
+    ): void {
+        Log::warning('A visual automation action skipped a missing target.', [
+            'visual_automation_id' => $automation->id,
+            'enrollment_id' => $enrollment->id,
+            'node_id' => $node['id'],
+            'action_type' => $node['data']['action_type'] ?? null,
+            'value' => $node['data']['value'] ?? null,
+        ]);
+
+        $step->update([
+            'status' => VisualAutomationContactStep::STATUS_SKIPPED,
             'processed_at' => now(),
         ]);
 
