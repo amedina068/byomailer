@@ -171,11 +171,58 @@ class LiquidContentSendTest extends TestCase
         $job = $this->chunkJob($newsletter, $contacts)->withFakeQueueInteractions();
         $job->handle(app(NewsletterTransport::class));
 
-        $job->assertReleased();
+        $job->assertReleased(5);
         $this->assertSame(
             ['sent', 'pending', 'pending'],
             collect($contacts)->map(fn (Contact $contact) => ContactMail::query()->where('contact_id', $contact->id)->value('status'))->all(),
         );
+    }
+
+    /**
+     * Three failures in a row that are not Liquid failures are an outage.
+     * The chunk fails as before Liquid, and the next rows stay pending.
+     */
+    public function test_three_failures_in_a_row_stop_the_chunk_and_leave_the_next_rows_pending(): void
+    {
+        $mailer = Mockery::mock(MailerContract::class);
+        $mailer->shouldReceive('send')->times(3)->andThrow(new TransportException('Connection to smtp.example.com refused for ann@example.com'));
+        $this->mailerSends(fn (): PendingMail => new PendingMail($mailer));
+
+        $newsletter = $this->newsletter(subject: 'Hi', html: '<p>{% if name %}Hi {{ name }}{% endif %}</p>');
+        $contacts = [$this->contact(), $this->contact(), $this->contact(), $this->contact(), $this->contact()];
+
+        try {
+            $this->runChunk($newsletter, $contacts);
+            $this->fail('The third failure in a row must stop the chunk.');
+        } catch (TransportException) {
+        }
+
+        $rows = collect($contacts)->map(fn (Contact $contact): ContactMail => ContactMail::query()->where('contact_id', $contact->id)->sole());
+        $this->assertSame(['failed', 'failed', 'pending', 'pending', 'pending'], $rows->pluck('status')->all());
+        $this->assertSame('The email could not be sent (TransportException). See the log.', $rows[0]->failure_reason);
+    }
+
+    /**
+     * Five isolated failures of one class give one report for the chunk.
+     */
+    public function test_a_failing_exception_class_is_reported_once_for_each_chunk(): void
+    {
+        Exceptions::fake();
+        $sends = 0;
+        $mailer = Mockery::mock(MailerContract::class);
+        $mailer->shouldReceive('send')->times(9)->andReturnUsing(function () use (&$sends): void {
+            if (++$sends % 2 === 1) {
+                throw new TransportException('Address rejected');
+            }
+        });
+        $this->mailerSends(fn (): PendingMail => new PendingMail($mailer));
+
+        $newsletter = $this->newsletter(subject: 'Hi', html: '<p>{% if name %}Hi {{ name }}{% endif %}</p>');
+        $this->runChunk($newsletter, collect(range(1, 9))->map(fn (): Contact => $this->contact())->all());
+
+        $this->assertSame(5, ContactMail::query()->where('status', 'failed')->count());
+        $this->assertSame(4, ContactMail::query()->where('status', 'sent')->count());
+        Exceptions::assertReportedCount(1);
     }
 
     private function newsletter(string $subject, string $html): Newsletter

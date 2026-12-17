@@ -18,7 +18,7 @@ class NewsletterTransport
 {
     private const DEFAULT_CHUNK_SIZE = 50;
 
-    private const SEND_FAILED_REASON = 'The email could not be sent. The error is in the application log.';
+    private const MAX_FAILURES_IN_A_ROW = 3;
 
     public function __construct(
         private SesBulkEmailService $bulkEmailService,
@@ -150,12 +150,22 @@ class NewsletterTransport
     }
 
     /**
+     * Send one email for each contact. A failure of one contact marks only
+     * its row failed, so bad contact data or one bad address does not stop
+     * the chunk. report() runs one time for each exception class.
+     *
+     * An SES throttle stops the chunk at once. Three failures in a row that
+     * are not Liquid failures are an outage, so the chunk stops too. In both
+     * cases this mail and the next mails stay pending.
+     *
      * @param  Collection<int, Contact>  $contacts
      * @param  Collection<int, ContactMail>  $contactMails
      */
     private function sendViaMailer(Collection $contacts, Collection $contactMails, User $user): void
     {
         $contactMailsByContact = $contactMails->keyBy('contact_id');
+        $failuresInARow = 0;
+        $reportedClasses = [];
 
         foreach ($contacts as $contact) {
             $contactMail = $contactMailsByContact[$contact->id];
@@ -165,29 +175,49 @@ class NewsletterTransport
                     ->to($contact->email)
                     ->send(new NewsletterMail($contactMail));
             } catch (Throwable $exception) {
-                // A throttle stops the chunk. This mail and the next mails stay pending.
-                if (SesThrottle::isSesThrottle($exception)) {
+                $failuresInARow = $exception instanceof LiquidException ? 0 : $failuresInARow + 1;
+
+                if (SesThrottle::isSesThrottle($exception) || $failuresInARow >= self::MAX_FAILURES_IN_A_ROW) {
                     throw $exception;
                 }
 
-                // One contact whose data or address breaks the send must not
-                // stop the chunk. The engine text can quote contact data, so
-                // the row gets a fixed text and the error goes to report().
-                $contactMail->forceFill([
-                    'status' => 'failed',
-                    'failure_reason' => $exception instanceof LiquidException ? $exception->getMessage() : self::SEND_FAILED_REASON,
-                ])->save();
+                $this->markFailed($contactMail, $exception);
 
-                report($exception);
+                if (! isset($reportedClasses[$exception::class])) {
+                    $reportedClasses[$exception::class] = true;
+                    report($exception);
+                }
 
                 continue;
             }
+
+            $failuresInARow = 0;
 
             $contactMail->update([
                 'status' => 'sent',
                 'sent_at' => now(),
             ]);
         }
+    }
+
+    /**
+     * The engine text and the transport text can quote contact data, so the
+     * row gets a fixed text. The log keeps the transport text for support.
+     * The engine text of a Liquid error goes only to report().
+     */
+    private function markFailed(ContactMail $contactMail, Throwable $exception): void
+    {
+        $contactMail->forceFill([
+            'status' => 'failed',
+            'failure_reason' => $exception instanceof LiquidException
+                ? $exception->getMessage()
+                : 'The email could not be sent ('.class_basename($exception).'). See the log.',
+        ])->save();
+
+        Log::warning('Newsletter mail failed', [
+            'contact_mail_id' => $contactMail->id,
+            'error' => $exception->getMessage(),
+        ]);
     }
 
     /**

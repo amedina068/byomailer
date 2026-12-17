@@ -41,6 +41,8 @@ class SendNewsletterChunkJob implements ShouldQueue
 
     public int $maxExceptions = 1;
 
+    private const THROTTLE_RELEASE_SECONDS = 5;
+
     /**
      * @param  array<int, int>  $contactIds
      */
@@ -70,6 +72,10 @@ class SendNewsletterChunkJob implements ShouldQueue
         Tenant::run($this->newsletter->client_id, fn () => $this->sendChunk($transport));
     }
 
+    /**
+     * One message, client and block map serve each mail of the chunk, so a
+     * mail reads no row and the message parses its Liquid one time.
+     */
     private function sendChunk(NewsletterTransport $transport): void
     {
         if ($this->batch()?->cancelled()) {
@@ -99,8 +105,6 @@ class SendNewsletterChunkJob implements ShouldQueue
             return;
         }
 
-        // One message, client and block map serve each mail of the chunk, so
-        // a mail reads no row and the message parses its Liquid one time.
         $this->message->loadMissing(['emailIdentity', 'client.blocks' => fn (HasMany $blocks) => $blocks->withoutGlobalScopes()]);
 
         $contentVariableDefaults = $this->newsletter->content_variables ?? [];
@@ -133,8 +137,8 @@ class SendNewsletterChunkJob implements ShouldQueue
     }
 
     /**
-     * SES throttling is not a failure. The job goes back to the queue, and
-     * the retry skips the mails that have `sent_at`.
+     * SES throttling is not a failure. The job goes back to the queue after
+     * a short delay, and the retry skips the mails that have `sent_at`.
      *
      * @param  Collection<int, Contact>  $contacts
      * @param  EloquentCollection<int, ContactMail>  $contactMails
@@ -159,7 +163,7 @@ class SendNewsletterChunkJob implements ShouldQueue
                 throw $exception;
             }
 
-            $this->release(1);
+            $this->release(self::THROTTLE_RELEASE_SECONDS);
         }
     }
 

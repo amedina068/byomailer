@@ -14,8 +14,11 @@ use App\Models\MailList;
 use App\Models\Newsletter;
 use App\Models\User;
 use App\Services\NewsletterTransport;
+use App\Services\SesBulkEmailService;
 use App\Support\ContentSlot;
 use App\Support\Liquid;
+use Aws\Command;
+use Aws\Exception\AwsException;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -550,6 +553,25 @@ class SendNewsletterChunkJobTest extends TestCase
         $selects = $queries->filter(fn (string $query): bool => str_starts_with(strtolower($query), 'select'))->count();
 
         return [$selects, $queries->count() - $selects];
+    }
+
+    /**
+     * An SES throttle on the bulk path is not a failure. The chunk goes back
+     * to the queue with a short delay, and its rows stay pending.
+     */
+    public function test_a_throttled_bulk_send_releases_the_chunk(): void
+    {
+        config(['mail.use_ses_api' => true]);
+        [$job, $contacts] = $this->chunkJobForNewContacts(2);
+
+        $ses = Mockery::mock(SesBulkEmailService::class);
+        $ses->shouldReceive('sendBulkTemplatedEmail')->once()->andThrow(new AwsException('Throttled', new Command('SendBulkEmail'), ['code' => 'Throttling']));
+        $this->app->instance(SesBulkEmailService::class, $ses);
+
+        $job->withFakeQueueInteractions()->handle(app(NewsletterTransport::class));
+
+        $job->assertReleased(5);
+        $this->assertSame(2, ContactMail::query()->whereIn('contact_id', $contacts->modelKeys())->where('status', 'pending')->count());
     }
 
     public function test_it_skips_contacts_who_already_received_newsletter(): void
