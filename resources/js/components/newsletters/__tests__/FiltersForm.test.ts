@@ -4,6 +4,7 @@ import { nextTick } from 'vue';
 
 import type { NewsletterFilter } from '@/types/newsletters';
 
+import { CONNECTOR_OPTIONS, MODE_OPTIONS } from '../filters/filterDefaults';
 import FiltersForm from '../FiltersForm.vue';
 
 const attributeFilter = (): NewsletterFilter => ({
@@ -142,5 +143,22 @@ describe('FiltersForm copy', () => {
 
         expect(text).toContain('remain in this');
         expect(text).toContain('All your active contacts will be included');
+    });
+});
+
+describe('FiltersForm shared labels', () => {
+    it('shows the connector and match mode labels that the condition dialog uses', async () => {
+        const wrapper = mountForm();
+        await buttonNamed(wrapper, 'Edit filters')!.trigger('click');
+
+        const labels = (id: string) =>
+            wrapper.findAll(`#${id} option`).map((option) => option.text());
+
+        expect(labels('filter-mode-0')).toEqual(
+            MODE_OPTIONS.map((option) => option.label),
+        );
+        expect(labels('filter-connector-1')).toEqual(
+            CONNECTOR_OPTIONS.map((option) => option.label),
+        );
     });
 });

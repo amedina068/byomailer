@@ -1,8 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 
 import AttributeFilterEditor from '@/components/newsletters/filters/AttributeFilterEditor.vue';
-import { FIELD_CLASS } from '@/components/newsletters/filters/filterDefaults';
+import {
+    CATEGORY_OPTIONS,
+    CONNECTOR_OPTIONS,
+    FIELD_CLASS,
+    MODE_OPTIONS,
+} from '@/components/newsletters/filters/filterDefaults';
 import ValueListFilterEditor from '@/components/newsletters/filters/ValueListFilterEditor.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,11 +29,9 @@ import {
     type StoredCondition,
 } from '@/lib/conditionFilters';
 import { isConditionComplete } from '@/lib/conditionState';
-import { index as attributesIndex } from '@/routes/attributes';
-import { index as listsIndex } from '@/routes/lists';
-import { index as segmentsIndex } from '@/routes/segments';
-import { index as tagsIndex } from '@/routes/tags';
 import type { FilterConnector, FilterMode } from '@/types/newsletters';
+
+import ConditionEmptyStates from './ConditionEmptyStates.vue';
 
 const props = defineProps<{
     open: boolean;
@@ -43,55 +46,24 @@ const emit = defineEmits<{
 
 type OptionKey = Exclude<keyof ConditionOptions, 'truncated'>;
 
-/** The order of this list sets the category of a new filter. */
-const CATEGORIES: {
-    value: ConditionCategory;
-    label: string;
-    key: OptionKey;
-}[] = [
-    { value: 'tags', label: 'Tags', key: 'tags' },
-    { value: 'lists', label: 'Lists', key: 'lists' },
-    { value: 'topics', label: 'Topics', key: 'topics' },
-    { value: 'attributes', label: 'Contact attributes', key: 'attribute_keys' },
-];
+const OPTION_KEYS: Record<ConditionCategory, OptionKey> = {
+    tags: 'tags',
+    lists: 'lists',
+    topics: 'topics',
+    attributes: 'attribute_keys',
+};
 
-const EMPTY_STATES: {
-    key: OptionKey;
-    text: string;
-    link: string;
-    href: string;
-}[] = [
-    {
-        key: 'tags',
-        text: 'You have no tags yet.',
-        link: 'Create one under Tags',
-        href: tagsIndex().url,
-    },
-    {
-        key: 'lists',
-        text: 'You have no lists yet.',
-        link: 'Create one under Lists',
-        href: listsIndex().url,
-    },
-    {
-        key: 'topics',
-        text: 'You have no topics yet.',
-        link: 'Add one to a list under Lists',
-        href: listsIndex().url,
-    },
-    {
-        key: 'attribute_keys',
-        text: 'You have no contact attributes yet.',
-        link: 'Add one under Attributes',
-        href: attributesIndex().url,
-    },
-    {
-        key: 'segments',
-        text: 'You have no segments yet.',
-        link: 'Create one under Segments',
-        href: segmentsIndex().url,
-    },
-];
+/** The order of this list sets the category of a new filter. */
+const CATEGORIES = (
+    ['tags', 'lists', 'topics', 'attributes'] as ConditionCategory[]
+).map((value) => ({
+    value,
+    key: OPTION_KEYS[value],
+    label: CATEGORY_OPTIONS.find((option) => option.value === value)!.label,
+}));
+
+const NO_CATEGORY_REASON =
+    'Create a tag, list or segment first. See the links below.';
 
 const { options, error, refresh } = useConditionOptions();
 
@@ -99,13 +71,16 @@ const mode = ref<'filters' | 'segment'>('filters');
 const filters = ref<ConditionFilter[]>([]);
 const segmentId = ref(0);
 const ready = ref(false);
+/** One stable key for each filter row, so a remove keeps the editor state. */
+const rowKeys = ref<number[]>([]);
+let nextRowKey = 0;
 
 const hasOptions = (key: OptionKey): boolean =>
     (options.value?.[key].length ?? 0) > 0;
 
 const available = computed(() => CATEGORIES.filter((c) => hasOptions(c.key)));
-const emptyStates = computed(() =>
-    options.value ? EMPTY_STATES.filter((state) => !hasOptions(state.key)) : [],
+const canPickSegment = computed(
+    () => options.value?.segments.some((segment) => !segment.archived) ?? false,
 );
 
 // The editors of the audience step ask for ids that a condition does not use.
@@ -122,7 +97,13 @@ const topicOptions = computed(() =>
 const value = computed<ConditionValue>(() =>
     mode.value === 'segment' ? { segment_id: segmentId.value } : filters.value,
 );
-const reason = computed(() => isConditionComplete(value.value).reason);
+const reason = computed(() =>
+    mode.value === 'filters' &&
+    filters.value.length === 0 &&
+    available.value.length === 0
+        ? NO_CATEGORY_REASON
+        : isConditionComplete(value.value).reason,
+);
 const canApply = computed(() => ready.value && reason.value === null);
 
 const newFilter = (connector: FilterConnector = 'and'): ConditionFilter =>
@@ -144,6 +125,7 @@ const start = (): void => {
         : available.value.length > 0
           ? [newFilter()]
           : [];
+    rowKeys.value = filters.value.map(() => nextRowKey++);
     ready.value = true;
 };
 
@@ -184,6 +166,26 @@ const changeField = (
     } as ConditionFilter;
 };
 
+const addFilter = (): void => {
+    filters.value.push(newFilter());
+    rowKeys.value.push(nextRowKey++);
+};
+
+/** Move the focus to the next row, or to "Add filter" after the last row. */
+const removeFilter = async (index: number): Promise<void> => {
+    filters.value.splice(index, 1);
+    rowKeys.value.splice(index, 1);
+    await nextTick();
+
+    const target =
+        index < filters.value.length
+            ? document.querySelector<HTMLElement>(
+                  `#condition-filter-${index} select`,
+              )
+            : document.getElementById('condition-add-filter');
+    target?.focus();
+};
+
 const apply = (): void => {
     if (!canApply.value) {
         return;
@@ -222,7 +224,11 @@ const apply = (): void => {
                 </Button>
             </div>
 
-            <p v-else-if="!ready" class="text-sm text-muted-foreground">
+            <p
+                v-else-if="!ready"
+                role="status"
+                class="text-sm text-muted-foreground"
+            >
                 Loading the options…
             </p>
 
@@ -246,18 +252,27 @@ const apply = (): void => {
                             type="radio"
                             name="condition-who"
                             value="segment"
+                            :disabled="!canPickSegment"
                         />
-                        Contacts in a segment
+                        Contacts in a segment{{
+                            canPickSegment ? '' : ' (none yet)'
+                        }}
                     </label>
                 </fieldset>
 
                 <div v-if="mode === 'filters'" class="space-y-3">
-                    <div
+                    <fieldset
                         v-for="(filter, index) in filters"
-                        :key="index"
+                        :id="`condition-filter-${index}`"
+                        :key="rowKeys[index]"
                         class="space-y-3 rounded-md border border-border p-4"
                     >
-                        <div class="grid gap-3 md:grid-cols-3 md:items-end">
+                        <legend class="float-left w-full text-sm font-medium">
+                            Filter {{ index + 1 }}
+                        </legend>
+                        <div
+                            class="clear-both grid gap-3 md:grid-cols-3 md:items-end"
+                        >
                             <div v-if="index > 0" class="grid gap-1">
                                 <label
                                     class="text-sm font-medium"
@@ -276,8 +291,13 @@ const apply = (): void => {
                                         })
                                     "
                                 >
-                                    <option value="and">AND</option>
-                                    <option value="or">OR</option>
+                                    <option
+                                        v-for="option in CONNECTOR_OPTIONS"
+                                        :key="option.value"
+                                        :value="option.value"
+                                    >
+                                        {{ option.label }}
+                                    </option>
                                 </select>
                             </div>
                             <div class="grid gap-1">
@@ -331,10 +351,12 @@ const apply = (): void => {
                                         })
                                     "
                                 >
-                                    <option value="all">Matches all</option>
-                                    <option value="any">Matches any</option>
-                                    <option value="none">
-                                        Does not match any
+                                    <option
+                                        v-for="option in MODE_OPTIONS"
+                                        :key="option.value"
+                                        :value="option.value"
+                                    >
+                                        {{ option.label }}
                                     </option>
                                 </select>
                             </div>
@@ -364,18 +386,19 @@ const apply = (): void => {
                             variant="ghost"
                             size="sm"
                             :aria-label="`Remove filter ${index + 1}`"
-                            @click="filters.splice(index, 1)"
+                            @click="removeFilter(index)"
                         >
                             Remove filter
                         </Button>
-                    </div>
+                    </fieldset>
 
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
+                        id="condition-add-filter"
                         :disabled="available.length === 0"
-                        @click="filters.push(newFilter())"
+                        @click="addFilter"
                     >
                         Add filter
                     </Button>
@@ -403,24 +426,11 @@ const apply = (): void => {
                     </select>
                 </div>
 
-                <ul
-                    v-if="emptyStates.length > 0"
-                    class="space-y-1 text-sm text-muted-foreground"
-                >
-                    <li v-for="state in emptyStates" :key="state.key">
-                        {{ state.text }}
-                        <a
-                            :href="state.href"
-                            target="_blank"
-                            rel="noopener"
-                            class="text-foreground underline underline-offset-2"
-                            >{{ state.link
-                            }}<span class="sr-only">
-                                (opens in a new tab)</span
-                            ></a
-                        >.
-                    </li>
-                </ul>
+                <ConditionEmptyStates
+                    v-if="options"
+                    :options="options"
+                    :show-categories="mode === 'filters'"
+                />
             </div>
 
             <DialogFooter class="items-center gap-2">

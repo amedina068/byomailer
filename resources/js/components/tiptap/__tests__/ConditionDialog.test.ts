@@ -2,6 +2,10 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
+import {
+    CONNECTOR_OPTIONS,
+    MODE_OPTIONS,
+} from '@/components/newsletters/filters/filterDefaults';
 import type { ConditionOptions, ConditionValue } from '@/lib/conditionFilters';
 
 const OPTIONS: ConditionOptions = {
@@ -176,7 +180,97 @@ describe('ConditionDialog', () => {
             ]),
         );
         expect(button('Add filter').disabled).toBe(true);
-        expect(body().textContent).toContain('Add at least one filter.');
+        expect(body().textContent).toContain(
+            'Create a tag, list or segment first. See the links below.',
+        );
+        expect(body().textContent).not.toContain('Add at least one filter.');
+
+        const segmentRadio = body().querySelector<HTMLInputElement>(
+            'input[value="segment"]',
+        )!;
+        expect(segmentRadio.disabled).toBe(true);
+        expect(segmentRadio.closest('label')!.textContent).toContain(
+            'Contacts in a segment (none yet)',
+        );
+    });
+
+    it('shows the segment line when every segment is archived', async () => {
+        get.mockResolvedValue({
+            data: {
+                ...OPTIONS,
+                segments: [{ id: 3, name: 'Old buyers', archived: true }],
+            },
+        });
+        await render();
+
+        expect(
+            body().querySelector<HTMLInputElement>('input[value="segment"]')!
+                .disabled,
+        ).toBe(true);
+        expect(body().textContent).toContain('All your segments are archived.');
+    });
+
+    it('shows the category lines only while the author picks filters', async () => {
+        get.mockResolvedValue({ data: { ...OPTIONS, tags: [] } });
+        await render();
+        expect(body().textContent).toContain('You have no tags yet.');
+
+        body()
+            .querySelector<HTMLInputElement>('input[value="segment"]')!
+            .click();
+        await flushPromises();
+
+        expect(body().textContent).not.toContain('You have no tags yet.');
+    });
+
+    it('names each filter row and uses the labels of the audience step', async () => {
+        await render();
+        button('Add filter').click();
+        await flushPromises();
+
+        const legends = [...body().querySelectorAll('fieldset legend')].map(
+            (legend) => legend.textContent?.trim(),
+        );
+        expect(legends).toEqual(
+            expect.arrayContaining(['Filter 1', 'Filter 2']),
+        );
+        expect(
+            [...select('condition-mode-0').options].map((o) =>
+                o.textContent?.trim(),
+            ),
+        ).toEqual(MODE_OPTIONS.map((option) => option.label));
+        expect(
+            [...select('condition-connector-1').options].map((o) =>
+                o.textContent?.trim(),
+            ),
+        ).toEqual(CONNECTOR_OPTIONS.map((option) => option.label));
+    });
+
+    it('moves the focus to the next row or to Add filter after a remove', async () => {
+        await render();
+        button('Add filter').click();
+        await flushPromises();
+
+        body()
+            .querySelector<HTMLButtonElement>('[aria-label="Remove filter 1"]')!
+            .click();
+        await flushPromises();
+        expect(document.activeElement?.id).toBe('condition-category-0');
+
+        body()
+            .querySelector<HTMLButtonElement>('[aria-label="Remove filter 1"]')!
+            .click();
+        await flushPromises();
+        expect(document.activeElement).toBe(button('Add filter'));
+    });
+
+    it('announces the loading text', async () => {
+        get.mockReturnValue(new Promise(() => {}));
+        await render();
+
+        expect(body().querySelector('[role="status"]')!.textContent).toContain(
+            'Loading the options…',
+        );
     });
 
     it('emits a close on Escape', async () => {
