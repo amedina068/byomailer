@@ -25,9 +25,11 @@ class UpdateEmailTemplateTool extends Tool
 
     public function handle(Request $request, UpdateEmailTemplate $updateEmailTemplate): Response|ResponseFactory
     {
+        $template = EmailTemplate::query()->find($request->integer('email_template_id'));
+
         $validated = $request->validate([
             'email_template_id' => ['required', 'integer'],
-            ...$this->emailTemplateRules(partial: true),
+            ...$this->emailTemplateRules(partial: true, storedHtml: $template?->html_content),
             ...$this->confirmLiveValidationRules(),
         ]);
 
@@ -44,8 +46,6 @@ class UpdateEmailTemplateTool extends Tool
                 throw ValidationException::withMessages(['html_content' => $error]);
             }
         }
-
-        $template = EmailTemplate::query()->find($validated['email_template_id']);
 
         if (! $template) {
             return Response::error("No email template found with id {$validated['email_template_id']}.");

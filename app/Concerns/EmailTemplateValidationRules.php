@@ -4,23 +4,24 @@ namespace App\Concerns;
 
 use App\Rules\ContainsContentSlot;
 use App\Rules\SafeHtml;
+use App\Rules\ValidLiquid;
 
 trait EmailTemplateValidationRules
 {
     /**
      * Get the validation rules of an email template. The web form and the MCP
      * tools use them. With $partial, each field is optional, so an update can
-     * change one field only.
+     * change one field only. An update passes the stored HTML of the template.
      *
      * @return array<string, list<mixed>>
      */
-    protected function emailTemplateRules(bool $partial = false): array
+    protected function emailTemplateRules(bool $partial = false, ?string $storedHtml = null): array
     {
         $presence = $partial ? 'sometimes' : 'required';
 
         return [
             'name' => [$presence, 'string', 'max:255'],
-            'html_content' => [$presence, 'string', 'max:524288', new SafeHtml, new ContainsContentSlot],
+            'html_content' => [$presence, 'string', 'max:524288', new SafeHtml, new ContainsContentSlot, new ValidLiquid($storedHtml)],
             'confirmed_no_unsubscribe' => ['nullable', 'boolean'],
         ];
     }

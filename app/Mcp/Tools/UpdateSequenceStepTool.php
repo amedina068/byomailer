@@ -12,6 +12,7 @@ use App\Models\EmailTemplate;
 use App\Models\SequenceStep;
 use App\Models\User;
 use App\Rules\SafeHtml;
+use App\Rules\ValidLiquid;
 use App\Support\ContentSlot;
 use App\Support\EmailMarkdown;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -35,6 +36,7 @@ class UpdateSequenceStepTool extends Tool
     {
         /** @var User $user */
         $user = $request->user();
+        $step = SequenceStep::query()->ofCurrentClient()->with('message')->find($request->integer('sequence_step_id'));
 
         $validated = EmailMarkdown::resolve($request->validate([
             'sequence_step_id' => ['required', 'integer'],
@@ -48,15 +50,13 @@ class UpdateSequenceStepTool extends Tool
                 'sometimes', 'nullable', 'integer',
                 Rule::exists('email_templates', 'id')->where('client_id', $user->client_id),
             ],
-            'subject' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml],
-            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeHtml],
+            'subject' => ['sometimes', 'nullable', 'string', 'max:255', new ValidLiquid($step?->message?->subject, showsLine: false)],
+            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml, new ValidLiquid($step?->message?->preview_text, showsLine: false)],
+            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeHtml, new ValidLiquid($step?->message?->html_content)],
             'markdown_content' => EmailMarkdown::rules('markdown_content'),
             ...$this->filterValidationRules(),
             ...$this->confirmLiveValidationRules(),
         ]));
-
-        $step = SequenceStep::query()->ofCurrentClient()->with('message')->find($validated['sequence_step_id']);
 
         if ($step === null) {
             return Response::error("No sequence step found with id {$validated['sequence_step_id']}.");
