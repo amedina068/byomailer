@@ -27,6 +27,7 @@ class VisualAutomationContactStep extends Model
     {
         return [
             'wait_until' => 'datetime',
+            'next_check_at' => 'datetime',
             'processed_at' => 'datetime',
         ];
     }

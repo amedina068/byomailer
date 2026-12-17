@@ -14,6 +14,7 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Models\VisualAutomation;
 use App\Models\VisualAutomationEnrollment;
+use App\Services\SequenceStepScheduler;
 use App\Services\VisualAutomationEngine;
 use App\Support\Tenant;
 use Carbon\Carbon;
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class VisualAutomationEngineTest extends TestCase
@@ -520,6 +522,137 @@ class VisualAutomationEngineTest extends TestCase
         $this->assertSame('completed', $enrollment->steps()->where('node_id', 'action-seq')->first()->status);
     }
 
+    #[DataProvider('finalMailStatuses')]
+    public function test_add_sequence_completes_when_the_last_step_will_not_be_delivered(string $status): void
+    {
+        $enrollment = $this->enrollWithLastSequenceStepMail($status);
+
+        $this->assertSame('completed', $enrollment->steps()->where('node_id', 'action-seq')->first()->status);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function finalMailStatuses(): array
+    {
+        return [
+            'failed' => ['failed'],
+            'bounced' => ['bounced'],
+            'rejected' => ['rejected'],
+        ];
+    }
+
+    public function test_add_sequence_wait_ends_when_the_contact_finished_the_sequence_while_the_automation_was_paused(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $sequence = Sequence::factory()->for($user)->create(['status' => 'live']);
+        SequenceStep::factory()->for($sequence)->create(['status' => 'live', 'delay_days' => 0]);
+        SequenceStep::factory()->for($sequence)->create(['status' => 'live', 'delay_days' => 3]);
+        $tag = Tag::factory()->for($user)->create();
+        $contact = Contact::factory()->for($user)->create();
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('s', 'action', ['action_type' => 'add_sequence', 'value' => $sequence->id]),
+            $this->node('a', 'action', ['action_type' => 'add_tag', 'value' => $tag->id]),
+        ], [$this->edge('t', 's'), $this->edge('s', 'a')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+        $this->drain(1);
+        $this->assertSame('waiting', $enrollment->steps()->where('node_id', 's')->value('status'));
+
+        // The user pauses the automation. Then a filter exit ends the sequence for the contact.
+        $automation->update(['status' => 'draft']);
+        app(SequenceStepScheduler::class)->exitSequence($contact, $sequence);
+        $this->assertNotNull(DB::table('contact_sequence')->where('contact_id', $contact->id)->value('completed_at'));
+
+        // The user resumes the automation. The next tick advances the step.
+        $automation->update(['status' => 'live']);
+        $this->drain(1);
+
+        $this->assertSame('completed', $enrollment->steps()->where('node_id', 's')->value('status'));
+        $this->assertTrue($contact->tags()->whereKey($tag->id)->exists());
+    }
+
+    public function test_add_sequence_wait_ends_when_the_pivot_says_that_the_contact_completed_the_sequence(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $sequence = Sequence::factory()->for($user)->create(['status' => 'live']);
+        SequenceStep::factory()->for($sequence)->create(['status' => 'live', 'delay_days' => 3]);
+        $contact = Contact::factory()->for($user)->create();
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('s', 'action', ['action_type' => 'add_sequence', 'value' => $sequence->id]),
+        ], [$this->edge('t', 's')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+        $this->drain(1);
+        $this->assertSame('waiting', $enrollment->steps()->value('status'));
+
+        // The ContactSequenceFinished event was lost. Only the pivot shows the completion.
+        $contact->sequences()->updateExistingPivot($sequence->id, ['completed_at' => now()]);
+        $this->travel(VisualAutomationEngine::SEQUENCE_RECHECK_MINUTES)->minutes();
+        $this->drain(1);
+
+        $this->assertSame('completed', $enrollment->steps()->value('status'));
+        $this->assertSame('completed', $enrollment->fresh()->status);
+    }
+
+    public function test_add_sequence_does_not_wait_for_a_contact_that_cannot_be_mailed(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $sequence = Sequence::factory()->for($user)->create(['status' => 'live']);
+        SequenceStep::factory()->for($sequence)->create(['status' => 'live', 'delay_days' => 0]);
+        $tag = Tag::factory()->for($user)->create();
+        $contact = Contact::factory()->for($user)->create(['sunset_at' => now()]);
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('s', 'action', ['action_type' => 'add_sequence', 'value' => $sequence->id]),
+            $this->node('a', 'action', ['action_type' => 'add_tag', 'value' => $tag->id]),
+        ], [$this->edge('t', 's'), $this->edge('s', 'a')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+        $this->drain(2);
+
+        $this->assertSame(0, ContactMail::where('contact_id', $contact->id)->count());
+        $this->assertSame('completed', $enrollment->steps()->where('node_id', 's')->value('status'));
+        $this->assertTrue($contact->tags()->whereKey($tag->id)->exists());
+    }
+
+    public function test_a_step_that_waits_for_a_sequence_is_polled_once_per_interval_not_on_each_tick(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $sequence = Sequence::factory()->for($user)->create(['status' => 'live']);
+        SequenceStep::factory()->for($sequence)->create(['status' => 'live', 'delay_days' => 30]);
+        $contact = Contact::factory()->for($user)->create();
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('s', 'action', ['action_type' => 'add_sequence', 'value' => $sequence->id]),
+        ], [$this->edge('t', 's')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+        $this->drain(1);
+        $this->assertSame('waiting', $enrollment->steps()->value('status'));
+
+        $this->travel(1)->minutes();
+        $this->assertNotContains($enrollment->id, $this->engine->findProcessableEnrollmentIds()->all());
+
+        $this->travel(VisualAutomationEngine::SEQUENCE_RECHECK_MINUTES)->minutes();
+        $this->assertContains($enrollment->id, $this->engine->findProcessableEnrollmentIds()->all());
+
+        // The poll finds the sequence still running and moves the next poll one interval ahead.
+        $this->drain(1);
+        $this->assertSame('waiting', $enrollment->steps()->value('status'));
+        $this->assertNotContains($enrollment->id, $this->engine->findProcessableEnrollmentIds()->all());
+    }
+
     public function test_add_sequence_keeps_waiting_when_the_last_step_is_sent_but_not_delivered(): void
     {
         $enrollment = $this->enrollWithLastSequenceStepMail('sent');
@@ -631,7 +764,12 @@ class VisualAutomationEngineTest extends TestCase
         // or filter enforcement detached them) — the event was missed
         $contact->sequences()->detach($sequence->id);
 
-        // Run processAllPending — catch-up sweep should detect the contact is no longer in the sequence
+        // The catch-up sweep polls a waiting step once per interval, not on each tick.
+        $this->engine->processAllPending();
+        $this->assertSame('waiting', $step->fresh()->status);
+
+        // After the interval, the sweep detects that the contact is no longer in the sequence.
+        $this->travel(VisualAutomationEngine::SEQUENCE_RECHECK_MINUTES)->minutes();
         $this->engine->processAllPending();
 
         $step->refresh();
