@@ -10,7 +10,7 @@ class EmailExtension extends Extension
 
     public function getFiltersProviders(): array
     {
-        return [OutputFilters::class];
+        return [LimitedFilters::class, OutputFilters::class];
     }
 
     public function getNodeVisitors(): array

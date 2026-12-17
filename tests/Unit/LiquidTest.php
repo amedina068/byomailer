@@ -211,6 +211,93 @@ class LiquidTest extends TestCase
         $this->assertInstanceOf(ResourceLimitException::class, $failure->getPrevious());
     }
 
+    /**
+     * Each case makes a filter result longer than the output limit. The
+     * inputs are small enough that the case does not use much memory.
+     *
+     * @return array<string, array{0: string, 1: array<string, mixed>}>
+     */
+    public static function growingFilters(): array
+    {
+        $text = str_repeat('a', 300000);
+
+        return [
+            'append' => ['{{ text | append: text | size }}', ['text' => $text]],
+            'prepend' => ['{{ text | prepend: text | size }}', ['text' => $text]],
+            'replace' => ['{{ text | replace: "a", "aa" | size }}', ['text' => $text]],
+            'replace with no search' => ['{{ "abc" | replace: "", text | size }}', ['text' => $text]],
+            'remove' => ['{{ text | append: text | remove: "b" | size }}', ['text' => $text]],
+            'replace_first' => ['{{ text | replace_first: "a", text | size }}', ['text' => $text]],
+            'replace_last' => ['{{ text | replace_last: "a", text | size }}', ['text' => $text]],
+            'join' => ['{{ list | join: text | size }}', ['list' => ['a', 'b', 'c'], 'text' => $text]],
+            'concat' => ['{{ list | concat: list | size }}', ['list' => range(1, 300000)]],
+            'escape' => ['{{ text | escape | size }}', ['text' => str_repeat('&', 120000)]],
+            'h' => ['{{ text | h | size }}', ['text' => str_repeat('&', 120000)]],
+            'escape_once' => ['{{ text | escape_once | size }}', ['text' => str_repeat('<', 150000)]],
+            'newline_to_br' => ['{{ text | newline_to_br | size }}', ['text' => str_repeat("\n", 80000)]],
+            'url_encode' => ['{{ text | url_encode | size }}', ['text' => str_repeat('%', 200000)]],
+            'base64_encode' => ['{{ text | base64_encode | size }}', ['text' => str_repeat('a', 400000)]],
+            'base64_url_safe_encode' => ['{{ text | base64_url_safe_encode | size }}', ['text' => str_repeat('a', 400000)]],
+            'in an assign' => ['{% assign x = text | append: text | size %}{{ x }}', ['text' => $text]],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    #[DataProvider('growingFilters')]
+    public function test_a_filter_result_past_the_output_limit_stops_the_render(string $content, array $data): void
+    {
+        $failure = $this->renderFailure($content, $data);
+
+        $this->assertSame('Liquid error. Correct the content and send again.', $failure->getMessage());
+        $this->assertInstanceOf(ResourceLimitException::class, $failure->getPrevious());
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: array<string, mixed>}>
+     */
+    public static function filtersThatExhaustMemory(): array
+    {
+        return [
+            'a short replace chain' => [
+                '{{ "'.str_repeat('a', 40).'" | replace: "a", "AAAA"'.str_repeat(' | replace: "A", "AAAA"', 14).' | size }}',
+                [],
+            ],
+            'one replace with a long text' => ['{{ text | replace: "a", text }}', ['text' => str_repeat('a', 300000)]],
+            'a join of many long texts' => ['{{ list | join: "" }}', ['list' => array_fill(0, 2000, str_repeat('a', 300000))]],
+        ];
+    }
+
+    /**
+     * Without a check before the filter runs, each case ends PHP with a fatal
+     * memory error that no catch can stop.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    #[DataProvider('filtersThatExhaustMemory')]
+    public function test_a_filter_that_would_exhaust_memory_stops_first(string $content, array $data): void
+    {
+        $memoryLimit = ini_get('memory_limit');
+        ini_set('memory_limit', '128M');
+
+        try {
+            $failure = $this->renderFailure($content, $data);
+        } finally {
+            ini_set('memory_limit', (string) $memoryLimit);
+        }
+
+        $this->assertSame('Liquid error. Correct the content and send again.', $failure->getMessage());
+        $this->assertInstanceOf(ResourceLimitException::class, $failure->getPrevious());
+    }
+
+    public function test_a_contact_value_longer_than_the_output_limit_is_cut(): void
+    {
+        $this->assertSame('524288', Liquid::render('{{ text | size }}', ['text' => str_repeat('a', 524388)]));
+        $this->assertSame('262144', Liquid::render('{{ text | size }}', ['text' => str_repeat('é', 262200)]));
+        $this->assertSame('262144', Liquid::render('{{ list.first | size }}', ['list' => [str_repeat('é', 262200)]]));
+    }
+
     public function test_html_output_escapes_after_all_author_filters(): void
     {
         $data = ['name' => '<script>alert("x")</script> & co'];
