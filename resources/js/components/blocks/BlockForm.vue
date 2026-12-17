@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router, useForm } from '@inertiajs/vue3';
+import { useForm } from '@inertiajs/vue3';
 
 import InputError from '@/components/InputError.vue';
 import TiptapEditor from '@/components/TiptapEditor.vue';
@@ -62,13 +62,12 @@ const submit = () => {
         </div>
 
         <div class="grid gap-2">
-            <label class="text-sm font-medium text-foreground">
-                Content
-            </label>
+            <label class="text-sm font-medium text-foreground"> Content </label>
             <TiptapEditor
                 v-model="form.html_content"
                 placeholder="Write your block content..."
                 :disabled="form.processing"
+                :allow-conditions="false"
             />
             <InputError :message="form.errors.html_content" />
             <p class="text-xs text-muted-foreground">
