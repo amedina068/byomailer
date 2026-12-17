@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ResolvesContactFilter;
+use App\Http\Resources\ContactResource;
 use App\Models\Contact;
 use App\Models\VisualAutomation;
+use App\Models\VisualAutomationEnrollment;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -22,10 +24,15 @@ class VisualAutomationContactController extends Controller
 
         $filter = $this->resolveFilter($request, ['completed', 'active']);
 
-        $contacts = $this->paginateContacts(
-            $this->contactsQuery($automation, $filter),
-            $request,
-        );
+        $contacts = $this->contactsQuery($automation, $filter)
+            ->addSelect(['enrollment_status' => $this->latestEnrollmentStatus($automation)])
+            ->paginate(20)
+            ->withQueryString()
+            ->through(fn (Contact $contact): array => [
+                ...ContactResource::make($contact)->resolve($request),
+                // A column of the subquery below, not a model property.
+                'enrollment_status' => $contact->getAttribute('enrollment_status'),
+            ]);
 
         return Inertia::render('visual-automations/Contacts', [
             'automation' => [
@@ -37,6 +44,22 @@ class VisualAutomationContactController extends Controller
             'filter' => $filter,
             'stats' => $this->stats($automation),
         ]);
+    }
+
+    /**
+     * The status of the newest enrollment of the contact in this automation,
+     * as a subquery. One query gives the status of each row on the page.
+     *
+     * @return Builder<VisualAutomationEnrollment>
+     */
+    private function latestEnrollmentStatus(VisualAutomation $automation): Builder
+    {
+        return VisualAutomationEnrollment::query()
+            ->select('status')
+            ->whereColumn('contact_id', 'contacts.id')
+            ->where('visual_automation_id', $automation->id)
+            ->latest('id')
+            ->limit(1);
     }
 
     /**
