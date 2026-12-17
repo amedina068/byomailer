@@ -18,13 +18,18 @@ const referenceName = (
             : `#${value} (deleted)`;
     }
 
-    if (filter.category === 'topics') {
-        return topicLabel(options.topics.find((item) => item.id === value)!);
+    if (filter.category === 'tags') {
+        return String(value);
     }
 
-    return filter.category === 'lists'
-        ? options.lists.find((item) => item.id === value)!.name
-        : String(value);
+    // An id past the cap of a truncated list has no name here.
+    if (filter.category === 'topics') {
+        const topic = options.topics.find((item) => item.id === value);
+
+        return topic ? topicLabel(topic) : `#${value}`;
+    }
+
+    return options.lists.find((item) => item.id === value)?.name ?? `#${value}`;
 };
 
 const PHRASES: Record<
@@ -81,7 +86,9 @@ export const conditionSentence = (
         const segment = options.segments.find((s) => s.id === value.segment_id);
 
         if (!segment) {
-            return `is in segment #${value.segment_id} (deleted)`;
+            return options.truncated.segments
+                ? `is in segment #${value.segment_id}`
+                : `is in segment #${value.segment_id} (deleted)`;
         }
 
         return `is in segment ${segment.name}${segment.archived ? ' (archived)' : ''}`;

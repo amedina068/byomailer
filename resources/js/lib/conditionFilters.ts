@@ -14,6 +14,11 @@ export interface ConditionOptions {
     topics: { id: number; name: string; list_name: string | null }[];
     attribute_keys: string[];
     segments: { id: number; name: string; archived: boolean }[];
+    /** True when the server sent only the first rows of that list. */
+    truncated: Record<
+        'tags' | 'lists' | 'topics' | 'attribute_keys' | 'segments',
+        boolean
+    >;
 }
 
 export type ConditionFilter =
@@ -84,12 +89,19 @@ export const defaultConditionFilter = (
 
 export type ReferenceFilter = TagFilter | ListFilter | TopicFilter;
 
-/** True when the tag, list or topic is not in the options of the client. */
+/**
+ * True when the tag, list or topic is not in the options of the client.
+ * A value that is not in a truncated list is unknown, not missing.
+ */
 export const isMissing = (
     filter: ReferenceFilter,
     value: string | number,
     options: ConditionOptions,
 ): boolean => {
+    if (options.truncated[filter.category]) {
+        return false;
+    }
+
     // MySQL compares tag names without case, so a case change is not a delete.
     if (filter.category === 'tags') {
         const name = String(value).toLowerCase();

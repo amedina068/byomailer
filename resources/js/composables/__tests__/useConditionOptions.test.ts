@@ -8,6 +8,13 @@ const OPTIONS: ConditionOptions = {
     topics: [{ id: 2, name: 'Offers', list_name: 'Customers' }],
     attribute_keys: ['plan'],
     segments: [{ id: 3, name: 'Old buyers', archived: true }],
+    truncated: {
+        tags: false,
+        lists: false,
+        topics: false,
+        attribute_keys: false,
+        segments: false,
+    },
 };
 
 const { get } = vi.hoisted(() => ({ get: vi.fn() }));

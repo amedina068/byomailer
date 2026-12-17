@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\ConditionOptionsController;
 use App\Models\Contact;
 use App\Models\ContactAttribute;
 use App\Models\MailList;
@@ -17,6 +18,14 @@ use Tests\TestCase;
 class ConditionOptionsControllerTest extends TestCase
 {
     use RefreshDatabase;
+
+    private const NOT_TRUNCATED = [
+        'tags' => false,
+        'lists' => false,
+        'topics' => false,
+        'attribute_keys' => false,
+        'segments' => false,
+    ];
 
     public function test_guest_is_redirected_to_login(): void
     {
@@ -41,6 +50,7 @@ class ConditionOptionsControllerTest extends TestCase
                 'topics' => [['id' => $topic->id, 'name' => 'Offers', 'list_name' => 'Customers']],
                 'attribute_keys' => ['plan'],
                 'segments' => [['id' => $segment->id, 'name' => 'Old buyers', 'archived' => true]],
+                'truncated' => self::NOT_TRUNCATED,
             ]);
     }
 
@@ -62,6 +72,7 @@ class ConditionOptionsControllerTest extends TestCase
                 'topics' => [],
                 'attribute_keys' => [],
                 'segments' => [],
+                'truncated' => self::NOT_TRUNCATED,
             ]);
 
         $this->assertStringNotContainsStringIgnoringCase('secret', (string) $response->getContent());
@@ -100,6 +111,7 @@ class ConditionOptionsControllerTest extends TestCase
             'topics' => [],
             'attribute_keys' => ['plan'],
             'segments' => [],
+            'truncated' => self::NOT_TRUNCATED,
         ]);
     }
 
@@ -117,7 +129,29 @@ class ConditionOptionsControllerTest extends TestCase
             ->getJson(route('condition-options'))
             ->assertOk()
             ->assertJsonCount(500, 'attribute_keys')
-            ->assertJsonPath('attribute_keys.0', 'key_000');
+            ->assertJsonPath('attribute_keys.0', 'key_000')
+            ->assertJsonPath('truncated.attribute_keys', true)
+            ->assertJsonPath('truncated.tags', false);
+    }
+
+    public function test_tags_are_capped_and_marked_as_truncated(): void
+    {
+        $user = User::factory()->create();
+        DB::table('tags')->insert(array_map(fn (int $index): array => [
+            'client_id' => $user->client_id,
+            'user_id' => $user->id,
+            'uuid' => (string) Str::uuid(),
+            'name' => sprintf('tag_%04d', $index),
+        ], range(0, ConditionOptionsController::MAX_OPTIONS)));
+
+        $this->actingAs($user)
+            ->getJson(route('condition-options'))
+            ->assertOk()
+            ->assertJsonCount(2000, 'tags')
+            ->assertJsonPath('tags.0.name', 'tag_0000')
+            ->assertJsonPath('tags.1999.name', 'tag_1999')
+            ->assertJsonPath('truncated.tags', true)
+            ->assertJsonPath('truncated.lists', false);
     }
 
     public function test_the_throttle_refuses_requests_after_its_limit(): void
