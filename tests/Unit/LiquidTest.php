@@ -3,12 +3,16 @@
 namespace Tests\Unit;
 
 use App\Support\Liquid;
+use App\Support\Liquid\EmailExtension;
+use App\Support\Liquid\LimitedFilters;
 use App\Support\Liquid\LiquidException;
+use App\Support\Liquid\OutputFilters;
 use App\Support\Liquid\RenderLimits;
 use Keepsuit\Liquid\EnvironmentFactory;
 use Keepsuit\Liquid\Exceptions\ArithmeticException;
 use Keepsuit\Liquid\Exceptions\InternalException;
 use Keepsuit\Liquid\Exceptions\ResourceLimitException;
+use Keepsuit\Liquid\Support\Str;
 use Keepsuit\Liquid\TagBlock;
 use Keepsuit\Liquid\Tags\AssignTag;
 use Keepsuit\Liquid\Tags\CaptureTag;
@@ -18,6 +22,8 @@ use Keepsuit\Liquid\Tags\IncrementTag;
 use Keepsuit\Liquid\Tags\TableRowTag;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
+use ReflectionMethod;
 use ReflectionProperty;
 use stdClass;
 use TypeError;
@@ -332,6 +338,61 @@ class LiquidTest extends TestCase
         $this->assertSame('524288', Liquid::render('{{ text | size }}', ['text' => str_repeat('a', 524388)]));
         $this->assertSame('262144', Liquid::render('{{ text | size }}', ['text' => str_repeat('é', 262200)]));
         $this->assertSame('262144', Liquid::render('{{ list.first | size }}', ['list' => [str_repeat('é', 262200)]]));
+    }
+
+    /**
+     * The arguments of each standard filter that LimitedFilters does not
+     * limit. A filter is in this list only when its result is never much
+     * longer than its input.
+     *
+     * @var array<string, string>
+     */
+    private const UNLIMITED_FILTER_ARGUMENTS = [
+        'abs' => '', 'at_least' => ': 1', 'at_most' => ': 1', 'base64_decode' => '', 'base64_url_safe_encode' => '',
+        'base64_url_safe_decode' => '', 'capitalize' => '', 'ceil' => '', 'compact' => '', 'date' => ': "%Y-%m-%d %H:%M:%S"',
+        'default' => ': "x"', 'divided_by' => ': 2', 'downcase' => '', 'h' => '', 'first' => '', 'floor' => '', 'last' => '',
+        'map' => ': "a"', 'minus' => ': 1', 'modulo' => ': 2', 'plus' => ': 1', 'remove' => ': "a"', 'remove_first' => ': "a"',
+        'remove_last' => ': "a"', 'reverse' => '', 'round' => ': 2', 'size' => '', 'slice' => ': 0, 600000', 'sort' => '',
+        'sort_natural' => '', 'split' => ': ""', 'strip' => '', 'lstrip' => '', 'rstrip' => '', 'squish' => '',
+        'strip_html' => '', 'strip_newlines' => '', 'sum' => '', 'times' => ': 2', 'truncate' => ': 600000, "..."',
+        'truncatewords' => ': 600000', 'uniq' => '', 'upcase' => '', 'url_decode' => '', 'where' => ': "a"',
+        'reject' => ': "a"', 'has' => ': "a"', 'find' => ': "a"', 'find_index' => ': "a"',
+    ];
+
+    /**
+     * Each registered filter outside LimitedFilters and OutputFilters runs on
+     * a list and a text at the output limit. It must give a result inside the
+     * limit or a LiquidException, never a fatal error. A new engine filter
+     * fails this test until it is in LimitedFilters or in the list above.
+     */
+    public function test_each_filter_without_a_length_limit_stays_inside_the_limit_on_large_input(): void
+    {
+        $limited = [];
+
+        foreach ([LimitedFilters::class, OutputFilters::class] as $class) {
+            foreach ((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+                if ($method->getDeclaringClass()->getName() === $class) {
+                    $limited[] = Str::snake($method->getName());
+                }
+            }
+        }
+
+        $filters = array_diff(EnvironmentFactory::new()->addExtension(new EmailExtension(true))->build()->filterRegistry->all(), $limited);
+        $values = ['list' => range(1, Liquid::MAX_OUTPUT_BYTES), 'text' => str_repeat("a b\n", Liquid::MAX_OUTPUT_BYTES / 4)];
+
+        foreach ($filters as $filter) {
+            $this->assertArrayHasKey($filter, self::UNLIMITED_FILTER_ARGUMENTS, "Limit the filter '{$filter}' in LimitedFilters, or add it to the list.");
+
+            foreach ($values as $name => $value) {
+                try {
+                    $size = Liquid::render("{{ value | {$filter}".self::UNLIMITED_FILTER_ARGUMENTS[$filter].' | size }}', ['value' => $value], html: false);
+                } catch (LiquidException) {
+                    continue;
+                }
+
+                $this->assertLessThanOrEqual(Liquid::MAX_OUTPUT_BYTES, (int) $size, "The filter '{$filter}' on a large {$name} gives a result past the limit.");
+            }
+        }
     }
 
     public function test_html_output_escapes_after_all_author_filters(): void
