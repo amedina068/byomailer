@@ -154,6 +154,15 @@ class ConditionOptionsControllerTest extends TestCase
             ->assertJsonPath('truncated.lists', false);
     }
 
+    public function test_a_shared_cache_does_not_store_the_response(): void
+    {
+        $response = $this->actingAs(User::factory()->create())
+            ->getJson(route('condition-options'))
+            ->assertOk();
+
+        $this->assertStringContainsString('private', (string) $response->headers->get('Cache-Control'));
+    }
+
     public function test_the_throttle_refuses_requests_after_its_limit(): void
     {
         $user = User::factory()->create();
