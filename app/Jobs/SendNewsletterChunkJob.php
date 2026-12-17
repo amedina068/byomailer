@@ -98,6 +98,7 @@ class SendNewsletterChunkJob implements ShouldQueue
         $contacts = Contact::withoutGlobalScopes()
             ->whereIn('id', $this->contactIds)
             ->sendable($this->newsletter->client_id)
+            ->orderBy('id')
             ->get()
             ->keyBy('id');
 
@@ -250,6 +251,7 @@ class SendNewsletterChunkJob implements ShouldQueue
             ->whereIn('contact_id', $contactIds)
             ->where('status', 'pending')
             ->whereNull('sent_at')
+            ->orderBy('id')
             ->get();
     }
 }
