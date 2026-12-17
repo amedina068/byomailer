@@ -12,6 +12,7 @@ use Keepsuit\Liquid\Exceptions\ResourceLimitException;
 use Keepsuit\Liquid\TagBlock;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use stdClass;
 use TypeError;
 
@@ -319,6 +320,17 @@ class LiquidTest extends TestCase
         $this->assertSame('&lt;b&gt;Ann&lt;/b&gt;', Liquid::render('{{ name }}', $data));
         $this->assertSame('<b>Ann</b>', Liquid::render('{{ name }}', $data, html: false));
         $this->assertSame('&lt;b&gt;Ann&lt;/b&gt;', Liquid::render('{{ name }}', $data));
+    }
+
+    public function test_the_parse_cache_key_is_the_mode_and_a_sha256_hash_of_the_source(): void
+    {
+        $source = '{% if vip %}VIP{% endif %} cache key';
+
+        Liquid::render($source, [], html: false);
+
+        $keys = array_keys((new ReflectionProperty(Liquid::class, 'templates'))->getValue());
+
+        $this->assertContains('text:'.hash('sha256', $source), $keys);
     }
 
     public function test_unicode_comes_out_exactly(): void

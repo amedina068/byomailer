@@ -140,7 +140,7 @@ class Liquid
     private static function parse(string $content, bool $html): ParsedTemplate
     {
         $source = self::prepare($content, $html);
-        $key = ($html ? 'html:' : 'text:').hash('xxh128', $source);
+        $key = ($html ? 'html:' : 'text:').hash('sha256', $source);
 
         if (isset(self::$templates[$key])) {
             return self::$templates[$key];
