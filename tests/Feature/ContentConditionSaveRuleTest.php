@@ -2,16 +2,35 @@
 
 namespace Tests\Feature;
 
+use App\Enums\SequenceStatus;
+use App\Mcp\Servers\ByoMailerServer;
+use App\Mcp\Tools\CreateEmailTemplateTool;
+use App\Mcp\Tools\CreateNewsletterTool;
+use App\Mcp\Tools\CreateSequenceStepTool;
+use App\Mcp\Tools\UpdateEmailTemplateTool;
+use App\Mcp\Tools\UpdateListTool;
+use App\Mcp\Tools\UpdateNewsletterTool;
+use App\Mcp\Tools\UpdateSequenceStepTool;
+use App\Models\Block;
+use App\Models\EmailIdentity;
+use App\Models\EmailTemplate;
 use App\Models\MailList;
+use App\Models\Newsletter;
 use App\Models\Segment;
+use App\Models\Sequence;
+use App\Models\SequenceStep;
 use App\Models\Tag;
 use App\Models\Topic;
 use App\Models\User;
 use App\Rules\ValidContentConditions;
 use App\Support\Tenant;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Testing\TestResponse;
+use Laravel\Mcp\Server\Testing\TestResponse as ToolResponse;
+use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -23,7 +42,11 @@ class ContentConditionSaveRuleTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const UNBALANCED = 'The html content has a <div> without its closing </div>.';
+
     private const BACKSTOP = 'Remove the text "data-bm-condition" and any svg or math element from the email body.';
+
+    private const TEMPLATE = '<a href="{{ unsubscribe_url }}">Unsubscribe</a>{{ content }}';
 
     private User $user;
 
@@ -121,6 +144,64 @@ class ContentConditionSaveRuleTest extends TestCase
     }
 
     /**
+     * @return array<string, array{string, string, ?string}>
+     */
+    public static function paths(): array
+    {
+        return [
+            'dashboard newsletter' => ['dashboard newsletter', 'html_content', null],
+            'dashboard newsletter variant B' => ['dashboard newsletter', 'html_content_b', null],
+            'api create newsletter' => ['api create newsletter', 'html_content', null],
+            'api create newsletter variant B' => ['api create newsletter', 'html_content_b', null],
+            'api create newsletter markdown' => ['api create newsletter', 'markdown_content', null],
+            'api update newsletter' => ['api update newsletter', 'html_content', null],
+            'api update newsletter markdown variant B' => ['api update newsletter', 'markdown_content_b', null],
+            'mcp create newsletter' => ['mcp create-newsletter-tool', 'html_content', null],
+            'mcp update newsletter markdown' => ['mcp update-newsletter-tool', 'markdown_content', null],
+            'dashboard sequence step' => ['dashboard sequence step', 'content', null],
+            'mcp create sequence step markdown' => ['mcp create-sequence-step-tool', 'markdown_content', null],
+            'mcp update sequence step' => ['mcp update-sequence-step-tool', 'html_content', null],
+            'dashboard list opt-in' => ['dashboard list opt-in', 'opt_in_html_content', null],
+            'mcp update list opt-in' => ['mcp update-list', 'opt_in_html_content', null],
+            'dashboard create block' => ['dashboard create block', 'html_content', ValidContentConditions::BLOCK],
+            'dashboard update block' => ['dashboard update block', 'html_content', ValidContentConditions::BLOCK],
+            'api create block' => ['api create block', 'html_content', ValidContentConditions::BLOCK],
+            'api update block' => ['api update block', 'html_content', ValidContentConditions::BLOCK],
+            'dashboard create email template' => ['dashboard create email template', 'html_content', ValidContentConditions::TEMPLATE],
+            'dashboard update email template' => ['dashboard update email template', 'html_content', ValidContentConditions::TEMPLATE],
+            'mcp create email template' => ['mcp create-email-template-tool', 'html_content', ValidContentConditions::TEMPLATE],
+            'mcp update email template' => ['mcp update-email-template-tool', 'html_content', ValidContentConditions::TEMPLATE],
+        ];
+    }
+
+    #[DataProvider('paths')]
+    public function test_each_save_path_runs_the_rule(string $path, string $field, ?string $refusal): void
+    {
+        $prefix = str_contains($path, 'template') ? self::TEMPLATE : '';
+        $section = fn (string $tag): string => $prefix.self::section([self::filter('tags', [$tag])], str_contains($field, 'markdown') ? "\n\nHi\n\n" : '<p>Hi</p>');
+        $record = str_contains($path, 'create') ? null : $this->store($path, $field, $prefix.'<p>Old</p>');
+
+        $this->assertRefused($this->send($path, $record, [$field => $section('ghost')]), $field, $refusal ?? 'Section 1: the tag "ghost" does not exist.');
+
+        $saved = $this->send($path, $record, [$field => $section('vip')]);
+        $refusal === null ? $this->assertSaved($saved) : $this->assertRefused($saved, $field, $refusal);
+
+        if ($record !== null && $refusal === null && ! str_contains($field, 'markdown')) {
+            // R1: a tag deleted after the save does not block an unrelated edit.
+            $record = $this->store($path, $field, $section('vip'));
+            Tenant::run($this->user->client_id, fn () => Tag::query()->where('name', 'vip')->delete());
+            $this->assertSaved($this->send($path, $record, [$field => '<p>New</p>'.$section('vip')]));
+        }
+    }
+
+    public function test_subjects_and_preview_texts_are_not_checked_for_sections(): void
+    {
+        $newsletter = $this->store('dashboard newsletter', 'html_content', '<p>Hi</p>');
+
+        $this->assertSaved($this->send('dashboard newsletter', $newsletter, ['subject' => 'Use data-bm-condition', 'preview_text' => '<div data-bm-condition="[">']));
+    }
+
+    /**
      * A section with the condition as entity-encoded JSON. A "%name%" string
      * becomes a bare placeholder that the test replaces with an id.
      *
@@ -148,5 +229,97 @@ class ContentConditionSaveRuleTest extends TestCase
     private static function attribute(string $value): array
     {
         return self::filter('attributes', [['key' => 'plan', 'operator' => 'equals', 'value' => $value]]);
+    }
+
+    private function store(string $path, string $field, string $html): Model
+    {
+        return Tenant::run($this->user->client_id, function () use ($path, $field, $html): Model {
+            if (str_contains($path, 'newsletter')) {
+                $newsletter = Newsletter::factory()->for($this->user)->withAbTest()->create();
+                (str_ends_with($field, '_b') ? $newsletter->messageB : $newsletter->messageA)->update(['html_content' => $html]);
+
+                return $newsletter;
+            }
+
+            if (str_contains($path, 'step')) {
+                $step = SequenceStep::factory()->for(Sequence::factory()->for($this->user))->create(['status' => SequenceStatus::Draft]);
+                $step->message->update(['html_content' => $html]);
+
+                return $step;
+            }
+
+            if (str_contains($path, 'list')) {
+                $list = MailList::factory()->for($this->user)->create(['opt_in_enabled' => true]);
+                $identity = EmailIdentity::factory()->for($this->user)->create();
+                $list->message()->create([
+                    'user_id' => $this->user->id, 'email_identity_id' => $identity->id, 'from_email' => $identity->email,
+                    'subject' => 'Confirm', 'html_content' => $html, 'text_content' => 'Confirm', 'markdown_content' => '',
+                ]);
+
+                return $list;
+            }
+
+            return (str_contains($path, 'block') ? Block::factory() : EmailTemplate::factory())->for($this->user)->create(['html_content' => $html]);
+        });
+    }
+
+    /**
+     * @param  array<string, string>  $fields
+     */
+    private function send(string $path, ?Model $record, array $fields): TestResponse|ToolResponse
+    {
+        $id = $record?->getKey();
+        $user = $this->user;
+        $identity = Tenant::run($user->client_id, fn (): int => EmailIdentity::query()->value('id') ?? EmailIdentity::factory()->for($user)->create()->id);
+        $html = array_key_exists('markdown_content', $fields) ? [] : ['html_content' => '<p>Hi</p>'];
+        $newsletter = ['title' => 'News', 'subject' => 'Hi', ...$html, 'ab_test_enabled' => true, 'subject_b' => 'Hi', 'html_content_b' => '<p>Hi</p>', ...$fields];
+        $step = ['delay_type' => 'days', 'delay_days' => 1, 'email_identity_id' => $identity, ...$fields];
+        $named = ['name' => 'Name '.($id ?? 'new'), ...$fields];
+        $mcp = ByoMailerServer::actingAs($user);
+        $web = $this->actingAs($user);
+
+        if (str_starts_with($path, 'api')) {
+            Sanctum::actingAs($user, ['*']);
+        }
+
+        return match ($path) {
+            'dashboard newsletter' => $web->patch(route('newsletters.content.update', $id), $newsletter),
+            'api create newsletter' => $this->postJson('/api/v1/newsletters', [...$newsletter, 'status' => 'draft']),
+            'api update newsletter' => $this->patchJson("/api/v1/newsletters/{$id}", $fields),
+            'mcp create-newsletter-tool' => $mcp->tool(CreateNewsletterTool::class, ['title' => 'News', ...$fields]),
+            'mcp update-newsletter-tool' => $mcp->tool(UpdateNewsletterTool::class, ['newsletter_id' => $id, ...$fields]),
+            'dashboard sequence step' => $web->patch(route('sequences.steps.update', ['sequence' => $record?->getAttribute('sequence_id'), 'sequenceStep' => $id]), $step),
+            'mcp create-sequence-step-tool' => $mcp->tool(CreateSequenceStepTool::class, ['sequence_id' => Sequence::factory()->for($user)->create()->id, ...$step]),
+            'mcp update-sequence-step-tool' => $mcp->tool(UpdateSequenceStepTool::class, ['sequence_step_id' => $id, ...$step]),
+            'dashboard create block' => $web->post(route('blocks.store'), $named),
+            'dashboard update block' => $web->put(route('blocks.update', $id), $named),
+            'api create block' => $this->postJson('/api/v1/blocks', $named),
+            'api update block' => $this->patchJson("/api/v1/blocks/{$id}", $named),
+            'dashboard create email template' => $web->post(route('email-templates.store'), $named),
+            'dashboard update email template' => $web->put(route('email-templates.update', $id), $named),
+            'mcp create-email-template-tool' => $mcp->tool(CreateEmailTemplateTool::class, $named),
+            'mcp update-email-template-tool' => $mcp->tool(UpdateEmailTemplateTool::class, ['email_template_id' => $id, ...$named]),
+            'dashboard list opt-in' => $web->put(route('lists.update', $id), [
+                'opt_in_enabled' => true, 'opt_in_subject' => 'Confirm', 'opt_in_email_identity_id' => $identity, ...$named,
+            ]),
+            'mcp update-list' => $mcp->tool(UpdateListTool::class, ['list_id' => $id, ...$named]),
+        };
+    }
+
+    private function assertSaved(TestResponse|ToolResponse $response): void
+    {
+        if ($response instanceof ToolResponse) {
+            $response->assertHasNoErrors();
+
+            return;
+        }
+
+        $response->assertValid();
+        $this->assertLessThan(400, $response->status());
+    }
+
+    private function assertRefused(TestResponse|ToolResponse $response, string $field, string $message): void
+    {
+        $response instanceof ToolResponse ? $response->assertHasErrors([$message]) : $response->assertInvalid([$field => $message]);
     }
 }

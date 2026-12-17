@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Block;
 use App\Rules\SafeHtml;
+use App\Rules\ValidContentConditions;
 use App\Rules\ValidLiquid;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -32,7 +33,7 @@ class UpdateBlockRequest extends FormRequest
                     ->where(fn ($query) => $query->where('client_id', $this->user()->client_id))
                     ->ignore($this->route('block')),
             ],
-            'html_content' => ['required', 'string', new SafeHtml, new ValidLiquid($stored)],
+            'html_content' => ['required', 'string', new SafeHtml, new ValidLiquid($stored), new ValidContentConditions($stored, ValidContentConditions::BLOCK)],
         ];
     }
 
