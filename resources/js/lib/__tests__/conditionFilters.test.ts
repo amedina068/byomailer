@@ -22,6 +22,25 @@ const OPTIONS: ConditionOptions = {
         { id: 3, name: 'Fans', archived: false },
         { id: 4, name: 'Old fans', archived: true },
     ],
+    truncated: {
+        tags: false,
+        lists: false,
+        topics: false,
+        attribute_keys: false,
+        segments: false,
+    },
+};
+
+/** The server sent only the first rows of each list. */
+const TRUNCATED: ConditionOptions = {
+    ...OPTIONS,
+    truncated: {
+        tags: true,
+        lists: true,
+        topics: true,
+        attribute_keys: true,
+        segments: true,
+    },
 };
 
 const tags = (
@@ -163,6 +182,21 @@ describe('conditionSentence', () => {
         );
     });
 
+    it('does not call a reference deleted when its list is truncated', () => {
+        const value = [
+            tags('any', ['unknown']),
+            ids('lists', 'any', [9]),
+            ids('topics', 'any', [8]),
+        ];
+
+        expect(conditionSentence(value, TRUNCATED)).toBe(
+            'has tag unknown and is on list #9 and is subscribed to topic #8',
+        );
+        expect(conditionSentence({ segment_id: 5 }, TRUNCATED)).toBe(
+            'is in segment #5',
+        );
+    });
+
     it('finds a tag without case, as MySQL does', () => {
         const value = [tags('all', ['VIP', 'Ñandú'])];
 
@@ -227,5 +261,16 @@ describe('conditionMatchesNobody', () => {
         ['[{"broken', false],
     ])('%j matches nobody: %s', (value, expected) => {
         expect(conditionMatchesNobody(value, OPTIONS)).toBe(expected);
+    });
+
+    it.each([
+        [[tags('any', ['unknown'])]],
+        [[tags('all', ['vip', 'unknown'])]],
+        [[tags('none', ['unknown'])]],
+        [[ids('lists', 'any', [9])]],
+        [[ids('topics', 'all', [8])]],
+        [{ segment_id: 5 }],
+    ])('%j does not match nobody when its list is truncated', (value) => {
+        expect(conditionMatchesNobody(value, TRUNCATED)).toBe(false);
     });
 });

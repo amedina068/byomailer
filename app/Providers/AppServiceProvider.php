@@ -119,6 +119,8 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('newsletter-preview', fn (Request $request) => Limit::perMinute(30)->by(optional($request->user())->id ?: $request->ip()));
 
+        RateLimiter::for('condition-options', fn (Request $request) => Limit::perMinute(30)->by(optional($request->user())->id ?: $request->ip()));
+
         RateLimiter::for('tls-ask', fn (Request $request) => Limit::perMinute(20)->by(
             (string) $request->query('domain', $request->ip())
         ));

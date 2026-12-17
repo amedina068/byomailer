@@ -94,7 +94,7 @@ export const conditionMatchesNobody = (
     if (!Array.isArray(value)) {
         const segment = options.segments.find((s) => s.id === value.segment_id);
 
-        return !segment || segment.archived;
+        return segment ? segment.archived : !options.truncated.segments;
     }
 
     let everyGroupMatchesNobody = true;
