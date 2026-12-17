@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Message;
+use App\Models\Newsletter;
 use App\Models\User;
 use App\Support\Liquid;
+use App\Support\Liquid\LiquidException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,6 +19,8 @@ class SafeHtmlLiquidTest extends TestCase
     private const UNSAFE_CONTENT = 'contains unsafe HTML content.';
 
     private const SCRIPT_TAG = 'contains unsafe HTML. The <script> tag is not allowed.';
+
+    private const UNSAFE_RENDER = 'The rendered email contains unsafe HTML. Correct the content and send again.';
 
     /**
      * @return array<string, array{string, string, string}>
@@ -69,5 +74,71 @@ class SafeHtmlLiquidTest extends TestCase
         $this->assertSame('a', Liquid::strip('a{{ x | nope: }}'));
         $this->assertSame('a{{ open', Liquid::strip('a{{ open'));
         $this->assertSame('a{% open', Liquid::strip('a{% open'));
+    }
+
+    /**
+     * Content saved before the save rule, or contact data, can form a
+     * forbidden shape that only the rendered HTML shows.
+     *
+     * @return array<string, array{string, array<string, mixed>}>
+     */
+    public static function renderedJoinProvider(): array
+    {
+        return [
+            'stored split href' => ['<a href="java{% if true %}{% endif %}script:alert(1)">x</a>', []],
+            'comment join' => ['<scr{% comment %}x{% endcomment %}ipt>alert(1)</scr{% comment %}x{% endcomment %}ipt>', []],
+            'else join' => ['<a href="{% if a %}javascr{% else %}x{% endif %}ipt:alert(1)">y</a>', ['a' => true]],
+            'contact data tag' => ['<{{ tag | strip }}>alert(1)</{{ tag | strip }}>', ['tag' => 'script']],
+            'contact data href' => ['<a href="java{{ x | strip }}:alert(1)">y</a>', ['x' => 'script', 'count' => 3, 'nickname' => null, 'tags' => ['a', 'b']]],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    #[DataProvider('renderedJoinProvider')]
+    public function test_the_rendered_html_of_a_liquid_message_is_checked(string $html, array $data): void
+    {
+        $message = $this->storedMessage($html);
+
+        $this->assertTrue($message->usesLiquid());
+
+        try {
+            $message->render($html, $data);
+            $this->fail('The unsafe rendered HTML reached the mail.');
+        } catch (LiquidException $exception) {
+            $this->assertSame(self::UNSAFE_RENDER, $exception->getMessage());
+        }
+    }
+
+    public function test_safe_branches_of_a_liquid_message_still_render(): void
+    {
+        $html = '<a href="{% if a %}javascr{% else %}x{% endif %}ipt:alert(1)">y</a>';
+
+        $this->assertSame('<a href="xipt:alert(1)">y</a>', $this->storedMessage($html)->render($html, ['a' => false]));
+    }
+
+    public function test_a_plain_message_does_not_run_the_rendered_check(): void
+    {
+        $data = ['topic' => 'javascript: the basics'];
+
+        $this->assertSame('<p>javascript: the basics</p>', $this->storedMessage('<p>{{ topic }}</p>')->render('<p>{{ topic }}</p>', $data));
+
+        $this->expectExceptionMessage(self::UNSAFE_RENDER);
+        $this->storedMessage('<p>{{ topic | strip }}</p>')->render('<p>{{ topic | strip }}</p>', $data);
+    }
+
+    /**
+     * A message saved with no request, so no save rule ran.
+     */
+    private function storedMessage(string $html): Message
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+
+        $newsletter = Newsletter::factory()->for($user)->create();
+        $newsletter->message->update(['subject' => 'Hi', 'preview_text' => null, 'html_content' => $html, 'text_content' => null]);
+
+        return $newsletter->message->fresh();
     }
 }

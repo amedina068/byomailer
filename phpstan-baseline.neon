@@ -1225,12 +1225,6 @@ parameters:
 			path: app/Services/AutomationRunner.php
 
 		-
-			message: '#^Strict comparison using \=\=\= between string and null will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: app/Services/ContactMailExport.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Relations\\Pivot\:\:\$opted_in_at\.$#'
 			identifier: property.notFound
 			count: 1
@@ -1403,12 +1397,6 @@ parameters:
 			identifier: missingType.iterableValue
 			count: 1
 			path: app/Services/VisualAutomationEngine.php
-
-		-
-			message: '#^Offset 1 on array\{list\<string\>, list\<non\-empty\-string\>\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Support/DetectsTemplateVariables.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'

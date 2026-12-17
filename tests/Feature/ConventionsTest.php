@@ -343,6 +343,37 @@ class ConventionsTest extends TestCase
     }
 
     /**
+     * Each read and send path renders content through `Message::render()`, so
+     * no path skips the branch, the escaping or the rendered-shape check. The
+     * file lists are fixed on purpose: a new caller needs a change here and a
+     * review, not a new allowlist entry.
+     */
+    public function test_only_message_renders_liquid_and_conditional_sections(): void
+    {
+        $engine = [
+            'app/Models/Message.php',
+            'app/Support/Liquid.php',
+            'app/Support/Liquid/',
+            'app/Support/ContentConditions.php',
+            'app/Support/ContentConditions/',
+            'app/Services/ContentConditionEvaluator.php',
+        ];
+
+        $failures = [
+            ...$this->usesOutside(['Liquid::render', 'ContentConditions::compile'], $engine),
+            ...$this->usesOutside(['ContentConditionEvaluator'], [...$engine, 'app/Jobs/SendNewsletterChunkJob.php']),
+            ...$this->usesOutside(['Liquid::error', 'Liquid::strip', 'ContentConditions::parse'], [...$engine, 'app/Rules/']),
+        ];
+
+        $this->assertSame([], $failures, 'Render a message only through `Message::render()`. '
+            .'Only `Message` calls `Liquid::render()`, `ContentConditions::compile()` and `ContentConditionEvaluator`. '
+            .'Only `SendNewsletterChunkJob` also calls `ContentConditionEvaluator::forContacts()`. '
+            .'Only the rules in `app/Rules` (for example `ValidLiquid` and `SafeHtml`) also call `Liquid::error()`, `Liquid::strip()` and `ContentConditions::parse()`. '
+            .'Any file can call `Liquid::isPlain()` and `Liquid::contactVariables()`, because they only read the content: '
+            .implode(', ', $failures));
+    }
+
+    /**
      * Fail on each offender that is not in the allowlist, and on each allowlist entry that no longer offends.
      *
      * @param  list<string>  $allowlist
@@ -444,6 +475,44 @@ class ConventionsTest extends TestCase
         }
 
         return $calls;
+    }
+
+    /**
+     * The places under `app/` that use a class (`ContentConditionEvaluator`) or
+     * call a static method (`Liquid::render`), outside the allowed files. An
+     * allowed entry that ends with `/` allows each file in that directory.
+     *
+     * @param  list<string>  $uses
+     * @param  list<string>  $allowed
+     * @return list<string>
+     */
+    private function usesOutside(array $uses, array $allowed): array
+    {
+        $offenders = [];
+
+        foreach ($this->phpFilesIn('app') as $path) {
+            if (collect($allowed)->contains(fn (string $entry): bool => $path === $entry || (str_ends_with($entry, '/') && str_starts_with($path, $entry)))) {
+                continue;
+            }
+
+            $tokens = $this->tokensOf($path);
+
+            foreach ($tokens as $index => $token) {
+                if (! $token->is([T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED])) {
+                    continue;
+                }
+
+                $name = class_basename($token->text);
+                $call = $name.'::'.($tokens[$index + 2] ?? null)?->text;
+                $isCall = ($tokens[$index + 1] ?? null)?->is(T_DOUBLE_COLON) && ($tokens[$index + 3] ?? null)?->text === '(';
+
+                if (in_array($name, $uses, true) || ($isCall && in_array($call, $uses, true))) {
+                    $offenders[] = $path.':'.$token->line;
+                }
+            }
+        }
+
+        return $offenders;
     }
 
     /**

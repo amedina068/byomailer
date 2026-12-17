@@ -92,6 +92,53 @@ class TemplateVariablesTest extends TestCase
         $this->assertSame(['name', 'valid_var'], $result);
     }
 
+    public function test_lists_the_loop_list_and_not_the_loop_variable(): void
+    {
+        $detector = $this->makeDetector();
+
+        $this->assertSame(['items'], $detector->detectVariables('{% for item in items %}{{ item }}{% endfor %}'));
+    }
+
+    public function test_detects_the_variables_that_liquid_code_reads(): void
+    {
+        $detector = $this->makeDetector();
+
+        $result = $detector->detectVariables(
+            '{% if vip %}{{ name | upcase }}{% endif %}{% for item in items %}{{ item }}{% endfor %} {{ address.city }} {{ unsubscribe_url }}',
+        );
+
+        $this->assertSame(['address.city', 'items', 'name', 'vip'], $result);
+    }
+
+    public function test_liquid_detection_skips_assigned_captured_and_condition_names(): void
+    {
+        $content = '{% assign greeting = "Hi" %}{% capture note %}x{% endcapture %}{{ greeting }} {{ note }}'
+            .'{% if bm_condition %}a{% endif %}{% if bm_condition_1 %}b{% endif %}{{ name }}';
+
+        $this->assertSame(['name'], $this->makeDetector()->detectVariables($content));
+    }
+
+    public function test_content_that_is_not_valid_liquid_keeps_the_placeholder_detection(): void
+    {
+        $detector = $this->makeDetector();
+
+        $this->assertSame(['name'], $detector->detectVariables('{% if vip %}Hi {{ name }}'));
+    }
+
+    public function test_message_fields_of_liquid_content_skip_loop_and_condition_names(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $newsletter = Newsletter::factory()->for($user)->create();
+        $newsletter->message->update([
+            'subject' => 'Hi {{ name }}',
+            'html_content' => '{% for item in items %}{{ item }}{% endfor %}{% if bm_condition_2 %}x{% endif %}{% assign t = plan %}{{ t }}',
+            'text_content' => null,
+        ]);
+
+        $this->assertSame(['items', 'plan', 'name'], $newsletter->message->fresh()->templateFields());
+    }
+
     public function test_preserves_case_of_variables(): void
     {
         $detector = $this->makeDetector();

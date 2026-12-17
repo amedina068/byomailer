@@ -12,12 +12,14 @@ use Throwable;
  */
 class LiquidException extends RuntimeException
 {
-    public function __construct(public readonly ?int $lineNumber, Throwable $previous)
+    public const UNSAFE_HTML = 'The rendered email contains unsafe HTML. Correct the content and send again.';
+
+    public function __construct(public readonly ?int $lineNumber, Throwable $previous, ?string $message = null)
     {
         parent::__construct(
-            $lineNumber === null
+            $message ?? ($lineNumber === null
                 ? 'Liquid error. Correct the content and send again.'
-                : "Liquid error on line {$lineNumber}. Correct the content and send again.",
+                : "Liquid error on line {$lineNumber}. Correct the content and send again."),
             previous: $previous,
         );
     }
