@@ -46,10 +46,13 @@ trait ReplacesBlockVariables
 
         $blockNames = array_unique($matches[1]);
 
-        $blocks = Block::withoutGlobalScopes()
-            ->where('client_id', $client->id)
-            ->whereIn('name', $blockNames)
-            ->pluck('html_content', 'name');
+        // A send loads the blocks of the client one time for a chunk of mails.
+        $blocks = $client->relationLoaded('blocks')
+            ? $client->blocks->whereIn('name', $blockNames)->pluck('html_content', 'name')
+            : Block::withoutGlobalScopes()
+                ->where('client_id', $client->id)
+                ->whereIn('name', $blockNames)
+                ->pluck('html_content', 'name');
 
         foreach ($blockNames as $name) {
             $replacement = (string) $blocks->get($name, '');

@@ -4,14 +4,18 @@ namespace Tests\Feature;
 
 use App\Jobs\SendNewsletterChunkJob;
 use App\Models\BlacklistedEmail;
+use App\Models\Block;
 use App\Models\Contact;
 use App\Models\ContactMail;
 use App\Models\EmailCredential;
 use App\Models\EmailIdentity;
+use App\Models\EmailTemplate;
 use App\Models\MailList;
 use App\Models\Newsletter;
 use App\Models\User;
 use App\Services\NewsletterTransport;
+use App\Support\ContentSlot;
+use App\Support\Liquid;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -20,9 +24,12 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
+use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionProperty;
 use RuntimeException;
 use Tests\Concerns\WorksTheSesSendingQueue;
 use Tests\TestCase;
@@ -460,6 +467,89 @@ class SendNewsletterChunkJobTest extends TestCase
         }
 
         return $queryCount;
+    }
+
+    /**
+     * The per-contact mailer path reads nothing for each contact. Each mail
+     * writes only its own `sent` row, so a chunk of N runs a fixed number
+     * of reads plus N writes.
+     */
+    #[DataProvider('mailerPathContent')]
+    public function test_the_reads_of_a_mailer_path_chunk_do_not_grow_with_the_number_of_contacts(string $html, int $reads): void
+    {
+        config(['mail.use_ses_api' => false]);
+
+        foreach ([1, 10, 50] as $count) {
+            [$selects, $writes] = $this->countMailerPathQueries($count, $html);
+
+            $this->assertSame($reads, $selects, "reads of a chunk of {$count}");
+            $this->assertSame($count + 1, $writes, "writes of a chunk of {$count}");
+        }
+    }
+
+    /**
+     * @return array<string, array{string, int}>
+     */
+    public static function mailerPathContent(): array
+    {
+        return [
+            'plain' => ['<p>Hi {{ first_name }}</p>{{ block.footer }}', 8],
+            'liquid' => ['<p>{% if first_name %}Hi {{ first_name | upcase }}{% endif %}</p>{{ block.footer }}', 8],
+        ];
+    }
+
+    /**
+     * Liquid parses each part one time for each mode, also for 50 contacts:
+     * the body, the subject and the preview text in HTML mode, and the
+     * subject and the preview text again in text mode.
+     */
+    public function test_a_liquid_chunk_parses_each_part_once(): void
+    {
+        config(['mail.use_ses_api' => false]);
+
+        foreach ([1, 50] as $count) {
+            $templates = new ReflectionProperty(Liquid::class, 'templates');
+            $templates->setValue(null, []);
+
+            $this->countMailerPathQueries($count, '<p>{% if first_name %}Hi {{ first_name }}{% endif %}</p>{{ block.footer }}');
+
+            $this->assertCount(5, $templates->getValue(), "parses of a chunk of {$count}");
+        }
+    }
+
+    /**
+     * @return array{int, int}
+     */
+    private function countMailerPathQueries(int $contactCount, string $html): array
+    {
+        [, $contacts, $newsletter] = $this->chunkJobForNewContacts($contactCount);
+        $newsletter->message->emailIdentity->update(['configuration_set_name' => 'cs-chunk']);
+        Block::factory()->for($newsletter->user)->create(['name' => 'footer', 'html_content' => '<p>Footer</p>']);
+        $template = EmailTemplate::factory()->for($newsletter->user)->create(['html_content' => '<main>{{ content }}</main>']);
+        $newsletter->message->update([
+            'subject' => 'Hello {{ first_name }}',
+            'preview_text' => 'For {{ first_name }}',
+            'email_template_id' => $template->id,
+            'template_slot_content' => $html,
+            'html_content' => ContentSlot::hydrate($template->html_content, $html),
+            'text_content' => null,
+        ]);
+        $contacts->each(fn (Contact $contact) => $contact->update(['extra_attributes' => ['first_name' => 'Reader '.$contact->id]]));
+        $job = $this->chunkJobFor($newsletter, $contacts);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $job->handle(app(NewsletterTransport::class));
+        $queries = collect(DB::getQueryLog())->pluck('query');
+        DB::disableQueryLog();
+
+        $this->assertSame($contactCount, ContactMail::query()->where('mailable_id', $newsletter->id)->where('status', 'sent')->count());
+        $this->assertCount($contactCount, Mail::mailer('array')->getSymfonyTransport()->messages());
+        Mail::mailer('array')->getSymfonyTransport()->flush();
+
+        $selects = $queries->filter(fn (string $query): bool => str_starts_with(strtolower($query), 'select'))->count();
+
+        return [$selects, $queries->count() - $selects];
     }
 
     public function test_it_skips_contacts_who_already_received_newsletter(): void

@@ -15,9 +15,11 @@ use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -97,7 +99,9 @@ class SendNewsletterChunkJob implements ShouldQueue
             return;
         }
 
-        $this->message->loadMissing('emailIdentity');
+        // One message, client and block map serve each mail of the chunk, so
+        // a mail reads no row and the message parses its Liquid one time.
+        $this->message->loadMissing(['emailIdentity', 'client.blocks' => fn (HasMany $blocks) => $blocks->withoutGlobalScopes()]);
 
         $contentVariableDefaults = $this->newsletter->content_variables ?? [];
         $globalAttributeDefaults = $this->message->globalAttributeDefaults($this->newsletter->client_id);
@@ -113,7 +117,10 @@ class SendNewsletterChunkJob implements ShouldQueue
         }
 
         foreach ($contactMails as $contactMail) {
-            $contactMail->setRelation('message', $this->message);
+            $contactMail->setRelation('message', $this->message)
+                ->setRelation('client', $this->message->client)
+                ->setRelation('contact', $contacts[$contactMail->contact_id])
+                ->setRelation('mailable', $this->newsletter);
 
             if ($contactMail->template_data === null || $contactMail->template_data === []) {
                 $contactMail->forceFill([
@@ -122,12 +129,25 @@ class SendNewsletterChunkJob implements ShouldQueue
             }
         }
 
+        $this->sendOrRelease($transport, $contacts->only($contactMails->pluck('contact_id')->all())->values(), $contactMails, $contentVariableDefaults);
+    }
+
+    /**
+     * SES throttling is not a failure. The job goes back to the queue, and
+     * the retry skips the mails that have `sent_at`.
+     *
+     * @param  Collection<int, Contact>  $contacts
+     * @param  EloquentCollection<int, ContactMail>  $contactMails
+     * @param  array<string, string|null>  $contentVariableDefaults
+     */
+    private function sendOrRelease(NewsletterTransport $transport, Collection $contacts, EloquentCollection $contactMails, array $contentVariableDefaults): void
+    {
         try {
             $transport->sendBatch(
                 $this->templateName,
                 $this->fromEmail,
                 $this->fromName,
-                $contacts->only($contactMails->pluck('contact_id')->all())->values(),
+                $contacts,
                 $contactMails,
                 $this->user,
                 $contentVariableDefaults,
@@ -139,8 +159,6 @@ class SendNewsletterChunkJob implements ShouldQueue
                 throw $exception;
             }
 
-            // SES throttling is not a failure. The retry skips the mails that
-            // have `sent_at` and sends the pending mails.
             $this->release(1);
         }
     }

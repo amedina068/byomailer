@@ -18,7 +18,7 @@ class NewsletterTransport
 {
     private const DEFAULT_CHUNK_SIZE = 50;
 
-    public const SEND_FAILED_REASON = 'The email could not be sent. The error is in the application log.';
+    private const SEND_FAILED_REASON = 'The email could not be sent. The error is in the application log.';
 
     public function __construct(
         private SesBulkEmailService $bulkEmailService,
