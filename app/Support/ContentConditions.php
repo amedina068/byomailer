@@ -75,7 +75,10 @@ class ContentConditions
      * Read every section of the HTML. "balanced" is false when a </div> has
      * no open <div>, when a <div> has no </div>, when the HTML ends inside
      * a tag, when the HTML has an svg or math element, or when the HTML is
-     * longer than MAX_HTML_BYTES. "stray" counts the data-bm-condition attributes on tags that are
+     * longer than MAX_HTML_BYTES. It is also false when the words
+     * data-bm-condition occur more often than the attributes the parser read,
+     * for example in text or in a comment. This backstop closes any gap
+     * between the parser and a browser. "stray" counts the data-bm-condition attributes on tags that are
      * not a <div> start tag. "conditions" counts the distinct keys of the
      * valid sections, and "depth" is the deepest section depth.
      *
@@ -92,6 +95,7 @@ class ContentConditions
         $openSections = 0;
         $balanced = true;
         $stray = 0;
+        $attributesRead = 0;
         $position = 0;
 
         while (($start = strpos($html, '<', $position)) !== false) {
@@ -121,6 +125,8 @@ class ContentConditions
 
             $conditionAttributes = array_values(array_filter($attributes, fn (array $attribute): bool => $attribute[0] === self::ATTRIBUTE));
 
+            $attributesRead += count($conditionAttributes);
+
             if ($closing || $name !== 'div') {
                 $stray += count($conditionAttributes);
             }
@@ -149,7 +155,7 @@ class ContentConditions
 
         return [
             'sections' => $sections,
-            'balanced' => $balanced && $openDivs === [],
+            'balanced' => $balanced && $openDivs === [] && substr_count(strtolower($html), self::ATTRIBUTE) <= $attributesRead,
             'stray' => $stray,
             'conditions' => count(array_unique(array_filter(array_column($sections, 'key')))),
             'depth' => $sections === [] ? 0 : max(array_column($sections, 'depth')),

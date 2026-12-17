@@ -110,7 +110,9 @@ class ContentConditionsTokenizerTest extends TestCase
     {
         return [
             'no section' => ['<div><p>Hello {{ name }}</p></div>', true, []],
-            'section inside a comment' => ['<!-- '.self::open().' <div> --><p>x</p>', true, []],
+            'plain div inside a comment' => ['<!-- <div> --><p>x</p>', true, []],
+            'section inside a comment' => ['<!-- '.self::open().' <div> --><p>x</p>', false, []],
+            'attribute name in plain text' => ['<p>Use DATA-BM-CONDITION for a section.</p>', false, []],
             'self-closing plain div with a close tag' => ['<div/><p>x</p></div>', true, []],
             'self-closing plain div with no close tag' => ['<div/><p>x</p>', false, []],
             'early close tag' => ['</div><div>x</div>', false, []],
