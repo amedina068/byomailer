@@ -1,0 +1,1 @@
+- `composer.json` now requires PHP 8.4.1 or later. The locked packages already needed it, so an install on PHP 8.3 failed with a platform error.
