@@ -173,9 +173,11 @@ A `Client` has many users. Each resource model uses the `BelongsToClient` trait,
 - If you add a route that a contact opens from an email, add its path to `RestrictHostToLinkRoutes::ALLOWED_PATHS`. Build its URL through `ContactMail::linkDomainHost()`, so it works on custom link domains.
 - Content uses Liquid. `App\Support\Liquid` renders it in a sandbox: no file system, no PHP objects, a time limit, an output limit and a loop limit. Each `{{ }}` output in HTML is escaped. Content with only `{{ variable }}` placeholders is plain. The old replacement (`ReplacesTemplateVariables`) still renders plain content and content that is not valid Liquid, so their output does not change. `tests/Feature/LegacyContentRenderTest.php` locks that output.
 - Render a message only through `Message::render()`. It picks Liquid or the old replacement, and it checks the rendered HTML of Liquid content for unsafe HTML. The mailable adds `unsubscribe_url` and `opt_in_url` when it renders the email.
-- Never call `Liquid::render()`, `ContentConditions::compile()` or the `ContentConditionEvaluator` outside `Message`. `tests/Feature/ConventionsTest.php` fails on a new caller.
+- Never call `Liquid::render()`, `ContentConditions::compile()` or the `ContentConditionEvaluator` outside `Message`. The one other caller of `ContentConditionEvaluator::forContacts()` is `SendNewsletterChunkJob`.
+- Call `Liquid::error()`, `Liquid::strip()` and `ContentConditions::parse()` only in `Message` and in the rules in `app/Rules`, for example `ValidLiquid` and `SafeHtml`.
+- Any file can call `Liquid::isPlain()` and `Liquid::contactVariables()`, because they only read the content. `DetectsTemplateVariables` uses them. `tests/Feature/ConventionsTest.php` fails on each other new caller.
 - Add the `ValidLiquid` rule to each new field that saves a subject, a preview text or a body.
-- `DetectsTemplateVariables` lists the variables that the content reads. For Liquid content, it does not list loop variables, assigned variables or `bm_condition` variables.
+- `DetectsTemplateVariables` and `Message::templateFields()` list the variables that the content reads. For Liquid content, both read `Liquid::contactVariables()`, so they do not list loop variables, assigned variables or `bm_condition` variables.
 
 ## API changes
 

@@ -368,7 +368,8 @@ class ConventionsTest extends TestCase
         $this->assertSame([], $failures, 'Render a message only through `Message::render()`. '
             .'Only `Message` calls `Liquid::render()`, `ContentConditions::compile()` and `ContentConditionEvaluator`. '
             .'Only `SendNewsletterChunkJob` also calls `ContentConditionEvaluator::forContacts()`. '
-            .'Only the rules in `app/Rules` also call `Liquid::error()`, `Liquid::strip()` and `ContentConditions::parse()`: '
+            .'Only the rules in `app/Rules` (for example `ValidLiquid` and `SafeHtml`) also call `Liquid::error()`, `Liquid::strip()` and `ContentConditions::parse()`. '
+            .'Any file can call `Liquid::isPlain()` and `Liquid::contactVariables()`, because they only read the content: '
             .implode(', ', $failures));
     }
 
