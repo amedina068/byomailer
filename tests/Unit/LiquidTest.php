@@ -5,9 +5,11 @@ namespace Tests\Unit;
 use App\Support\Liquid;
 use App\Support\Liquid\LiquidException;
 use App\Support\Liquid\RenderLimits;
+use Keepsuit\Liquid\EnvironmentFactory;
 use Keepsuit\Liquid\Exceptions\ArithmeticException;
 use Keepsuit\Liquid\Exceptions\InternalException;
 use Keepsuit\Liquid\Exceptions\ResourceLimitException;
+use Keepsuit\Liquid\TagBlock;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -108,6 +110,47 @@ class LiquidTest extends TestCase
         $this->assertStringContainsString("Unknown tag 'echo'", (string) Liquid::error('{% echo name %}'));
         $this->assertStringContainsString("Unknown tag 'liquid'", (string) Liquid::error("{% liquid\necho name %}"));
         $this->assertStringContainsString("Unknown tag 'cycle'", (string) Liquid::error("{% cycle name, 'b' %}"));
+        $this->assertStringContainsString("Unknown tag 'ifchanged'", (string) Liquid::error('{% ifchanged %}{{ name }}{% endifchanged %}'));
+    }
+
+    /**
+     * A template for each tag with a body. Each `{{ name }}` in a body must
+     * print escaped in HTML. A new block tag of the engine fails the test
+     * below until it gets a template here.
+     *
+     * @var array<string, string>
+     */
+    private const BLOCK_TAG_TEMPLATES = [
+        'capture' => '{% capture x %}{{ name }}{% endcapture %}{{ x }}',
+        'case' => '{% case 1 %}{% when 1 %}{{ name }}{% endcase %}{% case 2 %}{% when 1 %}{% else %}{{ name }}{% endcase %}',
+        'doc' => '{% doc %}{{ name }}{% enddoc %}',
+        'for' => '{% for i in (1..2) %}{{ name }}{% endfor %}{% for i in empty %}{% else %}{{ name }}{% endfor %}',
+        'if' => '{% if true %}{{ name }}{% endif %}{% if false %}{% elsif true %}{{ name }}{% endif %}{% if false %}{% else %}{{ name }}{% endif %}',
+        'raw' => '{% raw %}{{ name }}{% endraw %}',
+        'tablerow' => '{% tablerow i in (1..2) %}{{ name }}{% endtablerow %}',
+        'unless' => '{% unless false %}{{ name }}{% endunless %}{% unless true %}{% else %}{{ name }}{% endunless %}',
+    ];
+
+    public function test_every_block_tag_that_is_not_removed_escapes_its_body(): void
+    {
+        $data = ['name' => '<script>x</script>'];
+
+        foreach (EnvironmentFactory::new()->build()->tagRegistry->all() as $tag => $class) {
+            if (! is_subclass_of($class, TagBlock::class) || str_contains((string) Liquid::error("{% {$tag} %}"), "Unknown tag '{$tag}'")) {
+                continue;
+            }
+
+            $this->assertArrayHasKey($tag, self::BLOCK_TAG_TEMPLATES, "Add a template for the block tag '{$tag}'.");
+
+            $html = Liquid::render(self::BLOCK_TAG_TEMPLATES[$tag], $data);
+
+            $this->assertStringNotContainsString('<script>', $html, "The tag '{$tag}' prints its body without escaping.");
+
+            // `capture` escapes the body, and the output of the captured value escapes it again.
+            if ($tag !== 'capture') {
+                $this->assertStringNotContainsString('&amp;lt;', $html, "The tag '{$tag}' escapes its body two times.");
+            }
+        }
     }
 
     public function test_data_cannot_hold_a_php_object(): void

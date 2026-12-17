@@ -5,6 +5,7 @@ namespace App\Support\Liquid;
 use App\Support\QueryStringJoiner;
 use Keepsuit\Liquid\Contracts\NodeVisitor;
 use Keepsuit\Liquid\Nodes\BodyNode;
+use Keepsuit\Liquid\Nodes\Document;
 use Keepsuit\Liquid\Nodes\Node;
 use Keepsuit\Liquid\Nodes\Variable;
 use Keepsuit\Liquid\Nodes\VariableLookup;
@@ -21,16 +22,25 @@ class EscapeOutput implements NodeVisitor
 {
     public function __construct(private bool $html) {}
 
+    /**
+     * The engine visits only the bodies that a tag gives in `children()`.
+     * Some tags, for example `tablerow`, keep their body elsewhere. So the
+     * visitor walks the full parse tree one time, from the document.
+     */
     public function enterNode(Node $node): void
     {
-        if (! $node instanceof BodyNode) {
+        if (! $node instanceof Document) {
             return;
         }
 
-        $node->setChildren(array_map(
-            fn (Node $child): Node => $child::class === Variable::class ? $this->wrap($child) : $child,
-            $node->children(),
-        ));
+        foreach (TemplateInspector::nodes($node) as $child) {
+            if ($child instanceof BodyNode) {
+                $child->setChildren(array_map(
+                    fn (Node $output): Node => $output::class === Variable::class ? $this->wrap($output) : $output,
+                    $child->children(),
+                ));
+            }
+        }
     }
 
     public function leaveNode(Node $node): void {}

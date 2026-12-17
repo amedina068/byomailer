@@ -36,12 +36,12 @@ class Liquid
     public const MAX_RANGE_LENGTH = 1000;
 
     /**
-     * `render` reads files. `echo`, `liquid` and `cycle` print values that
-     * the output escaping does not see.
+     * `render` reads files. `echo`, `liquid`, `cycle` and `ifchanged` print
+     * values that the output escaping does not see.
      *
      * @var list<string>
      */
-    private const REMOVED_TAGS = ['render', 'echo', 'liquid', 'cycle'];
+    private const REMOVED_TAGS = ['render', 'echo', 'liquid', 'cycle', 'ifchanged'];
 
     private const MAX_CACHED_TEMPLATES = 64;
 
