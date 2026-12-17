@@ -9,6 +9,7 @@ use App\Http\Controllers\AutomationProjectController;
 use App\Http\Controllers\AutomationStatusController;
 use App\Http\Controllers\BlockController;
 use App\Http\Controllers\BlockListController;
+use App\Http\Controllers\ConditionOptionsController;
 use App\Http\Controllers\ConfirmOptInController;
 use App\Http\Controllers\ConfirmResubscribeController;
 use App\Http\Controllers\ConfirmUnsubscribeController;
@@ -272,6 +273,9 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'verified', EnforceAccessL
     Route::post('email-templates/{emailTemplate}/duplicate', DuplicateEmailTemplateController::class)->name('email-templates.duplicate');
 
     Route::get('blocks/list', BlockListController::class)->name('blocks.list');
+    Route::get('condition-options', ConditionOptionsController::class)
+        ->middleware('throttle:condition-options')
+        ->name('condition-options');
     Route::get('blocks', [BlockController::class, 'index'])->name('blocks.index');
     Route::get('blocks/create', [BlockController::class, 'create'])->name('blocks.create');
     Route::post('blocks', [BlockController::class, 'store'])->name('blocks.store');
