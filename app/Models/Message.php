@@ -60,6 +60,14 @@ class Message extends Model
     private ?array $templateParts = null;
 
     /**
+     * The compiled HTML for each HTML source, so a send compiles it one time
+     * and not one time for each contact.
+     *
+     * @var array<string, string>
+     */
+    private array $compiled = [];
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -192,7 +200,7 @@ class Message extends Model
     public function render(string $content, array $data, bool $html = true): string
     {
         if ($this->usesLiquid()) {
-            $rendered = Liquid::render($html ? ContentConditions::compile($content) : $content, $data, $html);
+            $rendered = Liquid::render($html ? ($this->compiled[$content] ??= ContentConditions::compile($content)) : $content, $data, $html);
             $violation = $html ? SafeHtml::violation($rendered) : null;
 
             // Liquid or contact data can join safe parts into a forbidden
@@ -253,7 +261,7 @@ class Message extends Model
     private function compiledHtml(): string
     {
         try {
-            return ContentConditions::compile($this->expandedHtml());
+            return $this->compiled[$this->expandedHtml()] ??= ContentConditions::compile($this->expandedHtml());
         } catch (LiquidException) {
             return '';
         }

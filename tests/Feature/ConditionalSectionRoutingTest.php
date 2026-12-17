@@ -65,6 +65,24 @@ class ConditionalSectionRoutingTest extends TestCase
         $this->assertStringNotContainsStringIgnoringCase('data-bm-condition', (string) $email->getHtmlBody());
     }
 
+    /**
+     * A send keeps one Message for each chunk. The message compiles its HTML
+     * one time: after the first contact, a changed compile result shows in
+     * the next two renders.
+     */
+    public function test_a_message_compiles_its_html_once_for_three_contacts(): void
+    {
+        $html = '<p>Hi {{ name }}</p>'.self::VIP_OPEN.'<p>VIP code 1234</p></div>';
+        $message = $this->newsletter(html: $html)->message;
+
+        $this->assertSame('<p>Hi Ann</p>', $message->render($html, ['name' => 'Ann']));
+
+        (fn () => $this->compiled[$html] = '<p>Kept {{ name }}</p>')->call($message);
+
+        $this->assertSame('<p>Kept Bob</p>', $message->render($html, ['name' => 'Bob']));
+        $this->assertSame('<p>Kept Cy</p>', $message->render($html, ['name' => 'Cy']));
+    }
+
     public function test_a_section_with_invalid_liquid_elsewhere_fails_the_row_and_sends_nothing(): void
     {
         Exceptions::fake();
