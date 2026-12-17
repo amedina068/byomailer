@@ -215,8 +215,7 @@ class MessageRenderTest extends TestCase
 
     /**
      * Contact data is mixed JSON: text, numbers, nulls and lists.
-     */
-    /**
+     *
      * @param  array<string, mixed>  $attributes
      */
     private function contact(array $attributes = []): Contact
