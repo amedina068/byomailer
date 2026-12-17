@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Events\ContactSequenceFinished;
 use App\Events\ContactTagsSynced;
 use App\Jobs\ProcessVisualAutomationEnrollmentJob;
+use App\Listeners\AdvanceVisualAutomationOnSequenceFinished;
 use App\Models\Contact;
 use App\Models\ContactMail;
 use App\Models\MailList;
@@ -19,11 +21,14 @@ use App\Support\Tenant;
 use Carbon\Carbon;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 class VisualAutomationEngineTest extends TestCase
@@ -593,7 +598,7 @@ class VisualAutomationEngineTest extends TestCase
 
         // The ContactSequenceFinished event was lost. Only the pivot shows the completion.
         $contact->sequences()->updateExistingPivot($sequence->id, ['completed_at' => now()]);
-        $this->travel(VisualAutomationEngine::SEQUENCE_RECHECK_MINUTES)->minutes();
+        $this->travel(VisualAutomationEngine::SEQUENCE_RECHECK_MINUTES + VisualAutomationEngine::SEQUENCE_RECHECK_JITTER_MINUTES)->minutes();
         $this->drain(1);
 
         $this->assertSame('completed', $enrollment->steps()->value('status'));
@@ -643,7 +648,7 @@ class VisualAutomationEngineTest extends TestCase
         $this->travel(1)->minutes();
         $this->assertNotContains($enrollment->id, $this->engine->findProcessableEnrollmentIds()->all());
 
-        $this->travel(VisualAutomationEngine::SEQUENCE_RECHECK_MINUTES)->minutes();
+        $this->travel(VisualAutomationEngine::SEQUENCE_RECHECK_MINUTES + VisualAutomationEngine::SEQUENCE_RECHECK_JITTER_MINUTES)->minutes();
         $this->assertContains($enrollment->id, $this->engine->findProcessableEnrollmentIds()->all());
 
         // The poll finds the sequence still running and moves the next poll one interval ahead.
@@ -768,7 +773,7 @@ class VisualAutomationEngineTest extends TestCase
         $this->assertSame('waiting', $step->fresh()->status);
 
         // After the interval, the sweep detects that the contact is no longer in the sequence.
-        $this->travel(VisualAutomationEngine::SEQUENCE_RECHECK_MINUTES)->minutes();
+        $this->travel(VisualAutomationEngine::SEQUENCE_RECHECK_MINUTES + VisualAutomationEngine::SEQUENCE_RECHECK_JITTER_MINUTES)->minutes();
         $this->engine->processAllPending();
 
         $step->refresh();
@@ -1254,10 +1259,10 @@ class VisualAutomationEngineTest extends TestCase
         ], [$this->edge('t', 'a')]);
         $this->engine->enroll($automation, $contact);
 
-        // Another request adds a tag right after the engine reads the tags of the contact.
+        // Another request adds a tag right after the first query of the engine on the tags of the contact.
         $injected = false;
         DB::listen(function (QueryExecuted $query) use (&$injected, $contact, $concurrent): void {
-            if (! $injected && str_contains($query->sql, 'contact_tag') && str_starts_with(strtolower($query->sql), 'select "tags"."id"')) {
+            if (! $injected && str_contains($query->sql, 'contact_tag')) {
                 $injected = true;
                 DB::table('contact_tag')->insert(['contact_id' => $contact->id, 'tag_id' => $concurrent->id, 'created_at' => now(), 'updated_at' => now()]);
             }
@@ -1314,6 +1319,246 @@ class VisualAutomationEngineTest extends TestCase
         $this->engine->processAllPending();
 
         $this->assertSame([$kept->id], $contact->lists()->pluck('lists.id')->all());
+    }
+
+    public function test_remove_tag_reports_only_the_tags_that_it_removed(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $removed = Tag::factory()->for($user)->create();
+        $gone = Tag::factory()->for($user)->create();
+        $contact = Contact::factory()->for($user)->create();
+        $contact->tags()->attach([$removed->id, $gone->id]);
+        VisualAutomation::factory()->for($user)->live()->create();
+
+        // Another process removes the second tag right after the first query on the tags of the contact.
+        $injected = false;
+        DB::listen(function (QueryExecuted $query) use (&$injected, $contact, $gone): void {
+            if (! $injected && str_contains($query->sql, 'contact_tag')) {
+                $injected = true;
+                DB::table('contact_tag')->where('contact_id', $contact->id)->where('tag_id', $gone->id)->delete();
+            }
+        });
+
+        Event::fake([ContactTagsSynced::class]);
+        $result = $contact->detachTags([$removed->id, $gone->id]);
+
+        $this->assertTrue($injected);
+        $this->assertSame(['attached' => [], 'detached' => [$removed->id], 'updated' => []], $result);
+        Event::assertDispatched(ContactTagsSynced::class, fn (ContactTagsSynced $event): bool => $event->changes === $result);
+    }
+
+    public function test_remove_tag_fires_no_event_when_another_process_removed_the_tag_first(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $tag = Tag::factory()->for($user)->create();
+        $contact = Contact::factory()->for($user)->create();
+        VisualAutomation::factory()->for($user)->live()->create();
+
+        Event::fake([ContactTagsSynced::class]);
+        $result = $contact->detachTags([$tag->id]);
+
+        $this->assertSame([], $result['detached']);
+        Event::assertNotDispatched(ContactTagsSynced::class);
+    }
+
+    /**
+     * @return array<string, array{int, string, int}>
+     */
+    public static function legacyDelays(): array
+    {
+        return [
+            '100000 days' => [100000, 'days', 365 * 24 * 60],
+            '10 million minutes' => [10000000, 'minutes', 525600],
+            '9000 hours' => [9000, 'hours', 8760 * 60],
+            'zero hours' => [0, 'hours', 60],
+            'an unknown unit counts as days' => [2, 'weeks', 2 * 24 * 60],
+        ];
+    }
+
+    #[DataProvider('legacyDelays')]
+    public function test_a_legacy_delay_waits_at_most_one_year(int $duration, string $unit, int $expectedMinutes): void
+    {
+        $this->freezeTime();
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $contact = Contact::factory()->for($user)->create();
+
+        // The save rules refuse this delay now, but an old live workflow can still hold it.
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('d', 'delay', ['duration' => $duration, 'unit' => $unit]),
+        ], [$this->edge('t', 'd')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+        $this->engine->processAllPending();
+
+        $step = $enrollment->steps()->where('node_id', 'd')->first();
+        $this->assertSame('waiting', $step->status);
+        $this->assertSame($expectedMinutes, (int) round(now()->diffInMinutes($step->wait_until)));
+    }
+
+    public function test_a_step_that_another_worker_already_ran_does_not_run_again(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $tag = Tag::factory()->for($user)->create();
+        $contact = Contact::factory()->for($user)->create();
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('a', 'action', ['action_type' => 'add_tag', 'value' => $tag->id]),
+        ], [$this->edge('t', 'a')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+        $step = $enrollment->steps()->where('node_id', 'a')->first();
+
+        // A second worker runs the same step after this worker loads it.
+        $enrollment->steps()->whereKey($step->id)->update(['status' => 'completed', 'processed_at' => now()]);
+
+        $this->engine->processStep($step, $enrollment);
+
+        $this->assertFalse($contact->tags()->whereKey($tag->id)->exists());
+        $this->assertSame('completed', $step->fresh()->status);
+    }
+
+    public function test_a_step_that_fails_is_pending_again_for_the_next_run(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $tag = Tag::factory()->for($user)->create();
+        $contact = Contact::factory()->for($user)->create();
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('a', 'action', ['action_type' => 'add_tag', 'value' => $tag->id]),
+        ], [$this->edge('t', 'a')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+        Event::listen(ContactTagsSynced::class, fn () => throw new RuntimeException('The listener failed.'));
+
+        try {
+            $this->engine->processAllPending();
+            $this->fail('The step did not throw.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('The listener failed.', $exception->getMessage());
+        }
+
+        $this->assertSame('pending', $enrollment->steps()->where('node_id', 'a')->value('status'));
+        $this->assertSame('active', $enrollment->fresh()->status);
+    }
+
+    public function test_the_due_step_columns_have_indexes(): void
+    {
+        $indexes = collect(Schema::getIndexes('visual_automation_contact_steps'))->pluck('columns')->all();
+
+        $this->assertContains(['status', 'wait_until'], $indexes);
+        $this->assertContains(['status', 'next_check_at'], $indexes);
+    }
+
+    public function test_an_enrollment_with_several_due_steps_is_listed_once(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $tags = Tag::factory()->for($user)->count(2)->create();
+        $contact = Contact::factory()->for($user)->create();
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('a1', 'action', ['action_type' => 'add_tag', 'value' => $tags[0]->id]),
+            $this->node('a2', 'action', ['action_type' => 'add_tag', 'value' => $tags[1]->id]),
+        ], [$this->edge('t', 'a1'), $this->edge('t', 'a2')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+        $paused = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('a1', 'action', ['action_type' => 'add_tag', 'value' => $tags[0]->id]),
+        ], [$this->edge('t', 'a1')]);
+        $this->engine->enroll($paused, $contact);
+        $paused->update(['status' => VisualAutomation::STATUS_DRAFT]);
+
+        $this->assertSame([$enrollment->id], $this->engine->findProcessableEnrollmentIds()->values()->all());
+    }
+
+    public function test_the_next_sequence_poll_has_a_random_delay_of_at_most_ten_minutes(): void
+    {
+        $this->freezeTime();
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $sequence = Sequence::factory()->for($user)->create(['status' => 'live']);
+        SequenceStep::factory()->for($sequence)->create(['status' => 'live', 'delay_days' => 30]);
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('s', 'action', ['action_type' => 'add_sequence', 'value' => $sequence->id]),
+        ], [$this->edge('t', 's')]);
+
+        foreach (Contact::factory()->for($user)->count(10)->create() as $contact) {
+            $this->engine->enroll($automation, $contact);
+        }
+        $this->drain(1);
+
+        $checks = DB::table('visual_automation_contact_steps')->where('status', 'waiting')->pluck('next_check_at')
+            ->map(fn (string $checkAt): int => (int) now()->diffInSeconds(Carbon::parse($checkAt)));
+
+        $this->assertCount(10, $checks);
+        $this->assertGreaterThan(1, $checks->unique()->count());
+        $this->assertGreaterThanOrEqual(VisualAutomationEngine::SEQUENCE_RECHECK_MINUTES * 60, $checks->min());
+        $this->assertLessThanOrEqual((VisualAutomationEngine::SEQUENCE_RECHECK_MINUTES + VisualAutomationEngine::SEQUENCE_RECHECK_JITTER_MINUTES) * 60, $checks->max());
+    }
+
+    public function test_the_sequence_finished_listener_advances_the_step_with_no_tenant(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $sequence = Sequence::factory()->for($user)->create(['status' => 'live']);
+        SequenceStep::factory()->for($sequence)->create(['status' => 'live', 'delay_days' => 30]);
+        $tag = Tag::factory()->for($user)->create();
+        $contact = Contact::factory()->for($user)->create();
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('s', 'action', ['action_type' => 'add_sequence', 'value' => $sequence->id]),
+            $this->node('a', 'action', ['action_type' => 'add_tag', 'value' => $tag->id]),
+        ], [$this->edge('t', 's'), $this->edge('s', 'a')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+        $this->drain(1);
+        $this->assertSame('waiting', $enrollment->steps()->where('node_id', 's')->value('status'));
+
+        // A queued listener can run with no tenant, for example when the dispatcher had none.
+        Context::forgetHidden(Tenant::CONTEXT_KEY);
+        $this->assertNull(Tenant::id());
+
+        app(AdvanceVisualAutomationOnSequenceFinished::class)->handle(new ContactSequenceFinished($contact, $sequence));
+
+        $this->assertSame('completed', $enrollment->steps()->where('node_id', 's')->value('status'));
+        $this->assertSame('pending', $enrollment->steps()->where('node_id', 'a')->value('status'));
+    }
+
+    public function test_a_waiting_sequence_step_with_no_sequence_advances(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $tag = Tag::factory()->for($user)->create();
+        $contact = Contact::factory()->for($user)->create();
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('s', 'action', ['action_type' => 'add_sequence']),
+            $this->node('a', 'action', ['action_type' => 'add_tag', 'value' => $tag->id]),
+        ], [$this->edge('t', 's'), $this->edge('s', 'a')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+
+        // An old step waits for a sequence, but its node names no sequence.
+        $enrollment->steps()->where('node_id', 's')->update(['status' => 'waiting', 'next_check_at' => null]);
+
+        $this->drain(1);
+
+        $this->assertSame('completed', $enrollment->steps()->where('node_id', 's')->value('status'));
+        $this->assertTrue($contact->tags()->whereKey($tag->id)->exists());
+        $this->assertSame('completed', $enrollment->fresh()->status);
     }
 
     /**

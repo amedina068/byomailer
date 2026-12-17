@@ -340,25 +340,28 @@ class Contact extends Model
      * that another process adds at the same time. Like syncTags(), it fires
      * `ContactTagsSynced` with only the removed tags.
      *
+     * Each tag has its own DELETE, and the row count of the DELETE tells if
+     * this call removed the tag. When another process removes the same tag
+     * first, the event does not list it.
+     *
      * @param  array<int, int>  $tagIds
      * @return array{attached: array<int, int>, detached: array<int, int>, updated: array<int, int>}
      */
     public function detachTags(array $tagIds): array
     {
-        $detached = $this->tags()
-            ->withoutGlobalScopes()
-            ->whereKey($tagIds)
-            ->pluck('tags.id')
-            ->all();
+        $detached = [];
+
+        foreach (array_unique(array_map(intval(...), $tagIds)) as $tagId) {
+            if ($this->tags()->detach($tagId) > 0) {
+                $detached[] = $tagId;
+            }
+        }
 
         $result = ['attached' => [], 'detached' => $detached, 'updated' => []];
 
-        if ($detached === []) {
-            return $result;
+        if ($detached !== []) {
+            $this->dispatchTagsSynced($result);
         }
-
-        $this->tags()->detach($detached);
-        $this->dispatchTagsSynced($result);
 
         return $result;
     }

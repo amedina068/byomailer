@@ -13,12 +13,15 @@ use App\Models\VisualAutomation;
 use App\Models\VisualAutomationContactStep;
 use App\Models\VisualAutomationEnrollment;
 use App\Support\Tenant;
+use App\Support\VisualAutomationWorkflowValidator;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\LazyCollection;
+use Throwable;
 
 class VisualAutomationEngine
 {
@@ -30,10 +33,31 @@ class VisualAutomationEngine
     public const SEQUENCE_RECHECK_MINUTES = 60;
 
     /**
+     * The longest random delay that the engine adds to each sequence poll.
+     * The polls of contacts that enrolled at the same time then do not all
+     * fall in the same minute.
+     */
+    public const SEQUENCE_RECHECK_JITTER_MINUTES = 10;
+
+    /**
+     * The number of enrollment ids that the engine reads in one query.
+     */
+    private const ENROLLMENT_ID_CHUNK = 1000;
+
+    /**
      * The ContactMail statuses that end the wait for the last sequence step.
      * The sequence will not deliver this mail.
      */
     private const FINAL_MAIL_STATUSES = ['skipped', 'failed', 'bounced', 'rejected'];
+
+    /**
+     * The statuses of a step that is not done yet.
+     */
+    private const OPEN_STEP_STATUSES = [
+        VisualAutomationContactStep::STATUS_PENDING,
+        VisualAutomationContactStep::STATUS_PROCESSING,
+        VisualAutomationContactStep::STATUS_WAITING,
+    ];
 
     /**
      * The maximum number of passes over the pending steps in one run.
@@ -110,62 +134,76 @@ class VisualAutomationEngine
     {
         $processed = 0;
 
-        foreach ($this->processableEnrollmentsQuery()->cursor() as $enrollment) {
-            $enrollment->load([
-                'visualAutomation' => fn ($q) => $q->withoutGlobalScopes(),
-                'contact' => fn ($q) => $q->withoutGlobalScopes(),
-            ]);
+        foreach ($this->findProcessableEnrollmentIds()->chunk(100) as $enrollmentIds) {
+            $enrollments = VisualAutomationEnrollment::query()
+                ->with([
+                    'visualAutomation' => fn ($q) => $q->withoutGlobalScopes(),
+                    'contact' => fn ($q) => $q->withoutGlobalScopes(),
+                ])
+                ->findMany($enrollmentIds->values()->all());
 
-            $processed += Tenant::run($enrollment->visualAutomation->client_id, fn (): int => $this->processEnrollment($enrollment));
+            foreach ($enrollments as $enrollment) {
+                $processed += Tenant::run($enrollment->visualAutomation->client_id, fn (): int => $this->processEnrollment($enrollment));
+            }
         }
 
         return $processed;
     }
 
     /**
-     * Get IDs of enrollments that have steps ready to process.
+     * Get IDs of enrollments that have steps ready to process. The ids come
+     * in chunks, so a large backlog does not fill the memory.
      *
      * @return LazyCollection<int, int>
      */
     public function findProcessableEnrollmentIds(): LazyCollection
     {
-        return $this->processableEnrollmentsQuery()->pluck('id')->lazy();
+        return $this->processableEnrollmentIdsQuery()
+            ->lazyById(self::ENROLLMENT_ID_CHUNK, 'steps.enrollment_id', 'enrollment_id')
+            ->map(fn (object $row): int => (int) $row->enrollment_id);
     }
 
     /**
-     * The enrollments of every client. The cron reads them with no tenant,
-     * and each enrollment is then processed as the client of its automation.
-     *
-     * @return Builder<VisualAutomationEnrollment>
+     * The ids of the active enrollments of live automations that have a due
+     * step, for every client. The query starts at the due steps, so it uses
+     * the (status, wait_until) and (status, next_check_at) indexes. The cron
+     * reads the ids with no tenant, and each enrollment is then processed as
+     * the client of its automation.
      */
-    private function processableEnrollmentsQuery(): Builder
+    private function processableEnrollmentIdsQuery(): QueryBuilder
     {
-        return VisualAutomationEnrollment::query()
-            ->where('status', 'active')
-            ->whereHas('visualAutomation', fn ($q) => $q->withoutGlobalScopes()->where('status', VisualAutomation::STATUS_LIVE))
-            ->whereHas('steps', fn ($q) => $q
-                ->where('status', VisualAutomationContactStep::STATUS_PENDING)
-                ->orWhere(fn ($w) => $w
-                    ->where('status', VisualAutomationContactStep::STATUS_WAITING)
-                    ->where('wait_until', '<=', now())
+        return DB::table('visual_automation_contact_steps as steps')
+            ->join('visual_automation_enrollments as enrollments', 'enrollments.id', '=', 'steps.enrollment_id')
+            ->join('visual_automations as automations', 'automations.id', '=', 'enrollments.visual_automation_id')
+            ->where('enrollments.status', 'active')
+            ->where('automations.status', VisualAutomation::STATUS_LIVE)
+            ->where(fn (QueryBuilder $due) => $due
+                ->where('steps.status', VisualAutomationContactStep::STATUS_PENDING)
+                ->orWhere(fn (QueryBuilder $w) => $w
+                    ->where('steps.status', VisualAutomationContactStep::STATUS_WAITING)
+                    ->where('steps.wait_until', '<=', now())
                 )
-                ->orWhere(fn ($w) => $this->dueSequenceWaits($w))
-            );
+                ->orWhere(fn (QueryBuilder $w) => $this->dueSequenceWaits($w, 'steps'))
+            )
+            ->distinct()
+            ->select('steps.enrollment_id');
     }
 
     /**
      * The steps that wait for a sequence and are due for a poll. They have
      * no wait_until. After each poll, next_check_at moves one interval ahead.
      *
-     * @param  Builder<VisualAutomationContactStep>  $query
-     * @return Builder<VisualAutomationContactStep>
+     * @template TQuery of Builder<VisualAutomationContactStep>|QueryBuilder
+     *
+     * @param  TQuery  $query
+     * @return TQuery
      */
-    private function dueSequenceWaits(Builder $query): Builder
+    private function dueSequenceWaits(Builder|QueryBuilder $query, string $table = 'visual_automation_contact_steps'): Builder|QueryBuilder
     {
         return $query
-            ->where('status', VisualAutomationContactStep::STATUS_WAITING)
-            ->whereNull('wait_until')
-            ->where(fn ($w) => $w->whereNull('next_check_at')->orWhere('next_check_at', '<=', now()));
+            ->where("{$table}.status", VisualAutomationContactStep::STATUS_WAITING)
+            ->whereNull("{$table}.wait_until")
+            ->where(fn ($w) => $w->whereNull("{$table}.next_check_at")->orWhere("{$table}.next_check_at", '<=', now()));
     }
 
     /**
@@ -215,8 +253,9 @@ class VisualAutomationEngine
 
     /**
      * Phase 2: the safety net for a missed `ContactSequenceFinished` event.
-     * Advance each due add_sequence step whose sequence is finished. Poll a
-     * step that still waits again after SEQUENCE_RECHECK_MINUTES.
+     * Advance each due add_sequence step whose sequence is finished. A node
+     * that names no sequence has nothing to wait for, so its step advances
+     * too. Poll a step that still waits again after SEQUENCE_RECHECK_MINUTES.
      */
     private function pollSequenceWaits(VisualAutomationEnrollment $enrollment, VisualAutomation $automation, Contact $contact): int
     {
@@ -229,7 +268,7 @@ class VisualAutomationEngine
             if (! $node) {
                 $this->skipStep($step, $enrollment);
                 $processed++;
-            } elseif ($value !== null && $this->shouldAdvancePastSequence($contact, (int) $value)) {
+            } elseif ($value === null || $this->shouldAdvancePastSequence($contact, (int) $value)) {
                 $this->completeAndAdvance($step, $enrollment, $automation);
                 $processed++;
             } else {
@@ -286,13 +325,66 @@ class VisualAutomationEngine
 
     private function nextSequenceCheck(): CarbonInterface
     {
-        return now()->addMinutes(self::SEQUENCE_RECHECK_MINUTES);
+        return now()
+            ->addMinutes(self::SEQUENCE_RECHECK_MINUTES)
+            ->addSeconds(random_int(0, self::SEQUENCE_RECHECK_JITTER_MINUTES * 60));
     }
 
     /**
-     * Process a single step.
+     * Process a single pending step. Two workers can run the same enrollment
+     * at the same time, so the step runs only if this worker claims it. If
+     * the step fails, it is pending again, and the next run tries it again.
      */
     public function processStep(VisualAutomationContactStep $step, ?VisualAutomationEnrollment $enrollment = null): void
+    {
+        if (! $this->claimStep($step)) {
+            return;
+        }
+
+        try {
+            $this->runClaimedStep($step, $enrollment);
+        } catch (Throwable $exception) {
+            $this->releaseStep($step);
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * Move the step from pending to processing in one UPDATE. The database
+     * lets only one UPDATE change the pending row, so only one worker gets
+     * the step. The in-memory status can be old, so the UPDATE checks it.
+     */
+    private function claimStep(VisualAutomationContactStep $step): bool
+    {
+        $claimed = VisualAutomationContactStep::query()
+            ->whereKey($step->id)
+            ->where('status', VisualAutomationContactStep::STATUS_PENDING)
+            ->update(['status' => VisualAutomationContactStep::STATUS_PROCESSING]);
+
+        if ($claimed === 0) {
+            return false;
+        }
+
+        $step->setAttribute('status', VisualAutomationContactStep::STATUS_PROCESSING)->syncOriginalAttribute('status');
+
+        return true;
+    }
+
+    /**
+     * Put a claimed step back to pending after a failure.
+     */
+    private function releaseStep(VisualAutomationContactStep $step): void
+    {
+        VisualAutomationContactStep::query()
+            ->whereKey($step->id)
+            ->where('status', VisualAutomationContactStep::STATUS_PROCESSING)
+            ->update(['status' => VisualAutomationContactStep::STATUS_PENDING]);
+
+        $step->setAttribute('status', VisualAutomationContactStep::STATUS_PENDING)->syncOriginalAttribute('status');
+    }
+
+    private function runClaimedStep(VisualAutomationContactStep $step, ?VisualAutomationEnrollment $enrollment): void
     {
         if (! $enrollment) {
             $enrollment = $step->enrollment()->with('visualAutomation', 'contact')->first();
@@ -530,7 +622,7 @@ class VisualAutomationEngine
             ->whereHas('enrollment', fn ($query) => $query
                 ->where('contact_id', $contact->id)
                 ->where('status', 'active')
-                ->whereHas('visualAutomation'))
+                ->whereHas('visualAutomation', fn ($automation) => $automation->where('client_id', $contact->client_id)))
             ->with(['enrollment.visualAutomation'])
             ->get();
 
@@ -553,18 +645,24 @@ class VisualAutomationEngine
         }
     }
 
+    /**
+     * The save rules limit a delay to one year, but an older workflow can
+     * hold a longer delay. A wait after the year 2038 does not fit in a
+     * MySQL TIMESTAMP, so the engine also limits the delay. An unknown unit
+     * counts as days.
+     */
     private function processDelayNode(
         VisualAutomationContactStep $step,
         array $node,
     ): void {
         $data = $node['data'] ?? [];
-        $duration = (int) ($data['duration'] ?? 1);
         $unit = $data['unit'] ?? 'days';
+        $unit = is_string($unit) && isset(VisualAutomationWorkflowValidator::MAX_DELAY[$unit]) ? $unit : 'days';
+        $duration = min(max((int) ($data['duration'] ?? 1), 1), VisualAutomationWorkflowValidator::MAX_DELAY[$unit]);
 
         $waitUntil = match ($unit) {
             'minutes' => now()->addMinutes($duration),
             'hours' => now()->addHours($duration),
-            'days' => now()->addDays($duration),
             default => now()->addDays($duration),
         };
 
@@ -666,10 +764,7 @@ class VisualAutomationEngine
     private function checkEnrollmentCompletion(VisualAutomationEnrollment $enrollment): void
     {
         $hasActiveSteps = $enrollment->steps()
-            ->whereIn('status', [
-                VisualAutomationContactStep::STATUS_PENDING,
-                VisualAutomationContactStep::STATUS_WAITING,
-            ])
+            ->whereIn('status', self::OPEN_STEP_STATUSES)
             ->exists();
 
         if (! $hasActiveSteps) {
@@ -686,10 +781,7 @@ class VisualAutomationEngine
     private function cancelEnrollment(VisualAutomationEnrollment $enrollment): void
     {
         $enrollment->steps()
-            ->whereIn('status', [
-                VisualAutomationContactStep::STATUS_PENDING,
-                VisualAutomationContactStep::STATUS_WAITING,
-            ])
+            ->whereIn('status', self::OPEN_STEP_STATUSES)
             ->update([
                 'status' => VisualAutomationContactStep::STATUS_SKIPPED,
                 'processed_at' => now(),
