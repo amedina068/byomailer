@@ -330,6 +330,44 @@ class Contact extends Model
             ? $this->tags()->syncWithoutDetaching($tags)
             : $this->tags()->sync($tags);
 
+        $this->dispatchTagsSynced($result);
+
+        return $result;
+    }
+
+    /**
+     * Remove these tags from the contact. The other tags stay, also a tag
+     * that another process adds at the same time. Like syncTags(), it fires
+     * `ContactTagsSynced` with only the removed tags.
+     *
+     * @param  array<int, int>  $tagIds
+     * @return array{attached: array<int, int>, detached: array<int, int>, updated: array<int, int>}
+     */
+    public function detachTags(array $tagIds): array
+    {
+        $detached = $this->tags()
+            ->withoutGlobalScopes()
+            ->whereKey($tagIds)
+            ->pluck('tags.id')
+            ->all();
+
+        $result = ['attached' => [], 'detached' => $detached, 'updated' => []];
+
+        if ($detached === []) {
+            return $result;
+        }
+
+        $this->tags()->detach($detached);
+        $this->dispatchTagsSynced($result);
+
+        return $result;
+    }
+
+    /**
+     * @param  array{attached?: array<int, int>, detached?: array<int, int>, updated?: array<int, int>}  $result
+     */
+    private function dispatchTagsSynced(array $result): void
+    {
         $hasRelevantAutomations = $this->hasLiveAutomationsFor(['tag_added', 'removed_tag'])
             || $this->hasLiveVisualAutomations();
 
@@ -341,8 +379,6 @@ class Contact extends Model
         if ($hasRelevantAutomations || $hasSequencesWithTagFilters) {
             ContactTagsSynced::dispatch($this, $result);
         }
-
-        return $result;
     }
 
     /**

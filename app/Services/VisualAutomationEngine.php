@@ -269,13 +269,9 @@ class VisualAutomationEngine
         if ($value !== null) {
             match ($actionType) {
                 'add_tag' => $contact->syncTags([$value], true),
-                'remove_tag' => $contact->syncTags(
-                    array_values(array_diff($contact->tags()->pluck('tags.id')->all(), [$value]))
-                ),
+                'remove_tag' => $contact->detachTags([(int) $value]),
                 'add_list' => $contact->syncLists([$value], true),
-                'remove_list' => $contact->syncLists(
-                    array_values(array_diff($contact->lists()->pluck('lists.id')->all(), [$value]))
-                ),
+                'remove_list' => $contact->detachLists([(int) $value]),
                 'add_sequence' => $contact->syncSequences([$value], true),
                 default => null,
             };
