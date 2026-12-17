@@ -3,10 +3,7 @@
 namespace App\Rules;
 
 use App\Enums\FilterMode;
-use App\Models\MailList;
-use App\Models\Segment;
-use App\Models\Tag;
-use App\Models\Topic;
+use App\Support\ConditionReferences;
 use App\Support\ContentConditions;
 use App\Support\Tenant;
 use Closure;
@@ -32,9 +29,6 @@ class ValidContentConditions implements ValidationRule
     public const BLOCK = 'A block cannot have a conditional section.';
 
     public const TEMPLATE = 'An email template cannot have a conditional section.';
-
-    /** The filter categories with references, and the label of each in a message. */
-    private const LABELS = ['tags' => 'tag', 'lists' => 'list', 'topics' => 'topic'];
 
     public function __construct(
         private readonly ?string $stored = null,
@@ -74,11 +68,7 @@ class ValidContentConditions implements ValidationRule
     private static function structureError(string $html, array $result): ?string
     {
         if (! $result['balanced']) {
-            // parse() is also unbalanced for the backstop and for svg or math. With the attribute name gone, only the divs count.
-            $backstop = preg_match('/<(svg|math)\b/i', $html) === 1
-                || ContentConditions::parse(str_ireplace(ContentConditions::ATTRIBUTE, 'data-bm-x', $html))['balanced'];
-
-            return $backstop
+            return preg_match('/<(svg|math)\b/i', $html) === 1 || ContentConditions::balancedWithoutAttribute($html)
                 ? 'Remove the text "data-bm-condition" and any svg or math element from the email body.'
                 : 'The :attribute has a <div> without its closing </div>.';
         }
@@ -132,31 +122,26 @@ class ValidContentConditions implements ValidationRule
     }
 
     /**
-     * The first AudienceFilters error of the filters of a condition. A
-     * segment condition has no filters.
+     * The first AudienceFilters error of the filters of a condition.
      *
      * @param  array<array-key, mixed>  $condition
      */
     private static function filterError(array $condition): ?string
     {
-        foreach (array_key_exists('segment_id', $condition) ? [] : $condition as $filter) {
-            $label = self::LABELS[$filter['category']] ?? null;
-            $values = $filter['values'] ?? null;
+        if (array_key_exists('segment_id', $condition)) {
+            return null;
+        }
 
-            if (FilterMode::tryFrom(is_string($filter['mode'] ?? null) ? $filter['mode'] : '') === null) {
-                return 'A match mode is required for this filter.';
+        foreach ($condition as $filter) {
+            $label = ConditionReferences::label($filter['category']);
+            $error = self::filterShapeError($filter, $label);
+
+            if ($error !== null) {
+                return $error;
             }
 
-            if (! is_array($values) || $values === []) {
-                return $label === null ? 'Choose an attribute for this filter.' : "Choose at least one {$label}.";
-            }
-
-            foreach ($values as $value) {
-                $error = match ($label) {
-                    null => AudienceFilters::attributeValueError($value),
-                    'tag' => is_string($value) && trim($value) !== '' ? null : 'Choose at least one tag.',
-                    default => is_numeric($value) && (int) $value > 0 ? null : "Choose at least one {$label}.",
-                };
+            foreach ((array) $filter['values'] as $value) {
+                $error = self::valueError($label, $value);
 
                 if ($error !== null) {
                     return $error;
@@ -168,60 +153,58 @@ class ValidContentConditions implements ValidationRule
     }
 
     /**
+     * The mode and the values list of one filter.
+     *
+     * @param  array<array-key, mixed>  $filter
+     */
+    private static function filterShapeError(array $filter, ?string $label): ?string
+    {
+        $values = $filter['values'] ?? null;
+
+        if (FilterMode::tryFrom(is_string($filter['mode'] ?? null) ? $filter['mode'] : '') === null) {
+            return 'A match mode is required for this filter.';
+        }
+
+        if (! is_array($values) || $values === []) {
+            return $label === null ? 'Choose an attribute for this filter.' : "Choose at least one {$label}.";
+        }
+
+        return null;
+    }
+
+    /**
+     * One value of a filter: an attribute value, a tag name, or an id.
+     */
+    private static function valueError(?string $label, mixed $value): ?string
+    {
+        return match ($label) {
+            null => AudienceFilters::attributeValueError($value),
+            'tag' => is_string($value) && trim($value) !== '' ? null : 'Choose at least one tag.',
+            default => is_numeric($value) && (int) $value > 0 ? null : "Choose at least one {$label}.",
+        };
+    }
+
+    /**
      * The first tag, list, topic or segment that does not exist in the
-     * client, in section order. A section with a stored key is skipped. One
-     * query per kind, so at most 4 queries.
+     * client, in section order. A section with a stored key is skipped.
      *
      * @param  list<Section>  $sections
      * @param  array<array-key, string|null>  $storedKeys
      */
     private static function referenceError(array $sections, array $storedKeys): ?string
     {
-        $references = [];
+        $changed = array_values(array_filter($sections, fn (array $section): bool => ! in_array($section['key'], $storedKeys, true)));
+        $missing = ConditionReferences::missing(Tenant::id() ?? 0, ConditionReferences::collect($changed));
 
-        foreach ($sections as $section) {
-            $condition = (array) $section['condition'];
-
-            if (in_array($section['key'], $storedKeys, true)) {
-                continue;
-            }
-
-            if (array_key_exists('segment_id', $condition)) {
-                $references[] = [$section['number'], 'segment', (string) $condition['segment_id']];
-
-                continue;
-            }
-
-            foreach ($condition as $filter) {
-                $label = self::LABELS[$filter['category']] ?? null;
-
-                foreach ($label === null ? [] : $filter['values'] as $value) {
-                    $references[] = [$section['number'], $label, $label === 'tag' ? trim($value) : (string) (int) $value];
-                }
-            }
+        if ($missing === []) {
+            return null;
         }
 
-        $models = ['tag' => [Tag::class, 'name'], 'list' => [MailList::class, 'id'], 'topic' => [Topic::class, 'id'], 'segment' => [Segment::class, 'id']];
-        $existing = [];
+        [$number, $label, $value] = $missing[0];
 
-        foreach ($models as $label => [$model, $column]) {
-            $wanted = array_values(array_unique(array_column(array_filter($references, fn (array $reference): bool => $reference[1] === $label), 2)));
-            $existing[$label] = $wanted === [] ? [] : array_map('strval', $model::query()
-                ->where('client_id', Tenant::id() ?? 0)
-                ->whereIn($column, $wanted)
-                ->pluck($column)
-                ->all());
-        }
-
-        foreach ($references as [$number, $label, $value]) {
-            if (! in_array($value, $existing[$label], true)) {
-                return $label === 'tag'
-                    ? "Section {$number}: the tag \"{$value}\" does not exist."
-                    : "Section {$number}: the {$label} {$value} does not exist.";
-            }
-        }
-
-        return null;
+        return $label === 'tag'
+            ? "Section {$number}: the tag \"{$value}\" does not exist."
+            : "Section {$number}: the {$label} {$value} does not exist.";
     }
 
     /**

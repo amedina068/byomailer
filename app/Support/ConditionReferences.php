@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\MailList;
+use App\Models\Segment;
+use App\Models\Tag;
+use App\Models\Topic;
+
+/**
+ * The tags, lists, topics and segments that the conditional sections of an
+ * email refer to, and the lookup of those that do not exist in a client.
+ * The save rule refuses a missing reference. The send evaluator fails
+ * closed on it.
+ *
+ * A reference is [section number, label, value]. The label is "tag",
+ * "list", "topic" or "segment". The value is the tag name or the id as a
+ * string.
+ *
+ * @phpstan-import-type Section from ContentConditions
+ *
+ * @phpstan-type Reference array{int, string, string}
+ */
+class ConditionReferences
+{
+    /** The filter categories with references, and the label of each. */
+    private const LABELS = ['tags' => 'tag', 'lists' => 'list', 'topics' => 'topic'];
+
+    /** The model and the column of each label. */
+    private const MODELS = [
+        'tag' => [Tag::class, 'name'],
+        'list' => [MailList::class, 'id'],
+        'topic' => [Topic::class, 'id'],
+        'segment' => [Segment::class, 'id'],
+    ];
+
+    /**
+     * The reference label of a filter category, or null for a category
+     * without references (attributes).
+     */
+    public static function label(mixed $category): ?string
+    {
+        return is_string($category) ? self::LABELS[$category] ?? null : null;
+    }
+
+    /**
+     * The references of the sections in order. A section with an error has
+     * none.
+     *
+     * @param  list<Section>  $sections
+     * @return list<Reference>
+     */
+    public static function collect(array $sections): array
+    {
+        $references = [];
+
+        foreach ($sections as $section) {
+            $condition = $section['condition'] ?? [];
+
+            if (array_key_exists('segment_id', $condition)) {
+                $references[] = [$section['number'], 'segment', (string) $condition['segment_id']];
+
+                continue;
+            }
+
+            foreach ($condition as $filter) {
+                $label = self::label($filter['category'] ?? null);
+
+                foreach ($label === null ? [] : (array) ($filter['values'] ?? []) as $value) {
+                    if (is_scalar($value)) {
+                        $references[] = [$section['number'], $label, $label === 'tag' ? trim((string) $value) : (string) (int) $value];
+                    }
+                }
+            }
+        }
+
+        return $references;
+    }
+
+    /**
+     * The references whose record does not exist in the client, in order.
+     * One query per label, so at most 4 queries.
+     *
+     * @param  list<Reference>  $references
+     * @return list<Reference>
+     */
+    public static function missing(int $clientId, array $references): array
+    {
+        $existing = [];
+
+        foreach (self::MODELS as $label => [$model, $column]) {
+            $wanted = array_values(array_unique(array_column(array_filter($references, fn (array $reference): bool => $reference[1] === $label), 2)));
+            $existing[$label] = $wanted === [] ? [] : array_map('strval', $model::query()
+                ->where('client_id', $clientId)
+                ->whereIn($column, $wanted)
+                ->pluck($column)
+                ->all());
+        }
+
+        return array_values(array_filter($references, fn (array $reference): bool => ! in_array($reference[2], $existing[$reference[1]], true)));
+    }
+}

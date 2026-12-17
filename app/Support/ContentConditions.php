@@ -142,6 +142,18 @@ class ContentConditions
     }
 
     /**
+     * True when parse() finds the HTML balanced with the attribute name
+     * replaced. parse() is also unbalanced for the backstop (the attribute
+     * name in text or in a comment). Without the name, only the divs, the
+     * tags and the size count. So for HTML that parse() finds unbalanced,
+     * true means that the backstop caused it.
+     */
+    public static function balancedWithoutAttribute(string $html): bool
+    {
+        return self::parse(str_ireplace(self::ATTRIBUTE, 'data-bm-x', $html))['balanced'];
+    }
+
+    /**
      * @param  list<array{string, string, bool}>  $attributes
      * @return Section
      */
