@@ -119,9 +119,16 @@ describe('ConditionalSectionView', () => {
     it('has real buttons in the tab order, and Edit calls the hook', async () => {
         const { group } = await mountEditor(tags('any', ['vip']));
 
-        for (const name of ['Edit condition', 'Remove condition']) {
-            const item = button(group, name);
+        const names = {
+            'Edit who sees this': 'Edit who sees this: has tag vip',
+            'Remove (show to everyone)':
+                'Remove (show to everyone): has tag vip',
+        };
 
+        for (const [text, name] of Object.entries(names)) {
+            const item = button(group, text);
+
+            expect(item.getAttribute('aria-label')).toBe(name);
             expect(item.type).toBe('button');
             expect(item.tabIndex).toBe(0);
             expect(item.className).toContain('focus-visible:ring-2');
@@ -130,7 +137,7 @@ describe('ConditionalSectionView', () => {
         const onEditRequest = vi.fn();
         editor.storage.conditionalSection.onEditRequest = onEditRequest;
 
-        button(group, 'Edit condition').click();
+        button(group, 'Edit who sees this').click();
 
         expect(onEditRequest).toHaveBeenCalledWith(0);
     });
@@ -138,7 +145,13 @@ describe('ConditionalSectionView', () => {
     it('removes the condition, keeps the text, and undo restores it', async () => {
         const { group } = await mountEditor(tags('any', ['vip']));
 
-        button(group, 'Remove condition').click();
+        const remove = button(group, 'Remove (show to everyone)');
+
+        expect(remove.title).toBe(
+            'Show this text to everyone. Your text stays.',
+        );
+
+        remove.click();
         await flushPromises();
 
         expect(editor.getHTML()).toBe('<p>VIP text</p>');
@@ -181,7 +194,10 @@ describe('ConditionalSectionView', () => {
         async (_, condition) => {
             const { group, text } = await mountEditor(condition);
 
-            expect(text).toContain('Invalid condition');
+            expect(text).toContain('Invalid conditionEdit or remove it.');
+            expect(group.getAttribute('aria-label')).toBe(
+                'Conditional section: invalid condition. Edit or remove it.',
+            );
             expect(text).not.toContain('Shown only if');
             expect(group.textContent).toContain('VIP text');
             expect(editor.getHTML()).toContain(
@@ -192,9 +208,13 @@ describe('ConditionalSectionView', () => {
 
     it('marks nothing as deleted before the options load', async () => {
         options.value = null;
-        const { text } = await mountEditor(tags('all', ['gone']));
+        const { text } = await mountEditor([
+            ...tags('all', ['gone']),
+            { connector: 'and', category: 'lists', mode: 'any', values: [12] },
+        ]);
 
-        expect(text).toContain('Shown only if: has tag gone');
+        expect(text).toContain('has tag gone and is on list …');
+        expect(text).not.toContain('#12');
         expect(text).not.toContain('(deleted)');
         expect(text).not.toContain('Nobody sees');
     });
