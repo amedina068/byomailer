@@ -48,7 +48,7 @@ class LegacyContentRenderTest extends TestCase
     #[DataProvider('legacyContentProvider')]
     public function test_legacy_content_sends_the_same_email_through_the_mailer(string $name, array $case): void
     {
-        $this->assertSame($this->fixture('mailer')[$name], $this->sendThroughMailer($case));
+        $this->assertSame($this->sortMaps($this->fixture('mailer')[$name]), $this->sortMaps($this->sendThroughMailer($case)));
     }
 
     /**
@@ -57,7 +57,7 @@ class LegacyContentRenderTest extends TestCase
     #[DataProvider('legacyContentProvider')]
     public function test_legacy_content_sends_the_same_email_through_the_ses_bulk_api(string $name, array $case): void
     {
-        $this->assertSame($this->fixture('ses')[$name], $this->sendThroughSesBulk($case));
+        $this->assertSame($this->sortMaps($this->fixture('ses')[$name]), $this->sortMaps($this->sendThroughSesBulk($case)));
     }
 
     /**
@@ -125,6 +125,40 @@ class LegacyContentRenderTest extends TestCase
         $fixture = json_decode((string) file_get_contents(self::FIXTURE), true, flags: JSON_THROW_ON_ERROR);
 
         return $fixture[$channel];
+    }
+
+    /**
+     * MySQL stores the keys of a JSON object in a different order than
+     * SQLite. Sort the keys of the template data maps on both sides, so the
+     * test compares only their keys and values.
+     *
+     * @param  array<string, mixed>  $output
+     * @return array<string, mixed>
+     */
+    private function sortMaps(array $output): array
+    {
+        foreach (['template_data', 'data'] as $map) {
+            if (is_array($output[$map] ?? null)) {
+                $output[$map] = self::sortKeys($output[$map]);
+            }
+        }
+
+        return $output;
+    }
+
+    /**
+     * Sort the keys of each map recursively. A list keeps its order.
+     *
+     * @param  array<array-key, mixed>  $value
+     * @return array<array-key, mixed>
+     */
+    private static function sortKeys(array $value): array
+    {
+        if (! array_is_list($value)) {
+            ksort($value, SORT_STRING);
+        }
+
+        return array_map(fn (mixed $item): mixed => is_array($item) ? self::sortKeys($item) : $item, $value);
     }
 
     /**
