@@ -35,6 +35,8 @@ class SesBulkEmailServiceTest extends TestCase
     use MockeryPHPUnitIntegration;
     use RefreshDatabase;
 
+    private const SECTION_REFUSAL = 'SES bulk email cannot send a conditional section. The message must send one email for each contact.';
+
     private const VIP_SECTION = '<div data-bm-condition="[{&quot;category&quot;:&quot;tags&quot;,&quot;mode&quot;:&quot;any&quot;,&quot;values&quot;:[&quot;vip&quot;]}]"><p>VIP code 1234</p></div>';
 
     public function test_it_sends_bulk_email_with_unsubscribe_headers(): void
@@ -805,27 +807,22 @@ class SesBulkEmailServiceTest extends TestCase
         $this->assertStringNotContainsString('VIP code', (string) $email->getHtmlBody());
     }
 
-    public function test_a_forced_bulk_call_with_a_section_throws_and_sends_nothing(): void
+    public function test_the_bulk_template_call_with_a_section_throws_and_creates_no_template(): void
+    {
+        [$user, $newsletter] = $this->sectionNewsletter(html: '<p>Hi</p><DIV Data-Bm-Condition="[]">x</DIV>');
+
+        $this->expectExceptionObject(new RuntimeException(self::SECTION_REFUSAL));
+
+        $this->refusingBulkService()->createNewsletterTemplate($newsletter, $user);
+    }
+
+    public function test_a_forced_bulk_send_with_a_section_throws_and_sends_nothing(): void
     {
         [$user, $newsletter, $identity] = $this->sectionNewsletter(html: '<p>Hi</p><DIV Data-Bm-Condition="[]">x</DIV>');
 
-        $v2 = Mockery::mock(SesV2Client::class);
-        $v2->shouldNotReceive('createEmailTemplate', 'sendBulkEmail');
-        $clients = Mockery::mock(SesClientManager::class);
-        $clients->shouldReceive('v2ClientFor')->andReturn($v2);
-        $service = new SesBulkEmailService($clients, Mockery::mock(SesTenantService::class));
-        $refusal = 'SES bulk email cannot send a conditional section. The message must send one email for each contact.';
+        $this->expectExceptionObject(new RuntimeException(self::SECTION_REFUSAL));
 
-        try {
-            $service->createNewsletterTemplate($newsletter, $user);
-            $this->fail('The template call did not throw.');
-        } catch (RuntimeException $exception) {
-            $this->assertSame($refusal, $exception->getMessage());
-        }
-
-        $this->expectExceptionObject(new RuntimeException($refusal));
-
-        $service->sendBulkTemplatedEmail('tpl', $identity->email, null, [['email' => 'bob@example.com', 'data' => [], 'tags' => []]], $user, [], null, $newsletter->message);
+        $this->refusingBulkService()->sendBulkTemplatedEmail('tpl', $identity->email, null, [['email' => 'bob@example.com', 'data' => [], 'tags' => []]], $user, [], null, $newsletter->message);
     }
 
     /**
@@ -889,6 +886,19 @@ class SesBulkEmailServiceTest extends TestCase
         );
 
         return $capturedPayload;
+    }
+
+    /**
+     * A bulk service whose SES client fails the test on any call.
+     */
+    private function refusingBulkService(): SesBulkEmailService
+    {
+        $v2 = Mockery::mock(SesV2Client::class);
+        $v2->shouldNotReceive('createEmailTemplate', 'sendBulkEmail');
+        $clients = Mockery::mock(SesClientManager::class);
+        $clients->shouldReceive('v2ClientFor')->andReturn($v2);
+
+        return new SesBulkEmailService($clients, Mockery::mock(SesTenantService::class));
     }
 
     /**
