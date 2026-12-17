@@ -2,12 +2,16 @@
 
 namespace Tests\Unit;
 
+use App\Enums\FilterCategory;
+use App\Models\User;
 use App\Support\ContentConditions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
- * The tokenizer table of the security review. Each row is a required test.
+ * The tokenizer table of the security review (T-023) and the shape check
+ * and key of a condition (T-024). Each row of the table is a required test.
  */
 class ContentConditionsTokenizerTest extends TestCase
 {
@@ -222,5 +226,152 @@ class ContentConditionsTokenizerTest extends TestCase
 
         $this->assertSame([], $result['sections']);
         $this->assertSame(2, $result['stray']);
+    }
+
+    /**
+     * @param  array<array-key, mixed>|string  $condition
+     */
+    private function errorOf(array|string $condition): ?string
+    {
+        $value = is_string($condition) ? htmlspecialchars($condition, ENT_QUOTES) : $this->attribute($condition);
+
+        return $this->onlySection('<div data-bm-condition="'.$value.'">x</div>')['error'];
+    }
+
+    /**
+     * @param  array<array-key, mixed>|string  $condition
+     */
+    private function keyOf(array|string $condition): ?string
+    {
+        $value = is_string($condition) ? htmlspecialchars($condition, ENT_QUOTES) : $this->attribute($condition);
+
+        return $this->onlySection('<div data-bm-condition="'.$value.'">x</div>')['key'];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function attributeFilter(string $value): array
+    {
+        return ['connector' => 'and', 'category' => 'attributes', 'mode' => 'all', 'values' => [['key' => 'plan', 'operator' => 'equals', 'value' => $value]]];
+    }
+
+    public function test_filter_category_gets_no_segment_case_and_the_newsletter_filters_path_still_refuses_it(): void
+    {
+        $this->assertNull(FilterCategory::tryFrom('segment'));
+
+        Sanctum::actingAs(User::factory()->create(), ['*']);
+
+        $this->postJson('/api/v1/newsletters', [
+            'title' => 'Segment filter',
+            'status' => 'draft',
+            'filters' => [['category' => 'segment', 'mode' => 'any', 'values' => [1]]],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['filters.0.category' => 'The selected filters.0.category is invalid.']);
+    }
+
+    public function test_a_condition_can_have_at_most_ten_filters(): void
+    {
+        $this->assertNull($this->errorOf(array_fill(0, 10, self::VIP[0])));
+        $this->assertSame('Section 1: a condition can have at most 10 filters.', $this->errorOf(array_fill(0, 11, self::VIP[0])));
+    }
+
+    public function test_a_filter_value_can_have_at_most_4096_bytes(): void
+    {
+        $this->assertNull($this->errorOf([$this->attributeFilter(str_repeat('a', 4096))]));
+
+        // 2049 characters, 4098 bytes.
+        $this->assertSame('Section 1: a filter value can have at most 4096 bytes.', $this->errorOf([$this->attributeFilter(str_repeat('é', 2049))]));
+    }
+
+    public function test_a_condition_cannot_contain_liquid(): void
+    {
+        $message = 'Section 1: a condition cannot contain {{ or {%.';
+
+        $this->assertSame($message, $this->errorOf([$this->attributeFilter('{{ first_name }}')]));
+        $this->assertSame($message, $this->errorOf([$this->attributeFilter('{% if true %}')]));
+        $this->assertSame($message, $this->errorOf('[{"category":"tags","mode":"any","values":["{{ x }}"]}]'));
+        $this->assertSame($message, $this->errorOf('{% endif %}{% if true %}'));
+    }
+
+    public function test_a_segment_condition_needs_a_positive_whole_number(): void
+    {
+        $this->assertNull($this->errorOf(['segment_id' => 4]));
+
+        foreach (['{"segment_id":0}', '{"segment_id":-1}', '{"segment_id":"4"}', '{"segment_id":4.5}', '{"segment_id":null}'] as $condition) {
+            $this->assertSame('Section 1: segment_id must be a positive whole number.', $this->errorOf($condition), $condition);
+        }
+    }
+
+    public function test_a_segment_goes_in_a_segment_object_only(): void
+    {
+        $message = 'Section 1: use {"segment_id": n} for a segment.';
+
+        $this->assertSame($message, $this->errorOf([['category' => 'segment', 'mode' => 'any', 'values' => [4]]]));
+        $this->assertSame($message, $this->errorOf(['segment_id' => 4, 'category' => 'tags']));
+    }
+
+    public function test_an_empty_condition_has_no_filters(): void
+    {
+        foreach (['[]', '{}', '"vip"', '4'] as $condition) {
+            $this->assertSame('Section 1: the condition has no filters.', $this->errorOf($condition), $condition);
+        }
+    }
+
+    public function test_only_the_attribute_tag_list_and_topic_categories_can_be_used(): void
+    {
+        foreach (['attributes', 'tags', 'lists', 'topics'] as $category) {
+            $this->assertNull($this->errorOf([['category' => $category, 'mode' => 'any', 'values' => [1]]]), $category);
+        }
+
+        foreach (['date', 'engagement', 'location'] as $category) {
+            $this->assertSame(
+                "Section 1: the category \"{$category}\" cannot be used in a condition.",
+                $this->errorOf([['category' => $category, 'operator' => 'opened', 'values' => ['x']]]),
+            );
+        }
+
+        $this->assertSame('Section 1: the category "" cannot be used in a condition.', $this->errorOf([['mode' => 'any', 'values' => ['vip']]]));
+        $this->assertSame('Section 1: the category "" cannot be used in a condition.', $this->errorOf(['vip']));
+    }
+
+    public function test_the_result_reports_the_distinct_conditions_and_the_maximum_depth(): void
+    {
+        $vip = '<div data-bm-condition="'.$this->attribute().'">';
+        $segment = '<div data-bm-condition="'.$this->attribute(['segment_id' => 4]).'">';
+        $html = $vip.$segment.$vip.'a</div></div></div>'.$segment.'b</div>';
+
+        $result = ContentConditions::parse($html);
+
+        $this->assertSame(2, $result['conditions']);
+        $this->assertSame(3, $result['depth']);
+        $this->assertSame(0, ContentConditions::parse('<p>x</p>')['depth']);
+    }
+
+    public function test_the_key_ignores_key_order_and_changes_with_one_character(): void
+    {
+        $key = $this->keyOf(self::VIP);
+
+        $this->assertMatchesRegularExpression('/^c_[0-9a-f]{16}$/', (string) $key);
+        $this->assertSame($key, $this->keyOf([['values' => ['vip'], 'mode' => 'any', 'category' => 'tags', 'connector' => 'and']]));
+        $this->assertNotSame($key, $this->keyOf([['connector' => 'and', 'category' => 'tags', 'mode' => 'any', 'values' => ['vit']]]));
+    }
+
+    public function test_unicode_gives_the_same_key_on_each_run(): void
+    {
+        $canonical = '[{"category":"attributes","mode":"all","values":[{"key":"ciudad","value":"東京"}]},{"category":"tags","mode":"any","values":["café"]}]';
+        $expected = 'c_'.substr(hash('sha256', $canonical), 0, 16);
+
+        $this->assertSame($expected, $this->keyOf($canonical));
+        $this->assertSame($expected, $this->keyOf('[{"values":[{"value":"東京","key":"ciudad"}],"mode":"all","category":"attributes"},{"mode":"any","values":["café"],"category":"tags"}]'));
+    }
+
+    public function test_a_section_with_an_error_has_no_condition_and_no_key(): void
+    {
+        $section = $this->onlySection('<div data-bm-condition="'.$this->attribute(['segment_id' => 0]).'">x</div>');
+
+        $this->assertNull($section['condition']);
+        $this->assertNull($section['key']);
+        $this->assertSame(0, ContentConditions::parse('<div data-bm-condition="[]">x</div>')['conditions']);
     }
 }

@@ -15,6 +15,11 @@ use JsonException;
  * cannot read gets an error, and the callers hide it. The parser never
  * marks a doubtful section as valid.
  *
+ * A condition is a JSON list of audience filters with the categories
+ * attributes, tags, lists and topics, or a {"segment_id": n} object. Its key
+ * is "c_" plus the first 16 hex characters of the sha256 of the canonical
+ * JSON (object keys sorted, no spaces).
+ *
  * Offsets are byte offsets. "open_end" and "close_end" point after the ">".
  * "close_start" and "close_end" are null when the section has no close tag.
  * "depth" is 1 for a section that no other section contains.
@@ -28,17 +33,34 @@ use JsonException;
  *     depth: int,
  *     raw: string|null,
  *     condition: array<array-key, mixed>|null,
+ *     key: string|null,
  *     error: string|null,
  * }
  * @phpstan-type ParseResult array{
  *     sections: list<Section>,
  *     balanced: bool,
  *     stray: int,
+ *     conditions: int,
+ *     depth: int,
  * }
  */
 class ContentConditions
 {
     public const ATTRIBUTE = 'data-bm-condition';
+
+    /** The most distinct conditions in one email. The callers enforce it with "conditions". */
+    public const MAX_CONDITIONS = 10;
+
+    /** The deepest nesting of sections. The callers enforce it with "depth". */
+    public const MAX_DEPTH = 3;
+
+    public const MAX_FILTERS = 10;
+
+    public const MAX_VALUE_BYTES = 4096;
+
+    public const CATEGORIES = ['attributes', 'tags', 'lists', 'topics'];
+
+    private const LIQUID_ERROR = 'a condition cannot contain {{ or {%.';
 
     /** HTML whitespace. PCRE \s also matches a vertical tab, which HTML does not. */
     private const WHITESPACE = " \t\n\f\r";
@@ -50,7 +72,8 @@ class ContentConditions
      * Read every section of the HTML. "balanced" is false when a </div> has
      * no open <div>, when a <div> has no </div>, or when the HTML ends inside
      * a tag. "stray" counts the data-bm-condition attributes on tags that are
-     * not a <div> start tag.
+     * not a <div> start tag. "conditions" counts the distinct keys of the
+     * valid sections, and "depth" is the deepest section depth.
      *
      * @return ParseResult
      */
@@ -110,6 +133,8 @@ class ContentConditions
             'sections' => $sections,
             'balanced' => $balanced && $openDivs === [],
             'stray' => $stray,
+            'conditions' => count(array_unique(array_filter(array_column($sections, 'key')))),
+            'depth' => $sections === [] ? 0 : max(array_column($sections, 'depth')),
         ];
     }
 
@@ -160,14 +185,16 @@ class ContentConditions
     }
 
     /**
-     * Read the value of the data-bm-condition attribute of one section.
+     * Read and check the value of the data-bm-condition attribute of one
+     * section. The Liquid check runs on the decoded value and again on the
+     * canonical JSON, which catches an escaped "{".
      *
      * @param  list<array{string, string, bool}>  $attributes
-     * @return array{condition: array<array-key, mixed>|null, error: string|null}
+     * @return array{condition: array<array-key, mixed>|null, key: string|null, error: string|null}
      */
     private static function readCondition(int $number, array $attributes): array
     {
-        $fail = fn (string $message): array => ['condition' => null, 'error' => "Section {$number}: {$message}"];
+        $fail = fn (string $message): array => ['condition' => null, 'key' => null, 'error' => "Section {$number}: {$message}"];
 
         if (count($attributes) > 1) {
             return $fail('a section can have only one data-bm-condition attribute.');
@@ -179,17 +206,103 @@ class ContentConditions
             return $fail('put the data-bm-condition value in quotes.');
         }
 
+        $value = html_entity_decode($raw, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        if (self::hasLiquid($value)) {
+            return $fail(self::LIQUID_ERROR);
+        }
+
         try {
-            $condition = json_decode(html_entity_decode($raw, ENT_QUOTES | ENT_HTML5, 'UTF-8'), true, 16, JSON_THROW_ON_ERROR);
+            $condition = json_decode($value, true, 16, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             return $fail('the condition is not valid JSON.');
         }
 
-        if (! is_array($condition)) {
-            return $fail('the condition has no filters.');
+        $error = self::shapeError($condition, ltrim($value)[0] ?? '');
+
+        if ($error !== null) {
+            return $fail($error);
         }
 
-        return ['condition' => $condition, 'error' => null];
+        $canonical = json_encode(self::canonical($condition), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
+        if (self::hasLiquid($canonical)) {
+            return $fail(self::LIQUID_ERROR);
+        }
+
+        return ['condition' => $condition, 'key' => 'c_'.substr(hash('sha256', $canonical), 0, 16), 'error' => null];
+    }
+
+    /**
+     * The shape error of a decoded condition, or null. $first is the first
+     * character of the JSON. It tells a {} object from a [] list, because
+     * json_decode gives a PHP array for both.
+     */
+    private static function shapeError(mixed $condition, string $first): ?string
+    {
+        if (! is_array($condition) || $condition === []) {
+            return 'the condition has no filters.';
+        }
+
+        if ($first === '{') {
+            if (array_keys($condition) !== ['segment_id']) {
+                return 'use {"segment_id": n} for a segment.';
+            }
+
+            return is_int($condition['segment_id']) && $condition['segment_id'] > 0 ? null : 'segment_id must be a positive whole number.';
+        }
+
+        if (count($condition) > self::MAX_FILTERS) {
+            return 'a condition can have at most '.self::MAX_FILTERS.' filters.';
+        }
+
+        foreach ($condition as $filter) {
+            $category = is_array($filter) ? ($filter['category'] ?? '') : '';
+
+            if ($category === 'segment') {
+                return 'use {"segment_id": n} for a segment.';
+            }
+
+            if (! in_array($category, self::CATEGORIES, true)) {
+                return 'the category "'.(is_string($category) ? $category : '').'" cannot be used in a condition.';
+            }
+
+            if (self::hasLongString($filter)) {
+                return 'a filter value can have at most '.self::MAX_VALUE_BYTES.' bytes.';
+            }
+        }
+
+        return null;
+    }
+
+    private static function hasLongString(mixed $value): bool
+    {
+        if (is_string($value)) {
+            return strlen($value) > self::MAX_VALUE_BYTES;
+        }
+
+        return is_array($value) && array_filter($value, self::hasLongString(...)) !== [];
+    }
+
+    private static function hasLiquid(string $value): bool
+    {
+        return str_contains($value, '{{') || str_contains($value, '{%');
+    }
+
+    /**
+     * Sort the keys of every JSON object. The order of a list stays.
+     */
+    private static function canonical(mixed $value): mixed
+    {
+        if (! is_array($value)) {
+            return $value;
+        }
+
+        if (! array_is_list($value)) {
+            ksort($value, SORT_STRING);
+        }
+
+        return array_map(self::canonical(...), $value);
     }
 
     /**
