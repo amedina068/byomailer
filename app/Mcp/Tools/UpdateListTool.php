@@ -50,7 +50,7 @@ class UpdateListTool extends Tool
 
         $data = Validator::validate(
             [...$this->currentValues($list), ...$request->all(self::FIELDS)],
-            [...$this->mailListRules($user->client_id, $list->id), ...$this->mailListOptInRules($user->client_id)],
+            [...$this->mailListRules($user->client_id, $list->id), ...$this->mailListOptInRules($user->client_id, $list->message)],
         );
         $data['opt_in_enabled'] = (bool) $data['opt_in_enabled'];
 

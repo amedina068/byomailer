@@ -12,6 +12,7 @@ use App\Models\Newsletter;
 use App\Models\User;
 use App\Rules\SafeHtml;
 use App\Rules\SafeTemplatedHtml;
+use App\Rules\ValidLiquid;
 use App\Support\ContentVariables;
 use App\Support\EmailMarkdown;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -35,13 +36,14 @@ class UpdateNewsletterTool extends Tool
     {
         /** @var User $user */
         $user = $request->user();
+        $newsletter = Newsletter::query()->with('message')->find($request->integer('newsletter_id'));
 
         $validated = EmailMarkdown::resolve($request->validate([
             'newsletter_id' => ['required', 'integer'],
             'title' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'subject' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml],
-            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml],
+            'subject' => ['sometimes', 'nullable', 'string', 'max:255', new ValidLiquid($newsletter?->message?->subject, showsLine: false)],
+            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml, new ValidLiquid($newsletter?->message?->preview_text, showsLine: false)],
+            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml, new ValidLiquid($newsletter?->message?->html_content)],
             'markdown_content' => EmailMarkdown::rules('markdown_content'),
             'email_identity_id' => [
                 'sometimes', 'nullable', 'integer',
@@ -55,8 +57,6 @@ class UpdateNewsletterTool extends Tool
             ...$this->filterValidationRules(),
             ...$this->confirmLiveValidationRules(),
         ]));
-
-        $newsletter = Newsletter::query()->find($validated['newsletter_id']);
 
         if ($newsletter === null) {
             return Response::error('Newsletter not found.');

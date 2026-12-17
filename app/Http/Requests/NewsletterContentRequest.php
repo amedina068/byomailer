@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ReadsStoredNewsletterMessages;
 use App\Http\Requests\Concerns\ValidatesClientTemplate;
 use App\Rules\SafeHtml;
 use App\Rules\SafeTemplatedHtml;
+use App\Rules\ValidLiquid;
 use App\Support\ContentSlot;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
@@ -12,6 +14,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class NewsletterContentRequest extends FormRequest
 {
+    use ReadsStoredNewsletterMessages;
     use ValidatesClientTemplate;
 
     public function authorize(): bool
@@ -24,17 +27,19 @@ class NewsletterContentRequest extends FormRequest
      */
     public function rules(): array
     {
+        [$a, $b] = $this->storedNewsletterMessages($this->route('newsletter'));
+
         return [
             'title' => ['required', 'string', 'max:255'],
-            'subject' => ['required', 'string', 'max:255'],
-            'preview_text' => ['nullable', 'string', 'max:255', new SafeHtml],
-            'html_content' => ['required', 'string', 'max:524288', new SafeTemplatedHtml],
+            'subject' => ['required', 'string', 'max:255', new ValidLiquid($a?->subject, showsLine: false)],
+            'preview_text' => ['nullable', 'string', 'max:255', new SafeHtml, new ValidLiquid($a?->preview_text, showsLine: false)],
+            'html_content' => ['required', 'string', 'max:524288', new SafeTemplatedHtml, new ValidLiquid($a?->html_content)],
             'email_template_id' => ['nullable', 'integer', $this->clientTemplateExistsRule()],
             'template_slot_content' => ['nullable', 'string'],
             'ab_test_enabled' => ['sometimes', 'boolean'],
-            'subject_b' => ['required_if:ab_test_enabled,true', 'nullable', 'string', 'max:255'],
-            'preview_text_b' => ['nullable', 'string', 'max:255', new SafeHtml],
-            'html_content_b' => ['required_if:ab_test_enabled,true', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml],
+            'subject_b' => ['required_if:ab_test_enabled,true', 'nullable', 'string', 'max:255', new ValidLiquid($b?->subject, showsLine: false)],
+            'preview_text_b' => ['nullable', 'string', 'max:255', new SafeHtml, new ValidLiquid($b?->preview_text, showsLine: false)],
+            'html_content_b' => ['required_if:ab_test_enabled,true', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml, new ValidLiquid($b?->html_content)],
             'template_slot_content_b' => ['nullable', 'string'],
         ];
     }

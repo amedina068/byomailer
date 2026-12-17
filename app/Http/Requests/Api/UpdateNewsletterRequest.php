@@ -3,11 +3,13 @@
 namespace App\Http\Requests\Api;
 
 use App\Enums\IdentityStatus;
+use App\Http\Requests\Concerns\ReadsStoredNewsletterMessages;
 use App\Http\Requests\Concerns\ValidatesNewsletterFilters;
 use App\Http\Requests\Concerns\ValidatesProjectIds;
 use App\Rules\NotInPast;
 use App\Rules\SafeHtml;
 use App\Rules\SafeTemplatedHtml;
+use App\Rules\ValidLiquid;
 use App\Support\EmailMarkdown;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -15,6 +17,7 @@ use Illuminate\Validation\Validator;
 
 class UpdateNewsletterRequest extends FormRequest
 {
+    use ReadsStoredNewsletterMessages;
     use ValidatesNewsletterFilters;
     use ValidatesProjectIds;
 
@@ -28,11 +31,13 @@ class UpdateNewsletterRequest extends FormRequest
      */
     public function rules(): array
     {
+        [$a, $b] = $this->storedNewsletterMessages($this->route('newsletterId'));
+
         return [
             'title' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'subject' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml],
-            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml],
+            'subject' => ['sometimes', 'nullable', 'string', 'max:255', new ValidLiquid($a?->subject, showsLine: false)],
+            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml, new ValidLiquid($a?->preview_text, showsLine: false)],
+            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml, new ValidLiquid($a?->html_content)],
             'markdown_content' => EmailMarkdown::rules('markdown_content'),
             'status' => ['sometimes', 'string', 'in:draft,live'],
             'scheduled_at' => ['required_if:status,live', 'prohibited_unless:status,live', 'nullable', 'date', new NotInPast],
@@ -52,9 +57,9 @@ class UpdateNewsletterRequest extends FormRequest
                     ->where('client_id', $this->user()?->client_id),
             ],
             'ab_test_enabled' => ['sometimes', 'boolean'],
-            'subject_b' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'preview_text_b' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml],
-            'html_content_b' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml],
+            'subject_b' => ['sometimes', 'nullable', 'string', 'max:255', new ValidLiquid($b?->subject, showsLine: false)],
+            'preview_text_b' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml, new ValidLiquid($b?->preview_text, showsLine: false)],
+            'html_content_b' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml, new ValidLiquid($b?->html_content)],
             'markdown_content_b' => EmailMarkdown::rules('markdown_content_b'),
             'content_variables' => ['sometimes', 'nullable', 'array'],
             'content_variables.*' => ['nullable', 'string', 'max:255'],

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Concerns\MailListValidationRules;
+use App\Models\MailList;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateMailListRequest extends FormRequest
@@ -21,7 +22,7 @@ class UpdateMailListRequest extends FormRequest
     {
         return [
             ...$this->mailListRules($this->user()->client_id, $this->route('list')),
-            ...$this->mailListOptInRules($this->user()->client_id),
+            ...$this->mailListOptInRules($this->user()->client_id, MailList::query()->with('message')->find($this->route('list'))?->message),
         ];
     }
 }
