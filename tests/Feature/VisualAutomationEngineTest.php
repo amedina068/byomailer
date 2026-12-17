@@ -1157,7 +1157,6 @@ class VisualAutomationEngineTest extends TestCase
         Log::spy();
 
         (new ProcessVisualAutomationEnrollmentJob($enrollment->id))->handle($this->engine);
-        $this->engine->processAllPending();
 
         $this->assertSame('skipped', $enrollment->steps()->where('node_id', 'a')->value('status'));
         $this->assertTrue($contact->lists()->whereKey($list->id)->exists());
@@ -1183,6 +1182,60 @@ class VisualAutomationEngineTest extends TestCase
         $this->assertSame('skipped', $enrollment->steps()->where('node_id', 'a')->value('status'));
         $this->assertSame(0, DB::table('contact_tag')->where('contact_id', $contact->id)->count());
         $this->assertSame('completed', $enrollment->fresh()->status);
+    }
+
+    public function test_a_chain_of_instant_actions_runs_in_one_tick(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $tags = Tag::factory()->for($user)->count(3)->create();
+        $contact = Contact::factory()->for($user)->create();
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('a1', 'action', ['action_type' => 'add_tag', 'value' => $tags[0]->id]),
+            $this->node('a2', 'action', ['action_type' => 'add_tag', 'value' => $tags[1]->id]),
+            $this->node('a3', 'action', ['action_type' => 'add_tag', 'value' => $tags[2]->id]),
+        ], [$this->edge('t', 'a1'), $this->edge('a1', 'a2'), $this->edge('a2', 'a3')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+        $processed = $this->engine->processAllPending();
+
+        $this->assertSame(3, $processed);
+        $this->assertSame(3, $contact->tags()->count());
+        $this->assertSame('completed', $enrollment->fresh()->status);
+    }
+
+    public function test_a_delay_stops_the_chain_until_its_wait_ends(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $tags = Tag::factory()->for($user)->count(2)->create();
+        $contact = Contact::factory()->for($user)->create();
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('a1', 'action', ['action_type' => 'add_tag', 'value' => $tags[0]->id]),
+            $this->node('d', 'delay', ['duration' => 1, 'unit' => 'hours']),
+            $this->node('a2', 'action', ['action_type' => 'add_tag', 'value' => $tags[1]->id]),
+        ], [$this->edge('t', 'a1'), $this->edge('a1', 'd'), $this->edge('d', 'a2')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+        $this->engine->processAllPending();
+
+        $this->assertSame('waiting', $enrollment->steps()->where('node_id', 'd')->value('status'));
+        $this->assertFalse($enrollment->steps()->where('node_id', 'a2')->exists());
+
+        $this->travel(1)->hours();
+        $this->engine->processAllPending();
+
+        $this->assertSame(2, $contact->tags()->count());
+        $this->assertSame('completed', $enrollment->fresh()->status);
+    }
+
+    public function test_the_enrollment_job_lock_expires(): void
+    {
+        $this->assertSame(600, (new ProcessVisualAutomationEnrollmentJob(1))->uniqueFor);
     }
 
     public function test_remove_tag_keeps_a_tag_that_another_process_adds_at_the_same_time(): void

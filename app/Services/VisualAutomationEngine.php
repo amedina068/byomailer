@@ -36,6 +36,11 @@ class VisualAutomationEngine
     private const FINAL_MAIL_STATUSES = ['skipped', 'failed', 'bounced', 'rejected'];
 
     /**
+     * The maximum number of passes over the pending steps in one run.
+     */
+    private const MAX_PENDING_PASSES = 100;
+
+    /**
      * The model of the target of each action type that has a target.
      *
      * @var array<string, class-string<Tag|MailList|Sequence>>
@@ -236,26 +241,34 @@ class VisualAutomationEngine
     }
 
     /**
-     * Phase 3: process each pending step.
+     * Phase 3: process each pending step. A step can create new pending
+     * steps, so repeat until no pending step is left. Each node runs once per
+     * enrollment, so MAX_PENDING_PASSES is only a safety limit.
      */
     private function processPendingSteps(VisualAutomationEnrollment $enrollment, Contact $contact): int
     {
         $processed = 0;
 
-        $pendingSteps = $enrollment->steps()
-            ->where('status', VisualAutomationContactStep::STATUS_PENDING)
-            ->get();
+        for ($pass = 0; $pass < self::MAX_PENDING_PASSES && $enrollment->status === 'active'; $pass++) {
+            $pendingSteps = $enrollment->steps()
+                ->where('status', VisualAutomationContactStep::STATUS_PENDING)
+                ->get();
 
-        foreach ($pendingSteps as $step) {
-            $contact->refresh();
-            if ($contact->unsubscribed_at) {
-                $this->cancelEnrollment($enrollment);
-
-                return $processed;
+            if ($pendingSteps->isEmpty()) {
+                break;
             }
 
-            $this->processStep($step, $enrollment);
-            $processed++;
+            foreach ($pendingSteps as $step) {
+                $contact->refresh();
+                if ($contact->unsubscribed_at) {
+                    $this->cancelEnrollment($enrollment);
+
+                    return $processed;
+                }
+
+                $this->processStep($step, $enrollment);
+                $processed++;
+            }
         }
 
         return $processed;
