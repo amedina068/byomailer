@@ -1,0 +1,222 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\SequenceStatus;
+use App\Mcp\Servers\ByoMailerServer;
+use App\Mcp\Tools\CreateEmailTemplateTool;
+use App\Mcp\Tools\CreateNewsletterTool;
+use App\Mcp\Tools\CreateSequenceStepTool;
+use App\Mcp\Tools\UpdateEmailTemplateTool;
+use App\Mcp\Tools\UpdateListTool;
+use App\Mcp\Tools\UpdateNewsletterTool;
+use App\Mcp\Tools\UpdateSequenceStepTool;
+use App\Models\Block;
+use App\Models\EmailIdentity;
+use App\Models\EmailTemplate;
+use App\Models\MailList;
+use App\Models\Newsletter;
+use App\Models\Sequence;
+use App\Models\SequenceStep;
+use App\Models\User;
+use App\Support\Tenant;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
+use Laravel\Mcp\Server\Testing\TestResponse as ToolResponse;
+use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+/**
+ * R1: each draft from before Liquid stays savable on each save path. Only a
+ * newly typed `{%` tag that is not valid Liquid is refused.
+ */
+class LegacyDraftSaveTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const A = ['subject', 'preview_text', 'html_content'];
+
+    private const B = ['subject_b', 'preview_text_b', 'html_content_b'];
+
+    private const PATHS = [
+        'dashboard newsletter' => self::A,
+        'dashboard newsletter variant B' => self::B,
+        'api create newsletter' => self::A,
+        'api create newsletter variant B' => self::B,
+        'api update newsletter' => self::A,
+        'api update newsletter variant B' => self::B,
+        'mcp create-newsletter-tool' => self::A,
+        'mcp update-newsletter-tool' => self::A,
+        'dashboard sequence step' => ['subject', 'preview_text', 'content'],
+        'mcp create-sequence-step-tool' => self::A,
+        'mcp update-sequence-step-tool' => self::A,
+        'dashboard create block' => ['html_content'],
+        'dashboard update block' => ['html_content'],
+        'api create block' => ['html_content'],
+        'api update block' => ['html_content'],
+        'dashboard create email template' => ['html_content'],
+        'dashboard update email template' => ['html_content'],
+        'mcp create-email-template-tool' => ['html_content'],
+        'mcp update-email-template-tool' => ['html_content'],
+        'dashboard list opt-in' => ['opt_in_subject', 'opt_in_html_content'],
+        'mcp update-list' => ['opt_in_subject', 'opt_in_html_content'],
+    ];
+
+    private const TEMPLATE = '<a href="{{ unsubscribe_url }}">Unsubscribe</a>{{ content }}';
+
+    private const HINT = 'Check that each {% if %} and {% for %} has its closing tag.';
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function fields(): array
+    {
+        return collect(self::PATHS)->flatMap(fn (array $fields, string $path): array => collect($fields)
+            ->mapWithKeys(fn (string $field): array => ["{$path}: {$field}" => [$path, $field]])->all())->all();
+    }
+
+    #[DataProvider('fields')]
+    public function test_old_drafts_save_and_a_new_broken_tag_is_refused(string $path, string $field): void
+    {
+        $user = User::factory()->create();
+        $creates = str_contains($path, 'create');
+        $broken = $this->value($path, '{% if a %}x');
+        $message = 'The '.str_replace('_', ' ', $field).' is not valid Liquid'
+            .(str_contains($field, 'content') ? ' on line 1. ' : '. ').self::HINT;
+
+        // Checks 1 and 2: an old draft saves unchanged and with an unrelated edit.
+        foreach ($creates ? ['Hi {{ first name }}'] : ['Hi {{ first name }}', '50{% off %} today'] as $old) {
+            $value = $this->value($path, $old);
+            $record = $creates ? null : $this->store($path, $user, $field, $value);
+            $this->assertSaved($this->send($path, $user, $record, [$field => $value]));
+            $this->assertSaved($this->send($path, $user, $record, [$field => $value], edited: true));
+        }
+
+        // Check 3: a newly typed broken tag is refused with a message that names the field.
+        $record = $creates ? null : $this->store($path, $user, $field, $this->value($path, 'Hi'));
+        $this->assertRefused($this->send($path, $user, $record, [$field => $broken]), $field, $message);
+
+        // Check 4: only the stored value of the record of the client passes. A create has no stored value.
+        $record = $this->store($path, $user, $field, $broken);
+        $identical = $this->send($path, $user, $creates ? null : $record, [$field => $broken]);
+        $creates ? $this->assertRefused($identical, $field, $message) : $this->assertSaved($identical);
+        $spaced = str_replace('%}x', '%} x', $broken); // Inside, because the HTTP paths trim the input.
+        $this->assertRefused($this->send($path, $user, $creates ? null : $record, [$field => $spaced]), $field, $message);
+
+        if (! $creates) {
+            $foreign = $this->store($path, User::factory()->create(), $field, $broken);
+            $this->assertRefused(
+                $this->send($path, $user, $foreign, [$field => $broken]),
+                $field,
+                $path === 'mcp update-list' ? "No list found with id {$foreign->getKey()}." : $message,
+            );
+        }
+    }
+
+    private function value(string $path, string $text): string
+    {
+        return str_contains($path, 'template') ? self::TEMPLATE.$text : $text;
+    }
+
+    /**
+     * Save a record of the path with the value in the column of the field.
+     */
+    private function store(string $path, User $user, string $field, string $value): Model
+    {
+        $column = preg_replace(['/^opt_in_/', '/_b$/', '/^content$/'], ['', '', 'html_content'], $field);
+
+        return Tenant::run($user->client_id, function () use ($path, $user, $column, $value): Model {
+            if (str_contains($path, 'newsletter')) {
+                $newsletter = Newsletter::factory()->for($user)->withAbTest()->create();
+                (str_contains($path, 'variant B') ? $newsletter->messageB : $newsletter->messageA)->update([$column => $value]);
+
+                return $newsletter;
+            }
+
+            if (str_contains($path, 'step')) {
+                $step = SequenceStep::factory()->for(Sequence::factory()->for($user))->create(['status' => SequenceStatus::Draft]);
+                $step->message->update([$column => $value]);
+
+                return $step;
+            }
+
+            if (str_contains($path, 'list')) {
+                $list = MailList::factory()->for($user)->create(['opt_in_enabled' => true]);
+                $identity = EmailIdentity::factory()->for($user)->create();
+                $list->message()->create([
+                    'user_id' => $user->id, 'email_identity_id' => $identity->id, 'from_email' => $identity->email,
+                    'subject' => 'Confirm', 'html_content' => '<p>Confirm</p>', 'text_content' => 'Confirm', 'markdown_content' => '',
+                    $column => $value,
+                ]);
+
+                return $list;
+            }
+
+            return (str_contains($path, 'block') ? Block::factory() : EmailTemplate::factory())
+                ->for($user)->create([$column => $value]);
+        });
+    }
+
+    /**
+     * @param  array<string, string>  $fields
+     */
+    private function send(string $path, User $user, ?Model $record, array $fields, bool $edited = false): TestResponse|ToolResponse
+    {
+        $id = $record?->getKey();
+        $name = 'n'.($id ?? 'new').($edited ? '_edited' : '');
+        $identity = Tenant::run($user->client_id, fn (): int => EmailIdentity::query()->value('id') ?? EmailIdentity::factory()->for($user)->create()->id);
+        $newsletter = ['title' => $name, 'subject' => 'Hi', 'html_content' => '<p>Hi</p>', ...$fields];
+        $newsletterB = ['ab_test_enabled' => true, 'subject_b' => 'Hi', 'html_content_b' => '<p>Hi</p>'];
+        $step = ['delay_type' => 'days', 'delay_days' => $edited ? 2 : 1, 'email_identity_id' => $identity, ...$fields];
+        $named = ['name' => $name, ...$fields];
+        $mcp = ByoMailerServer::actingAs($user);
+        $web = $this->actingAs($user);
+
+        if (str_starts_with($path, 'api')) {
+            Sanctum::actingAs($user, ['*']);
+        }
+
+        return match ($path) {
+            'dashboard newsletter', 'dashboard newsletter variant B' => $web->patch(route('newsletters.content.update', $id), [...$newsletterB, ...$newsletter]),
+            'api create newsletter', 'api create newsletter variant B' => $this->postJson('/api/v1/newsletters', [...$newsletterB, ...$newsletter, 'status' => 'draft']),
+            'api update newsletter', 'api update newsletter variant B' => $this->patchJson("/api/v1/newsletters/{$id}", ['title' => $name, ...$fields]),
+            'mcp create-newsletter-tool' => $mcp->tool(CreateNewsletterTool::class, $newsletter),
+            'mcp update-newsletter-tool' => $mcp->tool(UpdateNewsletterTool::class, ['newsletter_id' => $id, 'title' => $name, ...$fields]),
+            'dashboard sequence step' => $web->patch(route('sequences.steps.update', ['sequence' => $record?->getAttribute('sequence_id'), 'sequenceStep' => $id]), $step),
+            'mcp create-sequence-step-tool' => $mcp->tool(CreateSequenceStepTool::class, ['sequence_id' => Sequence::factory()->for($user)->create()->id, ...$step]),
+            'mcp update-sequence-step-tool' => $mcp->tool(UpdateSequenceStepTool::class, ['sequence_step_id' => $id, ...$step]),
+            'dashboard create block' => $web->post(route('blocks.store'), $named),
+            'dashboard update block' => $web->put(route('blocks.update', $id), $named),
+            'api create block' => $this->postJson('/api/v1/blocks', $named),
+            'api update block' => $this->patchJson("/api/v1/blocks/{$id}", $named),
+            'dashboard create email template' => $web->post(route('email-templates.store'), $named),
+            'dashboard update email template' => $web->put(route('email-templates.update', $id), $named),
+            'mcp create-email-template-tool' => $mcp->tool(CreateEmailTemplateTool::class, $named),
+            'mcp update-email-template-tool' => $mcp->tool(UpdateEmailTemplateTool::class, ['email_template_id' => $id, ...$named]),
+            'dashboard list opt-in' => $web->put(route('lists.update', $id), [
+                'opt_in_enabled' => true, 'opt_in_subject' => 'Confirm', 'opt_in_html_content' => '<p>Confirm</p>',
+                'opt_in_email_identity_id' => $identity, ...$named,
+            ]),
+            'mcp update-list' => $mcp->tool(UpdateListTool::class, ['list_id' => $id, ...$named]),
+        };
+    }
+
+    private function assertSaved(TestResponse|ToolResponse $response): void
+    {
+        if ($response instanceof ToolResponse) {
+            $response->assertHasNoErrors();
+
+            return;
+        }
+
+        $response->assertValid();
+        $this->assertLessThan(400, $response->status());
+    }
+
+    private function assertRefused(TestResponse|ToolResponse $response, string $field, string $message): void
+    {
+        $response instanceof ToolResponse ? $response->assertHasErrors([$message]) : $response->assertInvalid([$field => $message]);
+    }
+}
