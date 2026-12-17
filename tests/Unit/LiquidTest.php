@@ -10,6 +10,12 @@ use Keepsuit\Liquid\Exceptions\ArithmeticException;
 use Keepsuit\Liquid\Exceptions\InternalException;
 use Keepsuit\Liquid\Exceptions\ResourceLimitException;
 use Keepsuit\Liquid\TagBlock;
+use Keepsuit\Liquid\Tags\AssignTag;
+use Keepsuit\Liquid\Tags\CaptureTag;
+use Keepsuit\Liquid\Tags\DecrementTag;
+use Keepsuit\Liquid\Tags\ForTag;
+use Keepsuit\Liquid\Tags\IncrementTag;
+use Keepsuit\Liquid\Tags\TableRowTag;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
@@ -407,6 +413,36 @@ class LiquidTest extends TestCase
 
         $this->assertSame('Liquid error. Correct the content and send again.', $failure->getMessage());
         $this->assertStringContainsString('A range must use two whole numbers', $failure->getPrevious()->getMessage());
+    }
+
+    /**
+     * @return array<string, array{0: class-string, 1: string, 2: string, 3: list<string>}>
+     */
+    public static function tagsThatSetAVariable(): array
+    {
+        return [
+            'assign' => [AssignTag::class, 'to', '{% assign x = 1 %}{{ x }}{{ name }}', ['name']],
+            'capture' => [CaptureTag::class, 'to', '{% capture x %}a{% endcapture %}{{ x }}{{ name }}', ['name']],
+            'for' => [ForTag::class, 'variableName', '{% for x in items %}{{ x }}{% endfor %}{{ name }}', ['items', 'name']],
+            'tablerow' => [TableRowTag::class, 'variableName', '{% tablerow x in items %}{{ x }}{% endtablerow %}{{ name }}', ['items', 'name']],
+            'increment' => [IncrementTag::class, 'variableName', '{% increment x %}{{ x }}{{ name }}', ['name']],
+            'decrement' => [DecrementTag::class, 'variableName', '{% decrement x %}{{ x }}{{ name }}', ['name']],
+        ];
+    }
+
+    /**
+     * TemplateInspector reads the variable name from a private property of
+     * the engine tag. If an upgrade of keepsuit/liquid renames the property,
+     * this test fails.
+     *
+     * @param  class-string  $tag
+     * @param  list<string>  $variables
+     */
+    #[DataProvider('tagsThatSetAVariable')]
+    public function test_a_variable_that_a_tag_sets_is_not_a_contact_variable(string $tag, string $property, string $content, array $variables): void
+    {
+        $this->assertTrue(property_exists($tag, $property), "{$tag} has no property \${$property}.");
+        $this->assertSame($variables, Liquid::variables($content));
     }
 
     public function test_it_lists_the_contact_variables_of_the_content(): void

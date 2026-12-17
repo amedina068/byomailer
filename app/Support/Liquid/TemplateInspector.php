@@ -129,6 +129,7 @@ class TemplateInspector
      */
     private static function boundName(mixed $node): ?string
     {
+        // The engine has no getter, so the closures read a private property. LiquidTest locks the names.
         return match (true) {
             $node instanceof AssignTag, $node instanceof CaptureTag => (fn (): string => $this->to)->call($node),
             $node instanceof ForTag, $node instanceof TableRowTag,
