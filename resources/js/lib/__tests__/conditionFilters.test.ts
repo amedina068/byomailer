@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-    conditionMatchesNobody,
-    conditionSentence,
     defaultConditionFilter,
-    isConditionComplete,
     parseCondition,
     serializeCondition,
     type ConditionFilter,
     type ConditionOptions,
 } from '@/lib/conditionFilters';
+import { conditionSentence } from '@/lib/conditionSentence';
+import {
+    conditionMatchesNobody,
+    isConditionComplete,
+} from '@/lib/conditionState';
 
 const OPTIONS: ConditionOptions = {
     tags: [{ name: 'vip' }, { name: 'gold' }],
