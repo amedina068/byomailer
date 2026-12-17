@@ -116,12 +116,13 @@ class ContentConditions
                 $stray += count($conditionAttributes);
             }
 
-            if ($closing && $name === 'div') {
-                // -1 marks a plain div. An empty stack gives null: a </div> with no open <div>.
+            if ($closing && $name === 'div' && $openDivs === []) {
+                $balanced = false;
+            } elseif ($closing && $name === 'div') {
+                // Each open div holds its section index, or null for a plain div.
                 $index = array_pop($openDivs);
-                $balanced = $balanced && $index !== null;
 
-                if ($index !== null && $index >= 0) {
+                if ($index !== null) {
                     $openSections--;
                     $sections[$index]['close_start'] = $start;
                     $sections[$index]['close_end'] = $position;
@@ -130,7 +131,7 @@ class ContentConditions
                 $found = preg_match('/<\/'.$name.'[ \t\n\f\r\/>]/i', $html, $match, PREG_OFFSET_CAPTURE, $position);
                 $position = $found === 1 ? $match[0][1] : strlen($html);
             } elseif (! $closing && $name === 'div' && $conditionAttributes === []) {
-                $openDivs[] = -1;
+                $openDivs[] = null;
             } elseif (! $closing && $name === 'div') {
                 $sections[] = self::section(count($sections) + 1, $start, $position, ++$openSections, $conditionAttributes);
                 $openDivs[] = count($sections) - 1;
