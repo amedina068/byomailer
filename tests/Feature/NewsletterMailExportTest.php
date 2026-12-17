@@ -9,8 +9,10 @@ use App\Models\Message;
 use App\Models\Newsletter;
 use App\Models\User;
 use App\Services\NewsletterMailExport;
+use App\Support\Liquid\LiquidException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -243,6 +245,25 @@ class NewsletterMailExportTest extends TestCase
         $this->assertCount(2, $rows);
         $this->assertSame('{% if vip %}Gold{% endif %} {{ 10 | divided_by: count }}', trim($rows[0]['body']));
         $this->assertSame('Gold 5', trim($rows[1]['body']));
+    }
+
+    public function test_render_errors_are_reported_one_time_for_each_export(): void
+    {
+        Exceptions::fake();
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $newsletter = $this->liquidNewsletter($user, '<p>{% if vip %}Gold{% endif %} {{ 10 | divided_by: count }}</p>');
+
+        foreach (range(1, 3) as $i) {
+            $this->liquidMail($newsletter, ['vip' => 'yes', 'count' => 0]);
+        }
+
+        $rows = $this->csvRows($this->actingAs($user)->get(route('newsletters.export', $newsletter->id)));
+
+        $this->assertCount(3, $rows);
+        $this->assertStringContainsString('{{ 10 | divided_by: count }}', $rows[2]['body']);
+        Exceptions::assertReportedCount(1);
+        Exceptions::assertReported(LiquidException::class);
     }
 
     public function test_export_rejects_a_status_longer_than_fifty_characters(): void

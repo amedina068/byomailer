@@ -21,7 +21,7 @@ use Carbon\CarbonInterface;
  *
  * Liquid content renders with the stored template data of each row. A render
  * error does not stop the export: the cell then shows the content without
- * the contact data.
+ * the contact data. The first render error of an export goes to `report()`.
  */
 class ContactMailExport
 {
@@ -49,6 +49,8 @@ class ContactMailExport
      * @var array<int, Message>
      */
     private array $messages = [];
+
+    private bool $reportedRenderError = false;
 
     public function __construct(
         private ?Message $fallbackMessage,
@@ -161,7 +163,12 @@ class ContactMailExport
     {
         try {
             return $message->render($content, $templateData, $html);
-        } catch (LiquidException) {
+        } catch (LiquidException $exception) {
+            if (! $this->reportedRenderError) {
+                $this->reportedRenderError = true;
+                report($exception);
+            }
+
             return $content;
         }
     }
