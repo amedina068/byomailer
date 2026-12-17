@@ -19,6 +19,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mime\Email;
 use Tests\TestCase;
@@ -42,18 +43,29 @@ class LegacyContentRenderTest extends TestCase
     private const FIXTURE = __DIR__.'/../Fixtures/legacy-content-renders.json';
 
     /**
-     * @var array<string, mixed>
+     * @param  array<string, string>  $case
      */
-    private array $sesCalls = [];
-
-    public function test_current_content_sends_the_same_email_through_the_mailer(): void
+    #[DataProvider('legacyContentProvider')]
+    public function test_legacy_content_sends_the_same_email_through_the_mailer(string $name, array $case): void
     {
-        $this->assertSame($this->fixture('mailer'), $this->renderAll(fn (array $case): array => $this->sendThroughMailer($case)));
+        $this->assertSame($this->fixture('mailer')[$name], $this->sendThroughMailer($case));
     }
 
-    public function test_current_content_sends_the_same_email_through_the_ses_bulk_api(): void
+    /**
+     * @param  array<string, string>  $case
+     */
+    #[DataProvider('legacyContentProvider')]
+    public function test_legacy_content_sends_the_same_email_through_the_ses_bulk_api(string $name, array $case): void
     {
-        $this->assertSame($this->fixture('ses'), $this->renderAll(fn (array $case): array => $this->sendThroughSesBulk($case)));
+        $this->assertSame($this->fixture('ses')[$name], $this->sendThroughSesBulk($case));
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: array<string, string>}>
+     */
+    public static function legacyContentProvider(): array
+    {
+        return collect(self::cases())->map(fn (array $case, string $name): array => [$name, $case])->all();
     }
 
     /**
@@ -108,20 +120,11 @@ class LegacyContentRenderTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private function fixture(string $path): array
+    private function fixture(string $channel): array
     {
         $fixture = json_decode((string) file_get_contents(self::FIXTURE), true, flags: JSON_THROW_ON_ERROR);
 
-        return $fixture[$path];
-    }
-
-    /**
-     * @param  callable(array<string, mixed>): array<string, mixed>  $send
-     * @return array<string, mixed>
-     */
-    private function renderAll(callable $send): array
-    {
-        return collect(self::cases())->map(fn (array $case): array => $send($case))->all();
+        return $fixture[$channel];
     }
 
     /**
@@ -158,16 +161,16 @@ class LegacyContentRenderTest extends TestCase
     private function sendThroughSesBulk(array $case): array
     {
         config(['mail.use_ses_api' => true]);
-        $this->sesCalls = [];
+        $sesCalls = [];
 
         $client = Mockery::mock(SesV2Client::class);
-        $client->shouldReceive('createEmailTemplate')->andReturnUsing(function (array $args): Result {
-            $this->sesCalls['template'] = $args['TemplateContent'];
+        $client->shouldReceive('createEmailTemplate')->andReturnUsing(function (array $args) use (&$sesCalls): Result {
+            $sesCalls['template'] = $args['TemplateContent'];
 
             return new Result([]);
         });
-        $client->shouldReceive('sendBulkEmail')->andReturnUsing(function (array $payload): Result {
-            $this->sesCalls['data'] = json_decode($payload['BulkEmailEntries'][0]['ReplacementEmailContent']['ReplacementTemplate']['ReplacementTemplateData'], true);
+        $client->shouldReceive('sendBulkEmail')->andReturnUsing(function (array $payload) use (&$sesCalls): Result {
+            $sesCalls['data'] = json_decode($payload['BulkEmailEntries'][0]['ReplacementEmailContent']['ReplacementTemplate']['ReplacementTemplateData'], true);
 
             return new Result(['BulkEmailEntryResults' => [['Status' => 'SUCCESS']]]);
         });
@@ -182,10 +185,10 @@ class LegacyContentRenderTest extends TestCase
         $this->runChunk($newsletter, $contact, $templateName);
 
         return $this->normalize([
-            'subject' => $this->sesCalls['template']['Subject'],
-            'html' => $this->sesCalls['template']['Html'],
-            'text' => $this->sesCalls['template']['Text'],
-            'data' => $this->sesCalls['data'],
+            'subject' => $sesCalls['template']['Subject'],
+            'html' => $sesCalls['template']['Html'],
+            'text' => $sesCalls['template']['Text'],
+            'data' => $sesCalls['data'],
         ], $newsletter);
     }
 
