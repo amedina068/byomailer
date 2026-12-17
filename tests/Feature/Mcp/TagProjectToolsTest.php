@@ -129,18 +129,13 @@ class TagProjectToolsTest extends TestCase
         $tag = Tag::factory()->for($user)->create(['name' => 'VIP']);
         $otherTag = Tag::factory()->for($user)->create(['name' => 'Trial']);
         $tag->contacts()->attach(Contact::factory()->for($user)->count(2)->create());
-        $automation = Automation::factory()->for($user)->create([
-            'condition' => ['type' => 'removed_tag', 'value' => $tag->id],
-        ]);
         Automation::factory()->for($user)->create([
             'condition' => ['type' => 'removed_tag', 'value' => $otherTag->id],
-        ]);
-        Automation::factory()->for($user)->paused()->create([
-            'condition' => ['type' => 'removed_tag', 'value' => $tag->id],
+            'actions' => [['type' => 'add_tag', 'value' => $otherTag->id]],
         ]);
         $visualAutomation = VisualAutomation::factory()->for($user)->live()->create([
             'workflow' => [
-                'nodes' => [['id' => 'trigger-1', 'type' => 'trigger', 'data' => ['trigger_type' => 'removed_tag', 'value' => $tag->id]]],
+                'nodes' => [['id' => 'trigger-1', 'type' => 'trigger', 'data' => ['trigger_type' => 'removed_tag', 'value' => null]]],
                 'edges' => [],
             ],
         ]);
@@ -151,12 +146,36 @@ class TagProjectToolsTest extends TestCase
             ->where('applied', false)
             ->where('change', 'delete')
             ->where('contacts_count', 2)
-            ->where('live_automation_ids', [$automation->id])
+            ->where('live_automation_ids', [])
             ->where('live_visual_automation_ids', [$visualAutomation->id])
             ->etc());
 
         $this->assertModelExists($tag);
         $this->assertSame(2, $tag->contacts()->count());
+    }
+
+    public function test_delete_tag_refuses_a_tag_that_an_automation_uses_even_with_confirmation(): void
+    {
+        $user = User::factory()->create();
+        $tag = Tag::factory()->for($user)->create(['name' => 'VIP']);
+        Automation::factory()->for($user)->paused()->create([
+            'name' => 'Welcome VIPs',
+            'condition' => ['type' => 'removed_tag', 'value' => $tag->id],
+        ]);
+        VisualAutomation::factory()->for($user)->create([
+            'name' => 'Branch on VIP',
+            'workflow' => [
+                'nodes' => [['id' => 'condition-1', 'type' => 'condition', 'data' => ['condition_type' => 'has_tag', 'value' => $tag->id]]],
+                'edges' => [],
+            ],
+        ]);
+
+        ByoMailerServer::actingAs($user)->tool(DeleteTagTool::class, [
+            'tag_id' => $tag->id,
+            'confirm_live' => true,
+        ])->assertHasErrors(["Tag #{$tag->id} cannot be deleted. These items use the tag: automation \"Welcome VIPs\" (#1), visual automation \"Branch on VIP\" (#1). Remove the tag from them, then delete the tag."]);
+
+        $this->assertModelExists($tag);
     }
 
     public function test_delete_tag_removes_the_tag_from_the_contacts_after_confirmation(): void
