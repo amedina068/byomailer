@@ -40,6 +40,13 @@ class VisualAutomationEngine
     public const SEQUENCE_RECHECK_JITTER_MINUTES = 10;
 
     /**
+     * A step stays in `processing` only while one worker runs it. If a worker
+     * dies, the step stays in that status. After this time, the engine sets
+     * the step back to `pending`, so that the next run does the step again.
+     */
+    public const STALE_PROCESSING_MINUTES = 15;
+
+    /**
      * The number of enrollment ids that the engine reads in one query.
      */
     private const ENROLLMENT_ID_CHUNK = 1000;
@@ -132,6 +139,8 @@ class VisualAutomationEngine
      */
     public function processAllPending(): int
     {
+        $this->releaseStaleProcessingSteps();
+
         $processed = 0;
 
         foreach ($this->findProcessableEnrollmentIds()->chunk(100) as $enrollmentIds) {
@@ -148,6 +157,17 @@ class VisualAutomationEngine
         }
 
         return $processed;
+    }
+
+    /**
+     * Set the steps that a dead worker left in `processing` back to `pending`.
+     */
+    private function releaseStaleProcessingSteps(): void
+    {
+        VisualAutomationContactStep::query()
+            ->where('status', VisualAutomationContactStep::STATUS_PROCESSING)
+            ->where('updated_at', '<', now()->subMinutes(self::STALE_PROCESSING_MINUTES))
+            ->update(['status' => VisualAutomationContactStep::STATUS_PENDING]);
     }
 
     /**
