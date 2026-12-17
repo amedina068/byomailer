@@ -2,9 +2,6 @@
 
 namespace App\Support;
 
-use App\Models\Message;
-use Keepsuit\Liquid\Exceptions\LiquidException;
-
 trait DetectsTemplateVariables
 {
     /**
@@ -35,7 +32,7 @@ trait DetectsTemplateVariables
             return [];
         }
 
-        return collect($this->liquidVariables($content) ?? $this->placeholderVariables($content))
+        return collect((Liquid::isPlain($content) ? null : Liquid::contactVariables($content)) ?? $this->placeholderVariables($content))
             ->map(fn (string $match): string => trim($match))
             ->filter()
             ->reject(fn (string $name): bool => in_array($name, $this->reservedTemplateVariables, true))
@@ -43,30 +40,6 @@ trait DetectsTemplateVariables
             ->sort()
             ->values()
             ->all();
-    }
-
-    /**
-     * The variables that valid Liquid code reads, without the variables of
-     * conditional sections. Null for plain content and invalid Liquid.
-     *
-     * @return list<string>|null
-     */
-    private function liquidVariables(string $content): ?array
-    {
-        if (Liquid::isPlain($content)) {
-            return null;
-        }
-
-        try {
-            $names = Liquid::variables($content);
-        } catch (LiquidException) {
-            return null;
-        }
-
-        return array_values(array_filter(
-            $names,
-            fn (string $name): bool => ! str_starts_with($name, Message::CONDITION_VARIABLE_PREFIX),
-        ));
     }
 
     /**

@@ -61,6 +61,7 @@ class MessageRenderTest extends TestCase
     {
         $this->assertFalse($this->message(html: '<p>{{ 1st_url }}</p>')->usesLiquid());
         $this->assertFalse($this->message(html: '<p>{% if vip %}VIP{% endif %} {{ 1st_url }}</p>')->usesLiquid());
+        $this->assertFalse($this->message(html: '<p>{% if vip %}VIP{% endif %}</p>', subject: 'Hi {{ 1st_url }}')->usesLiquid());
         $this->assertSame('<p>https://a.test</p>', $this->message(html: '<p>{{ 1st_url }}</p>')->render('<p>{{ 1st_url }}</p>', ['1st_url' => 'https://a.test']));
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Message;
 use App\Support\Liquid\EmailExtension;
 use App\Support\Liquid\LiquidException;
 use App\Support\Liquid\RenderLimits;
@@ -148,6 +149,28 @@ class Liquid
     public static function variables(string $content): array
     {
         return TemplateInspector::variables(self::parse($content, html: true));
+    }
+
+    /**
+     * The variables that contact data fills for the content: the result of
+     * variables() without the variables of conditional sections. Null when
+     * the content does not parse as Liquid. Message and the variable
+     * detection both read it, so they list the same fields.
+     *
+     * @return list<string>|null
+     */
+    public static function contactVariables(string $content): ?array
+    {
+        try {
+            $names = self::variables($content);
+        } catch (EngineException) {
+            return null;
+        }
+
+        return array_values(array_filter(
+            $names,
+            fn (string $name): bool => ! str_starts_with($name, Message::CONDITION_VARIABLE_PREFIX),
+        ));
     }
 
     /**

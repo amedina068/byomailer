@@ -125,8 +125,7 @@ class Message extends Model
         return once(function (): array {
             if ($this->usesLiquid()) {
                 return collect($this->templateParts())
-                    ->flatMap(fn (string $part): array => Liquid::variables($part))
-                    ->reject(fn (string $field): bool => str_starts_with($field, self::CONDITION_VARIABLE_PREFIX))
+                    ->flatMap(fn (string $part): array => Liquid::contactVariables($part) ?? [])
                     ->unique()
                     ->values()
                     ->all();
@@ -169,7 +168,9 @@ class Message extends Model
                 return false;
             }
 
-            return collect($parts)->every(fn (string $part): bool => Liquid::error($part) === null);
+            // Each part must parse, a plain part too: `{{ 1st_url }}` is plain
+            // but not valid Liquid.
+            return collect($parts)->every(fn (string $part): bool => Liquid::contactVariables($part) !== null);
         });
     }
 
