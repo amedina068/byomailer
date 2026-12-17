@@ -65,6 +65,38 @@ describe('useConditionOptions', () => {
         expect(header.loading.value).toBe(false);
     });
 
+    it('refresh() asks the server again even when the options are cached', async () => {
+        const useConditionOptions = await freshComposable();
+        const { options, load, refresh } = useConditionOptions();
+        await load();
+        const withNewTag = {
+            ...OPTIONS,
+            tags: [{ name: 'vip' }, { name: 'new' }],
+        };
+        get.mockResolvedValueOnce({ data: withNewTag });
+
+        const pending = Promise.all([refresh(), refresh(), load()]);
+        expect(options.value).toEqual(OPTIONS);
+        await pending;
+
+        expect(get).toHaveBeenCalledTimes(2);
+        expect(options.value).toEqual(withNewTag);
+    });
+
+    it('keeps the cached options when a refresh fails', async () => {
+        const useConditionOptions = await freshComposable();
+        const { options, error, load, refresh } = useConditionOptions();
+        await load();
+        get.mockRejectedValueOnce(new Error('Network Error'));
+
+        await refresh();
+
+        expect(options.value).toEqual(OPTIONS);
+        expect(error.value).toBe(
+            'The condition options did not load. Try again.',
+        );
+    });
+
     it('sets the error state on a failed request and tries again on the next load', async () => {
         const useConditionOptions = await freshComposable();
         const { options, error, loading, load } = useConditionOptions();

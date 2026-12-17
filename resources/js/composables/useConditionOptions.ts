@@ -13,12 +13,15 @@ interface UseConditionOptions {
     error: Readonly<Ref<string | null>>;
     /** Request the options if this page has none yet. */
     load: () => Promise<void>;
+    /** Request the options again, for example to show a tag made after the first load. */
+    refresh: () => Promise<void>;
 }
 
 /*
  * One module cache for every section header and dialog. The first load()
  * sends the request, and later calls share it. A failed request leaves the
- * cache empty, so the next load() tries again.
+ * cache as it was, so the next load() tries again. Inertia keeps this module
+ * across visits, so the dialog calls refresh() each time that it opens.
  */
 const options = ref<ConditionOptions | null>(null);
 const loading = ref(false);
@@ -43,15 +46,14 @@ const request = async (): Promise<void> => {
     }
 };
 
-const load = (): Promise<void> => {
-    if (options.value) {
-        return Promise.resolve();
-    }
-
+const refresh = (): Promise<void> => {
     pending ??= request();
 
     return pending;
 };
+
+const load = (): Promise<void> =>
+    options.value ? Promise.resolve() : refresh();
 
 export function useConditionOptions(): UseConditionOptions {
     return {
@@ -59,5 +61,6 @@ export function useConditionOptions(): UseConditionOptions {
         loading: readonly(loading),
         error: readonly(error),
         load,
+        refresh,
     };
 }
