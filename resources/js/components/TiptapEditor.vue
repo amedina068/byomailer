@@ -20,11 +20,7 @@ import {
     PhTextStrikethrough,
     PhTextUnderline,
 } from '@phosphor-icons/vue';
-import Link from '@tiptap/extension-link';
 import Placeholder from '@tiptap/extension-placeholder';
-import TextAlign from '@tiptap/extension-text-align';
-import Underline from '@tiptap/extension-underline';
-import StarterKit from '@tiptap/starter-kit';
 import { EditorContent, useEditor } from '@tiptap/vue-3';
 import { computed, onMounted, ref, watch } from 'vue';
 
@@ -37,7 +33,7 @@ import BlockTypeMenu from '@/components/tiptap/BlockTypeMenu.vue';
 import ColorMenu from '@/components/tiptap/ColorMenu.vue';
 import { ContentSlotBadge } from '@/components/tiptap/ContentSlotBadge';
 import { inlineElementDefaults } from '@/components/tiptap/elementDefaults';
-import { EmailImage } from '@/components/tiptap/emailImage';
+import { EMAIL_CONTENT_EXTENSIONS } from '@/components/tiptap/emailExtensions';
 import FontFamilyMenu from '@/components/tiptap/FontFamilyMenu.vue';
 import FontSizeMenu from '@/components/tiptap/FontSizeMenu.vue';
 import { TYPOGRAPHY_EXTENSIONS } from '@/components/tiptap/typography';
@@ -105,22 +101,7 @@ const isGalleryModalOpen = ref(false);
 const isBlockModalOpen = ref(false);
 
 const extensions = [
-    StarterKit.configure({
-        heading: {
-            levels: [1, 2, 3],
-        },
-    }),
-    Underline,
-    EmailImage,
-    Link.configure({
-        openOnClick: false,
-        HTMLAttributes: {
-            style: 'color: #2563eb; text-decoration: underline',
-        },
-    }),
-    TextAlign.configure({
-        types: ['heading', 'paragraph'],
-    }),
+    ...EMAIL_CONTENT_EXTENSIONS,
     Placeholder.configure({
         placeholder: props.placeholder ?? 'Write your content here...',
     }),

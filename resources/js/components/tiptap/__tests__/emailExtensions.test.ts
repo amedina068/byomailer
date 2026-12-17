@@ -1,8 +1,10 @@
 import { Editor } from '@tiptap/core';
-import StarterKit from '@tiptap/starter-kit';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { EMAIL_IMAGE_STYLE, EmailImage } from '../emailImage';
+import {
+    EMAIL_CONTENT_EXTENSIONS,
+    EMAIL_IMAGE_STYLE,
+} from '../emailExtensions';
 
 const buildEditor = (content: string): Editor => {
     const el = document.createElement('div');
@@ -10,12 +12,12 @@ const buildEditor = (content: string): Editor => {
 
     return new Editor({
         element: el,
-        extensions: [StarterKit, EmailImage],
+        extensions: EMAIL_CONTENT_EXTENSIONS,
         content,
     });
 };
 
-describe('email image', () => {
+describe('email content extensions', () => {
     let editor: Editor;
 
     afterEach(() => {
