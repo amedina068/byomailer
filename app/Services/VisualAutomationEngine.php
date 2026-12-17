@@ -13,6 +13,7 @@ use App\Models\VisualAutomation;
 use App\Models\VisualAutomationContactStep;
 use App\Models\VisualAutomationEnrollment;
 use App\Support\Tenant;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,19 @@ use Illuminate\Support\LazyCollection;
 
 class VisualAutomationEngine
 {
+    /**
+     * The minutes between two polls of a step that waits for a sequence. The
+     * `ContactSequenceFinished` listener advances the step at once. The poll
+     * is only a safety net for a missed event.
+     */
+    public const SEQUENCE_RECHECK_MINUTES = 60;
+
+    /**
+     * The ContactMail statuses that end the wait for the last sequence step.
+     * The sequence will not deliver this mail.
+     */
+    private const FINAL_MAIL_STATUSES = ['skipped', 'failed', 'bounced', 'rejected'];
+
     /**
      * The model of the target of each action type that has a target.
      *
@@ -128,12 +142,25 @@ class VisualAutomationEngine
                 ->where('status', VisualAutomationContactStep::STATUS_PENDING)
                 ->orWhere(fn ($w) => $w
                     ->where('status', VisualAutomationContactStep::STATUS_WAITING)
-                    ->where(fn ($ww) => $ww
-                        ->where('wait_until', '<=', now())
-                        ->orWhereNull('wait_until')
-                    )
+                    ->where('wait_until', '<=', now())
                 )
+                ->orWhere(fn ($w) => $this->dueSequenceWaits($w))
             );
+    }
+
+    /**
+     * The steps that wait for a sequence and are due for a poll. They have
+     * no wait_until. After each poll, next_check_at moves one interval ahead.
+     *
+     * @param  Builder<VisualAutomationContactStep>  $query
+     * @return Builder<VisualAutomationContactStep>
+     */
+    private function dueSequenceWaits(Builder $query): Builder
+    {
+        return $query
+            ->where('status', VisualAutomationContactStep::STATUS_WAITING)
+            ->whereNull('wait_until')
+            ->where(fn ($w) => $w->whereNull('next_check_at')->orWhere('next_check_at', '<=', now()));
     }
 
     /**
@@ -159,50 +186,62 @@ class VisualAutomationEngine
             return 0;
         }
 
-        $processed = 0;
+        return $this->resumeFinishedDelays($enrollment, $automation)
+            + $this->pollSequenceWaits($enrollment, $automation, $contact)
+            + $this->processPendingSteps($enrollment, $contact);
+    }
 
+    /**
+     * Phase 1: complete each delay whose wait_until has passed.
+     */
+    private function resumeFinishedDelays(VisualAutomationEnrollment $enrollment, VisualAutomation $automation): int
+    {
         $readyDelays = $enrollment->steps()
             ->where('status', VisualAutomationContactStep::STATUS_WAITING)
             ->where('wait_until', '<=', now())
             ->get();
 
         foreach ($readyDelays as $step) {
-            $step->update([
-                'status' => VisualAutomationContactStep::STATUS_COMPLETED,
-                'processed_at' => now(),
-            ]);
-
-            $this->advanceToNextNodes($step, $enrollment, $automation, $step->node_id);
-            $processed++;
+            $this->completeAndAdvance($step, $enrollment, $automation);
         }
 
-        $waitingSequenceSteps = $enrollment->steps()
-            ->where('status', VisualAutomationContactStep::STATUS_WAITING)
-            ->whereNull('wait_until')
-            ->get();
+        return $readyDelays->count();
+    }
 
-        foreach ($waitingSequenceSteps as $step) {
+    /**
+     * Phase 2: the safety net for a missed `ContactSequenceFinished` event.
+     * Advance each due add_sequence step whose sequence is finished. Poll a
+     * step that still waits again after SEQUENCE_RECHECK_MINUTES.
+     */
+    private function pollSequenceWaits(VisualAutomationEnrollment $enrollment, VisualAutomation $automation, Contact $contact): int
+    {
+        $processed = 0;
+
+        foreach ($this->dueSequenceWaits($enrollment->steps()->getQuery())->get() as $step) {
             $node = $automation->findNode($step->node_id);
+            $value = $node['data']['value'] ?? null;
 
             if (! $node) {
                 $this->skipStep($step, $enrollment);
                 $processed++;
-
-                continue;
-            }
-
-            $value = $node['data']['value'] ?? null;
-            if ($value !== null && $this->shouldAdvancePastSequence($contact, (int) $value)) {
-                $step->update([
-                    'status' => VisualAutomationContactStep::STATUS_COMPLETED,
-                    'processed_at' => now(),
-                ]);
-                $this->advanceToNextNodes($step, $enrollment, $automation, $node['id']);
+            } elseif ($value !== null && $this->shouldAdvancePastSequence($contact, (int) $value)) {
+                $this->completeAndAdvance($step, $enrollment, $automation);
                 $processed++;
+            } else {
+                $step->update(['next_check_at' => $this->nextSequenceCheck()]);
             }
         }
 
-        // Phase 3: Process all pending steps
+        return $processed;
+    }
+
+    /**
+     * Phase 3: process each pending step.
+     */
+    private function processPendingSteps(VisualAutomationEnrollment $enrollment, Contact $contact): int
+    {
+        $processed = 0;
+
         $pendingSteps = $enrollment->steps()
             ->where('status', VisualAutomationContactStep::STATUS_PENDING)
             ->get();
@@ -220,6 +259,21 @@ class VisualAutomationEngine
         }
 
         return $processed;
+    }
+
+    private function completeAndAdvance(VisualAutomationContactStep $step, VisualAutomationEnrollment $enrollment, VisualAutomation $automation): void
+    {
+        $step->update([
+            'status' => VisualAutomationContactStep::STATUS_COMPLETED,
+            'processed_at' => now(),
+        ]);
+
+        $this->advanceToNextNodes($step, $enrollment, $automation, $step->node_id);
+    }
+
+    private function nextSequenceCheck(): CarbonInterface
+    {
+        return now()->addMinutes(self::SEQUENCE_RECHECK_MINUTES);
     }
 
     /**
@@ -323,6 +377,7 @@ class VisualAutomationEngine
             } else {
                 $step->update([
                     'status' => VisualAutomationContactStep::STATUS_WAITING,
+                    'next_check_at' => $this->nextSequenceCheck(),
                 ]);
             }
 
@@ -386,20 +441,24 @@ class VisualAutomationEngine
     /**
      * Determine if a contact should advance past an add_sequence step.
      *
-     * Returns true if the sequence doesn't exist, has no steps, the contact
-     * isn't actually in the sequence (filters rejected), or the contact has
-     * already finished all steps.
+     * Returns true if the sequence does not exist or has no live steps, if
+     * the contact cannot get mail, if the contact is not in the sequence
+     * (the filters rejected it) or completed it, or if the last step will
+     * not deliver a mail (delivered, skipped or failed).
      */
     private function shouldAdvancePastSequence(Contact $contact, int $sequenceId): bool
     {
         $sequence = Sequence::find($sequenceId);
-        if (! $sequence) {
+        if (! $sequence || $contact->isExcludedFromSending()) {
             return true;
         }
 
-        // If the contact isn't actually in the sequence (filters rejected the enrollment),
-        // don't leave the step stuck — advance past it
-        if (! $contact->sequences()->where('sequences.id', $sequenceId)->exists()) {
+        $isStillInSequence = $contact->sequences()
+            ->whereKey($sequenceId)
+            ->wherePivotNull('completed_at')
+            ->exists();
+
+        if (! $isStillInSequence) {
             return true;
         }
 
@@ -441,52 +500,43 @@ class VisualAutomationEngine
             ->where('contact_id', $contact->id)
             ->where('mailable_type', SequenceStep::class)
             ->where('mailable_id', $lastStep->id)
-            ->where(fn ($query) => $query->whereNotNull('delivered_at')->orWhere('status', 'skipped'))
+            ->where(fn ($query) => $query->whereNotNull('delivered_at')->orWhereIn('status', self::FINAL_MAIL_STATUSES))
             ->exists();
     }
 
     /**
      * Advance all WAITING add_sequence steps for a contact+sequence that have finished.
+     * A paused automation keeps its step waiting, but the poll checks the step
+     * at once when the automation is live again.
      */
     public function advanceWaitingSequenceSteps(Contact $contact, Sequence $sequence): void
     {
         $waitingSteps = VisualAutomationContactStep::query()
             ->where('status', VisualAutomationContactStep::STATUS_WAITING)
             ->whereNull('wait_until')
-            ->whereHas('enrollment', function ($query) use ($contact) {
-                $query->where('contact_id', $contact->id)
-                    ->where('status', 'active')
-                    ->whereHas('visualAutomation', fn ($q) => $q->where('status', VisualAutomation::STATUS_LIVE));
-            })
+            ->whereHas('enrollment', fn ($query) => $query
+                ->where('contact_id', $contact->id)
+                ->where('status', 'active')
+                ->whereHas('visualAutomation'))
             ->with(['enrollment.visualAutomation'])
             ->get();
 
         foreach ($waitingSteps as $step) {
             $enrollment = $step->enrollment;
-            if (! $enrollment) {
-                continue;
-            }
-
             $automation = $enrollment->visualAutomation;
             $node = $automation->findNode($step->node_id);
 
-            if (! $node) {
+            if (($node['data']['action_type'] ?? '') !== 'add_sequence' || (int) ($node['data']['value'] ?? 0) !== $sequence->id) {
                 continue;
             }
 
-            $actionType = $node['data']['action_type'] ?? '';
-            $value = $node['data']['value'] ?? null;
+            if ($automation->status !== VisualAutomation::STATUS_LIVE) {
+                $step->update(['next_check_at' => null]);
 
-            if ($actionType !== 'add_sequence' || (int) $value !== $sequence->id) {
                 continue;
             }
 
-            $step->update([
-                'status' => VisualAutomationContactStep::STATUS_COMPLETED,
-                'processed_at' => now(),
-            ]);
-
-            $this->advanceToNextNodes($step, $enrollment, $automation, $node['id']);
+            $this->completeAndAdvance($step, $enrollment, $automation);
         }
     }
 
