@@ -20,6 +20,8 @@ class ContentConditionsCompileTest extends TestCase
 
     private const TOO_MANY = 'The email has too many conditional sections. Correct the content and send again.';
 
+    private const OVERLAP = 'A conditional section and a Liquid tag overlap. Correct the content and send again.';
+
     /**
      * @param  list<mixed>  $values
      */
@@ -128,6 +130,7 @@ class ContentConditionsCompileTest extends TestCase
             'the attribute on a close tag' => [self::open().'x</div data-bm-condition="[]">', self::NOT_READABLE],
             // parse() stops at an svg element, and the divs after it do not count.
             'a section in an svg' => ['<svg><title>'.self::open().'x</div></title></svg>', self::NOT_CLOSED],
+            'a hand-typed condition read next to a raw section' => ['{% raw %}'.self::open().'SECRET</div>{% endraw %}{% if bm_condition.'.self::key(self::open()).' %}{% endif %}', self::NOT_READABLE],
             'four levels' => [$deep, self::TOO_MANY],
             'eleven conditions' => [$many, self::TOO_MANY],
         ];
@@ -140,6 +143,67 @@ class ContentConditionsCompileTest extends TestCase
         $this->expectExceptionMessage($message);
 
         ContentConditions::compile($html);
+    }
+
+    /**
+     * A section that crosses a Liquid tag, or sits inside raw or comment,
+     * would show its text to every contact. Compile refuses it.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function overlaps(): array
+    {
+        $open = self::open();
+
+        return [
+            'inside raw' => ['{% raw %}'.$open.'SECRET</div>{% endraw %}'],
+            'inside raw with whitespace control' => ['{%- raw -%}'.$open.'SECRET</div>{%- endraw -%}'],
+            'inside a comment tag' => ['{% comment %}'.$open.'SECRET</div>{% endcomment %}'],
+            'an if that closes inside the section' => ['{% if a %}'.$open.'{% endif %}SECRET</div>'],
+            'an if that opens inside the section' => [$open.'{% if a %}SECRET</div>{% endif %}'],
+        ];
+    }
+
+    #[DataProvider('overlaps')]
+    public function test_a_section_that_overlaps_a_liquid_tag_throws(string $html): void
+    {
+        $this->expectException(LiquidException::class);
+        $this->expectExceptionMessage(self::OVERLAP);
+
+        ContentConditions::compile($html);
+    }
+
+    /**
+     * Compile cannot check output that does not parse as Liquid. Each render
+     * of it throws, so it never sends.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function unparsableOverlaps(): array
+    {
+        return [
+            'inside a liquid tag' => ["{% liquid assign x = '".self::open()."' %}SECRET</div>"],
+            'a raw that opens inside the section' => [self::open().'{% raw %}x</div>{% endraw %}SECRET'],
+        ];
+    }
+
+    #[DataProvider('unparsableOverlaps')]
+    public function test_a_section_that_breaks_the_liquid_never_renders(string $html): void
+    {
+        $compiled = ContentConditions::compile($html);
+
+        $this->expectException(LiquidException::class);
+
+        Liquid::render($compiled, []);
+    }
+
+    public function test_a_section_around_a_whole_if_still_works(): void
+    {
+        $key = self::key(self::open());
+        $compiled = ContentConditions::compile(self::open().'{% if plan == "pro" %}Pro{% endif %} VIP</div>');
+
+        $this->assertSame('Pro VIP', Liquid::render($compiled, ['plan' => 'pro', "bm_condition.{$key}" => true]));
+        $this->assertSame('', Liquid::render($compiled, ['plan' => 'pro']));
     }
 
     public function test_ten_conditions_and_three_levels_compile(): void

@@ -179,6 +179,21 @@ class Liquid
     }
 
     /**
+     * How many times the HTML content reads each `bm_condition` path, or
+     * null when the content does not parse as Liquid.
+     *
+     * @return array<string, int>|null
+     */
+    public static function conditionReads(string $content): ?array
+    {
+        try {
+            return TemplateInspector::conditionReads(self::parse($content, html: true));
+        } catch (EngineException) {
+            return null;
+        }
+    }
+
+    /**
      * @throws EngineException
      */
     private static function parse(string $content, bool $html): ParsedTemplate

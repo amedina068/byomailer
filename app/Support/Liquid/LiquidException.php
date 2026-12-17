@@ -18,6 +18,8 @@ class LiquidException extends RuntimeException
 
     public const SECTION_NOT_READABLE = 'The email has a conditional section that BYOMailer cannot read. Correct the content and send again.';
 
+    public const SECTION_OVERLAPS_LIQUID = 'A conditional section and a Liquid tag overlap. Correct the content and send again.';
+
     public const TOO_MANY_SECTIONS = 'The email has too many conditional sections. Correct the content and send again.';
 
     public function __construct(public readonly ?int $lineNumber, Throwable $previous, ?string $message = null)

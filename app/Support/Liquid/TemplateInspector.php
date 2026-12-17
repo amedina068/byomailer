@@ -62,6 +62,28 @@ class TemplateInspector
     }
 
     /**
+     * How many times the template reads each path under `bm_condition`. A
+     * path in raw or comment text is not a read.
+     *
+     * @return array<string, int>
+     */
+    public static function conditionReads(ParsedTemplate $template): array
+    {
+        $reads = [];
+
+        foreach (self::nodes($template->root) as $node) {
+            if ($node instanceof VariableLookup && $node->name === Liquid::CONDITION_VARIABLE_PREFIX) {
+                $path = self::path($node);
+                $reads[$path] = ($reads[$path] ?? 0) + 1;
+            }
+        }
+
+        ksort($reads);
+
+        return $reads;
+    }
+
+    /**
      * @throws SyntaxException
      * @throws UndefinedFilterException
      */
