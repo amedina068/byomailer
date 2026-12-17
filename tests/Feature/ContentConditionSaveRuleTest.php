@@ -83,6 +83,9 @@ class ContentConditionSaveRuleTest extends TestCase
      */
     public static function bodies(): array
     {
+        $values = fn (int $count): array => array_map(fn (int $i): array => [self::attribute("v{$i}")], range(1, $count));
+        $sections = fn (array $conditions): string => implode('', array_map(self::section(...), $conditions));
+        $nest = fn (int $depth): string => array_reduce(range(1, $depth), fn (string $inner, int $i): string => self::section([self::attribute("d{$i}")], $inner), '<p>x</p>');
         $vip = self::section([self::filter('tags', ['vip'])]);
 
         return [
@@ -91,8 +94,37 @@ class ContentConditionSaveRuleTest extends TestCase
             'an archived segment' => [self::section(['segment_id' => '%archived%']), null],
             'an attribute that is set' => [self::section([self::filter('attributes', [['key' => 'plan', 'operator' => 'is_set']])]), null],
             'no section and an unbalanced div' => ['<div><p>old</p>', null],
+            '10 conditions' => [$sections($values(10)), null],
+            '11 conditions' => [$sections($values(11)), 'Section 11: an email can have at most 10 different conditions.'],
+            '11 sections with one condition twice' => [$sections([...$values(10), [self::attribute('v1')]]), null],
+            'depth 3' => [$nest(3), null],
+            'depth 4' => [$nest(4), 'Section 4: sections can nest at most 3 levels deep.'],
+            '10 filters' => [self::section(array_fill(0, 10, self::attribute('x'))), null],
+            '11 filters' => [$vip.self::section(array_fill(0, 11, self::attribute('x'))), 'Section 2: a condition can have at most 10 filters.'],
+            'a value of 4096 bytes' => [self::section([self::attribute(str_repeat('é', 2048))]), null],
+            'a value of 4097 bytes' => [self::section([self::attribute(str_repeat('é', 2048).'a')]), 'Section 1: a filter value can have at most 4096 bytes.'],
+            'an unknown category' => [self::section([self::filter('date', [])]), 'Section 1: the category "date" cannot be used in a condition.'],
+            'a segment filter in a list' => [self::section([self::filter('segment', ['%segment%'])]), 'Section 1: use {"segment_id": n} for a segment.'],
+            'output braces' => [self::section([self::attribute('{{ x }}')]), 'Section 1: a condition cannot contain {{ or {%.'],
+            'a liquid tag' => [self::section([self::attribute('{% if %}')]), 'Section 1: a condition cannot contain {{ or {%.'],
+            'bad JSON' => ['<div data-bm-condition="[{">x</div>', 'Section 1: the condition is not valid JSON.'],
+            'an empty array' => [self::section([]), 'Section 1: the condition has no filters.'],
+            'a string segment id' => [self::section(['segment_id' => '4']), 'Section 1: segment_id must be a positive whole number.'],
+            'a negative segment id' => [self::section(['segment_id' => -4]), 'Section 1: segment_id must be a positive whole number.'],
+            'an unquoted value' => ['<div data-bm-condition=[]>x</div>', 'Section 1: put the data-bm-condition value in quotes.'],
+            'two attributes' => ['<div data-bm-condition="[]" data-bm-condition="[]">x</div>', 'Section 1: a section can have only one data-bm-condition attribute.'],
+            'single quotes' => ["<div data-bm-condition='[{\"category\":\"tags\",\"mode\":\"any\",\"values\":[\"vip\"]}]'>x</div>", null],
+            'numeric entity quotes' => [str_replace('&quot;', '&#34;', $vip), null],
+            'an upper-case name and extra attributes' => [str_replace('data-bm-condition', 'class="a" DATA-BM-CONDITION', $vip), null],
+            'a raw less-than sign' => ["<div data-bm-condition='[{\"category\":\"tags\",\"mode\":\"any\",\"values\":[\"fans <3\"]}]'>x</div>", null],
+            'an encoded less-than sign' => [self::section([self::filter('tags', ['fans <3'])]), null],
+            'a section in a comment' => ["<!-- {$vip} -->", self::BACKSTOP],
+            'a section in a script' => ["<script>{$vip}</script>", self::BACKSTOP],
+            'a section in a style' => ["<style>{$vip}</style>", self::BACKSTOP],
             'the attribute name in text' => ['<p>Use data-bm-condition</p>', self::BACKSTOP],
             'a section in an svg' => ["<svg>{$vip}</svg>", self::BACKSTOP],
+            'an unclosed section' => ['<div data-bm-condition="[]"><p>x</p>', self::UNBALANCED],
+            'an early end tag' => [$vip.'</div>', self::UNBALANCED],
             'a condition on a p' => [$vip.'<p data-bm-condition="[]">x</p>', 'Section 2: a condition must be on a div.'],
             'a condition on an end tag' => ['<div>x</div data-bm-condition="[]">', 'Section 1: a condition must be on a div.'],
             'no mode' => [self::section([['category' => 'tags', 'values' => ['vip']]]), 'Section 1: a match mode is required for this filter.'],
