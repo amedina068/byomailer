@@ -7623,7 +7623,10 @@
                                 "type": "string"
                             },
                             "text_content": {
-                                "type": "string"
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
                             },
                             "email_identity_id": {
                                 "type": [
