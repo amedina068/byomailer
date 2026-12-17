@@ -308,13 +308,13 @@ class ContentConditionsTokenizerTest extends TestCase
     {
         $key = $this->keyOf(self::VIP);
 
-        $this->assertMatchesRegularExpression('/^c_[0-9a-f]{16}$/', (string) $key);
+        $this->assertMatchesRegularExpression('/^c_[0-9a-f]{64}$/', (string) $key);
         $this->assertSame($key, $this->keyOf([['values' => ['vip'], 'mode' => 'any', 'category' => 'tags', 'connector' => 'and']]));
         $this->assertNotSame($key, $this->keyOf([['connector' => 'and', 'category' => 'tags', 'mode' => 'any', 'values' => ['vit']]]));
 
         // Unicode gives the same key on each run, written as is or as JSON escapes.
         $canonical = '[{"category":"attributes","mode":"all","values":[{"key":"ciudad","value":"東京"}]},{"category":"tags","mode":"any","values":["café"]}]';
-        $expected = 'c_'.substr(hash('sha256', $canonical), 0, 16);
+        $expected = 'c_'.hash('sha256', $canonical);
 
         $this->assertSame($expected, $this->keyOf($canonical));
 

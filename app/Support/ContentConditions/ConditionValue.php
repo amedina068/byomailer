@@ -8,8 +8,9 @@ use JsonException;
  * Reads and checks the value of a data-bm-condition attribute. A condition
  * is a JSON list of audience filters with the categories attributes, tags,
  * lists and topics, or a {"segment_id": n} object. Its key is "c_" plus the
- * first 16 hex characters of the sha256 of the canonical JSON (object keys
- * sorted, no spaces).
+ * full sha256 hex (64 characters) of the canonical JSON (object keys sorted,
+ * no spaces). A shorter key can be collided, and the save rule uses the key
+ * as the identity of a condition.
  */
 class ConditionValue
 {
@@ -67,7 +68,7 @@ class ConditionValue
             return $fail(self::LIQUID_ERROR);
         }
 
-        return ['condition' => $condition, 'key' => 'c_'.substr(hash('sha256', $canonical), 0, 16), 'error' => null];
+        return ['condition' => $condition, 'key' => 'c_'.hash('sha256', $canonical), 'error' => null];
     }
 
     /**
