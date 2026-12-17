@@ -20,6 +20,7 @@ use App\Models\Newsletter;
 use App\Models\Sequence;
 use App\Models\SequenceStep;
 use App\Models\User;
+use App\Support\EmailMarkdown;
 use App\Support\Tenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -44,15 +45,15 @@ class LegacyDraftSaveTest extends TestCase
     private const PATHS = [
         'dashboard newsletter' => self::A,
         'dashboard newsletter variant B' => self::B,
-        'api create newsletter' => self::A,
-        'api create newsletter variant B' => self::B,
-        'api update newsletter' => self::A,
-        'api update newsletter variant B' => self::B,
-        'mcp create-newsletter-tool' => self::A,
-        'mcp update-newsletter-tool' => self::A,
+        'api create newsletter' => [...self::A, 'markdown_content'],
+        'api create newsletter variant B' => [...self::B, 'markdown_content_b'],
+        'api update newsletter' => [...self::A, 'markdown_content'],
+        'api update newsletter variant B' => [...self::B, 'markdown_content_b'],
+        'mcp create-newsletter-tool' => [...self::A, 'markdown_content'],
+        'mcp update-newsletter-tool' => [...self::A, 'markdown_content'],
         'dashboard sequence step' => ['subject', 'preview_text', 'content'],
-        'mcp create-sequence-step-tool' => self::A,
-        'mcp update-sequence-step-tool' => self::A,
+        'mcp create-sequence-step-tool' => [...self::A, 'markdown_content'],
+        'mcp update-sequence-step-tool' => [...self::A, 'markdown_content'],
         'dashboard create block' => ['html_content'],
         'dashboard update block' => ['html_content'],
         'api create block' => ['html_content'],
@@ -133,6 +134,26 @@ class LegacyDraftSaveTest extends TestCase
         ])->assertValid();
     }
 
+    public function test_markdown_tags_stay_in_the_template_slot_after_the_save(): void
+    {
+        $user = User::factory()->create();
+        $markdown = "{% if a %}\n\nHi\n\n{% endif %}";
+        [$sequence, $identity] = Tenant::run($user->client_id, fn (): array => [
+            Sequence::factory()->for($user)->create(),
+            EmailIdentity::factory()->for($user)->create(),
+            EmailTemplate::factory()->for($user)->default()->create(),
+        ]);
+
+        ByoMailerServer::actingAs($user)->tool(CreateSequenceStepTool::class, [
+            'sequence_id' => $sequence->id, 'delay_type' => 'days', 'delay_days' => 1,
+            'email_identity_id' => $identity->id, 'markdown_content' => $markdown,
+        ])->assertHasNoErrors();
+
+        $slot = Tenant::run($user->client_id, fn (): ?string => SequenceStep::query()->sole()->message->template_slot_content);
+        $this->assertSame(EmailMarkdown::toHtml($markdown), $slot);
+        $this->assertStringStartsWith('{% if a %}', (string) $slot);
+    }
+
     private function value(string $path, string $text): string
     {
         return str_contains($path, 'template') ? self::TEMPLATE.$text : $text;
@@ -143,7 +164,7 @@ class LegacyDraftSaveTest extends TestCase
      */
     private function store(string $path, User $user, string $field, string $value): Model
     {
-        $column = preg_replace(['/^opt_in_/', '/_b$/', '/^content$/'], ['', '', 'html_content'], $field);
+        $column = preg_replace(['/^opt_in_/', '/^markdown_/', '/_b$/', '/^content$/'], ['', '', '', 'html_content'], $field);
 
         return Tenant::run($user->client_id, function () use ($path, $user, $column, $value): Model {
             if (str_contains($path, 'newsletter')) {
@@ -185,8 +206,9 @@ class LegacyDraftSaveTest extends TestCase
         $id = $record?->getKey();
         $name = 'n'.($id ?? 'new').($edited ? '_edited' : '');
         $identity = Tenant::run($user->client_id, fn (): int => EmailIdentity::query()->value('id') ?? EmailIdentity::factory()->for($user)->create()->id);
-        $newsletter = ['title' => $name, 'subject' => 'Hi', 'html_content' => '<p>Hi</p>', ...$fields];
-        $newsletterB = ['ab_test_enabled' => true, 'subject_b' => 'Hi', 'html_content_b' => '<p>Hi</p>'];
+        $markdownOf = array_flip(array_intersect_key(EmailMarkdown::FIELDS, $fields));
+        $newsletter = array_diff_key(['title' => $name, 'subject' => 'Hi', 'html_content' => '<p>Hi</p>', ...$fields], $markdownOf);
+        $newsletterB = array_diff_key(['ab_test_enabled' => true, 'subject_b' => 'Hi', 'html_content_b' => '<p>Hi</p>'], $markdownOf);
         $step = ['delay_type' => 'days', 'delay_days' => $edited ? 2 : 1, 'email_identity_id' => $identity, ...$fields];
         $named = ['name' => $name, ...$fields];
         $mcp = ByoMailerServer::actingAs($user);

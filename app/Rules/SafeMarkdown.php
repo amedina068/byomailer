@@ -8,9 +8,10 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Translation\PotentiallyTranslatedString;
 
 /**
- * The SafeHtml rule for a Markdown body. Markdown can contain raw HTML, so
- * this rule converts the Markdown and runs every SafeHtml check on the
- * result. The HTML gets the same size cap as `html_content`.
+ * The SafeHtml and ValidLiquid rules for a Markdown body. Markdown can
+ * contain raw HTML and Liquid tags, so this rule converts the Markdown and
+ * runs both rules on the result. The HTML gets the same size cap as
+ * `html_content`.
  */
 class SafeMarkdown implements ValidationRule
 {
@@ -18,6 +19,11 @@ class SafeMarkdown implements ValidationRule
      * The `max` of `html_content` (500 KB).
      */
     public const MAX_LENGTH = 524288;
+
+    /**
+     * @param  ?string  $storedHtml  The stored HTML of the record, for the ValidLiquid rule on an update.
+     */
+    public function __construct(private readonly ?string $storedHtml = null) {}
 
     /**
      * @param  Closure(string, ?string=): PotentiallyTranslatedString  $fail
@@ -37,5 +43,6 @@ class SafeMarkdown implements ValidationRule
         }
 
         (new SafeHtml)->validate($attribute, $html, $fail);
+        (new ValidLiquid($this->storedHtml))->validate($attribute, $html, $fail);
     }
 }

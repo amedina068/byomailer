@@ -38,7 +38,7 @@ class UpdateNewsletterRequest extends FormRequest
             'subject' => ['sometimes', 'nullable', 'string', 'max:255', new ValidLiquid($a?->subject, showsLine: false)],
             'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml, new ValidLiquid($a?->preview_text, showsLine: false)],
             'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml, new ValidLiquid($a?->html_content)],
-            'markdown_content' => EmailMarkdown::rules('markdown_content'),
+            'markdown_content' => EmailMarkdown::rules('markdown_content', $a?->html_content),
             'status' => ['sometimes', 'string', 'in:draft,live'],
             'scheduled_at' => ['required_if:status,live', 'prohibited_unless:status,live', 'nullable', 'date', new NotInPast],
             'email_identity_id' => [
@@ -60,7 +60,7 @@ class UpdateNewsletterRequest extends FormRequest
             'subject_b' => ['sometimes', 'nullable', 'string', 'max:255', new ValidLiquid($b?->subject, showsLine: false)],
             'preview_text_b' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml, new ValidLiquid($b?->preview_text, showsLine: false)],
             'html_content_b' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml, new ValidLiquid($b?->html_content)],
-            'markdown_content_b' => EmailMarkdown::rules('markdown_content_b'),
+            'markdown_content_b' => EmailMarkdown::rules('markdown_content_b', $b?->html_content),
             'content_variables' => ['sometimes', 'nullable', 'array'],
             'content_variables.*' => ['nullable', 'string', 'max:255'],
             'filters' => ['sometimes', 'array', 'max:20'],
