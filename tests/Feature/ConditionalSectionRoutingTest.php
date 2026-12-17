@@ -6,6 +6,7 @@ use App\Jobs\SendNewsletterChunkJob;
 use App\Models\Contact;
 use App\Models\ContactMail;
 use App\Models\EmailIdentity;
+use App\Models\Message;
 use App\Models\Newsletter;
 use App\Models\User;
 use App\Services\NewsletterTransport;
@@ -20,8 +21,9 @@ use Tests\TestCase;
 
 /**
  * A message with a conditional section renders through Liquid on every send
- * (T-026). Until the send sets the condition results (S13), each section is
- * hidden for each contact.
+ * (T-026), also old content with a hand-typed section (T-028). Until the
+ * send sets the condition results (S13), each section is hidden for each
+ * contact.
  */
 class ConditionalSectionRoutingTest extends TestCase
 {
@@ -103,6 +105,25 @@ class ConditionalSectionRoutingTest extends TestCase
         $this->assertStringContainsString('Bye', (string) $email->getHtmlBody());
         $this->assertStringNotContainsString('VIP code', (string) $email->getHtmlBody());
         $this->assertStringNotContainsString('VIP code', (string) $email->getTextBody());
+    }
+
+    /**
+     * Director decision: a hand-typed section in content saved before the
+     * deploy becomes a section after the deploy. The release note says so.
+     */
+    public function test_a_hand_typed_section_in_old_content_is_hidden_from_a_contact_without_the_tag(): void
+    {
+        $newsletter = $this->newsletter(html: '<p>Hello</p>');
+        Message::query()->whereKey($newsletter->message->id)->update([
+            'html_content' => "<p>Hello</p>\n<DIV class=\"promo\" data-bm-condition='[{\"category\":\"tags\",\"mode\":\"any\",\"values\":[\"vip\"]}]'>\n<p>Members only: 40% off</p>\n</DIV>",
+            'text_content' => "Hello\nMembers only: 40% off",
+        ]);
+
+        $email = $this->sendTo($newsletter->fresh(), $this->contact('Bob'));
+
+        $this->assertStringContainsString('<p>Hello</p>', (string) $email->getHtmlBody());
+        $this->assertStringNotContainsString('Members only', (string) $email->getHtmlBody());
+        $this->assertStringNotContainsString('Members only', (string) $email->getTextBody());
     }
 
     private function newsletter(string $html, ?string $text = null): Newsletter
