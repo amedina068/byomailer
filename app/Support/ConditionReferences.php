@@ -6,6 +6,8 @@ use App\Models\MailList;
 use App\Models\Segment;
 use App\Models\Tag;
 use App\Models\Topic;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The tags, lists, topics and segments that the conditional sections of an
@@ -81,6 +83,10 @@ class ConditionReferences
      * The references whose record does not exist in the client, in order.
      * One query per label, so at most 4 queries.
      *
+     * Tag names match without case, as the MySQL collation and the contact
+     * filters match them. lower() in SQLite changes ASCII letters only, so
+     * the query also matches the exact name.
+     *
      * @param  list<Reference>  $references
      * @return list<Reference>
      */
@@ -90,13 +96,23 @@ class ConditionReferences
 
         foreach (self::MODELS as $label => [$model, $column]) {
             $wanted = array_values(array_unique(array_column(array_filter($references, fn (array $reference): bool => $reference[1] === $label), 2)));
-            $existing[$label] = $wanted === [] ? [] : array_map('strval', $model::query()
-                ->where('client_id', $clientId)
-                ->whereIn($column, $wanted)
-                ->pluck($column)
-                ->all());
+            $query = $model::query()->where('client_id', $clientId);
+
+            if ($label === 'tag') {
+                $lower = DB::raw('lower('.$query->getQuery()->getGrammar()->wrap($column).')');
+                $query->where(fn (Builder $names) => $names->whereIn($column, $wanted)->orWhereIn($lower, array_map(mb_strtolower(...), $wanted)));
+            } else {
+                $query->whereIn($column, $wanted);
+            }
+
+            $existing[$label] = $wanted === [] ? [] : array_map(fn (mixed $value): string => self::normalized($label, (string) $value), $query->pluck($column)->all());
         }
 
-        return array_values(array_filter($references, fn (array $reference): bool => ! in_array($reference[2], $existing[$reference[1]], true)));
+        return array_values(array_filter($references, fn (array $reference): bool => ! in_array(self::normalized($reference[1], $reference[2]), $existing[$reference[1]], true)));
+    }
+
+    private static function normalized(string $label, string $value): string
+    {
+        return $label === 'tag' ? mb_strtolower($value) : $value;
     }
 }

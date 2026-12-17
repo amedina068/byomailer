@@ -62,6 +62,7 @@ class ContentConditionSaveRuleTest extends TestCase
         $this->ids = Tenant::run($this->user->client_id, function () use ($other): array {
             Tag::factory()->for($this->user)->create(['name' => 'vip']);
             Tag::factory()->for($this->user)->create(['name' => 'fans <3']);
+            Tag::factory()->for($this->user)->create(['name' => 'VIP Gold']);
             Tag::factory()->for($other)->create(['name' => 'foreign']);
             $topic = Topic::factory()->for($this->user)->create();
             $foreignTopic = Topic::factory()->for($other)->create();
@@ -132,6 +133,8 @@ class ContentConditionSaveRuleTest extends TestCase
             'a bad attribute operator' => [self::section([self::filter('attributes', [['key' => 'plan', 'operator' => 'like', 'value' => 'a']])]), 'Section 1: the selected operator is not valid for an attribute filter.'],
             'an empty attribute value' => [self::section([self::attribute('')]), 'Section 1: enter a value for the attribute "plan".'],
             'a list id that is not a number' => [self::section([self::filter('lists', ['abc'])]), 'Section 1: choose at least one list.'],
+            'a tag name in lower case' => [self::section([self::filter('tags', ['vip gold'])]), null],
+            'a tag name in upper case' => [self::section([self::filter('tags', ['VIP'])]), null],
             'a missing tag' => [$vip.self::section([self::filter('tags', ['ghost'])]), 'Section 2: the tag "ghost" does not exist.'],
             'a tag of another client' => [self::section([self::filter('tags', ['foreign'])]), 'Section 1: the tag "foreign" does not exist.'],
             'a deleted list' => [self::section([self::filter('lists', ['%deleted%'])]), 'Section 1: the list %deleted% does not exist.'],
