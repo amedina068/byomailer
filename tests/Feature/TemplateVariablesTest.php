@@ -113,7 +113,7 @@ class TemplateVariablesTest extends TestCase
     public function test_liquid_detection_skips_assigned_captured_and_condition_names(): void
     {
         $content = '{% assign greeting = "Hi" %}{% capture note %}x{% endcapture %}{{ greeting }} {{ note }}'
-            .'{% if bm_condition %}a{% endif %}{% if bm_condition_1 %}b{% endif %}{{ name }}';
+            .'{% if bm_condition %}a{% endif %}{% if bm_condition.c_1 %}b{% endif %}{{ name }}';
 
         $this->assertSame(['name'], $this->makeDetector()->detectVariables($content));
     }
@@ -132,7 +132,7 @@ class TemplateVariablesTest extends TestCase
         $newsletter = Newsletter::factory()->for($user)->create();
         $newsletter->message->update([
             'subject' => 'Hi {{ name }}',
-            'html_content' => '{% for item in items %}{{ item }}{% endfor %}{% if bm_condition_2 %}x{% endif %}{% assign t = plan %}{{ t }}',
+            'html_content' => '{% for item in items %}{{ item }}{% endfor %}{% if bm_condition.c_2 %}x{% endif %}{% assign t = plan %}{{ t }}',
             'text_content' => null,
         ]);
 

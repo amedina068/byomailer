@@ -174,7 +174,7 @@ class Liquid
 
         return array_values(array_filter(
             $names,
-            fn (string $name): bool => ! str_starts_with($name, self::CONDITION_VARIABLE_PREFIX),
+            fn (string $name): bool => $name !== self::CONDITION_VARIABLE_PREFIX && ! str_starts_with($name, self::CONDITION_VARIABLE_PREFIX.'.'),
         ));
     }
 

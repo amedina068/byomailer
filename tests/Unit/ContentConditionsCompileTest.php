@@ -215,6 +215,13 @@ class ContentConditionsCompileTest extends TestCase
         $this->assertSame(3, substr_count(ContentConditions::compile($three), '{% endif %}'));
     }
 
+    public function test_a_contact_field_that_only_starts_with_the_condition_name_compiles(): void
+    {
+        $compiled = ContentConditions::compile(self::open().'{{ bm_conditionfoo }}</div>');
+
+        $this->assertStringEndsWith('{{ bm_conditionfoo }}{% endif %}', $compiled);
+    }
+
     public function test_compile_is_idempotent(): void
     {
         $html = '<p>{% if vip %}hi{% endif %}</p>'.self::open().'<div>x</div></div>';

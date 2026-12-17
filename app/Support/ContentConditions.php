@@ -175,7 +175,7 @@ class ContentConditions
 
         $result = self::parse($html);
 
-        if (str_contains($html, Liquid::CONDITION_VARIABLE_PREFIX)) {
+        if (preg_match('/'.Liquid::CONDITION_VARIABLE_PREFIX.'(?![\w-])/', $html) === 1) {
             throw self::failure(LiquidException::SECTION_NOT_READABLE);
         }
 
