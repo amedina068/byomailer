@@ -74,7 +74,8 @@ class ContentConditions
     /**
      * Read every section of the HTML. "balanced" is false when a </div> has
      * no open <div>, when a <div> has no </div>, when the HTML ends inside
-     * a tag, or when the HTML is longer than MAX_HTML_BYTES. "stray" counts the data-bm-condition attributes on tags that are
+     * a tag, when the HTML has an svg or math element, or when the HTML is
+     * longer than MAX_HTML_BYTES. "stray" counts the data-bm-condition attributes on tags that are
      * not a <div> start tag. "conditions" counts the distinct keys of the
      * valid sections, and "depth" is the deepest section depth.
      *
@@ -110,6 +111,14 @@ class ContentConditions
             }
 
             [$name, $attributes, $position] = $tag;
+
+            if (! $closing && ($name === 'svg' || $name === 'math')) {
+                // In svg and math, a browser reads title and style as markup, not as raw text.
+                $balanced = false;
+
+                break;
+            }
+
             $conditionAttributes = array_values(array_filter($attributes, fn (array $attribute): bool => $attribute[0] === self::ATTRIBUTE));
 
             if ($closing || $name !== 'div') {

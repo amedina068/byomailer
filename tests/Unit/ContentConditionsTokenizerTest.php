@@ -116,6 +116,9 @@ class ContentConditionsTokenizerTest extends TestCase
             'early close tag' => ['</div><div>x</div>', false, []],
             'extra close tag' => ['<div>x</div></div>', false, []],
             'section with no close tag' => [self::open().'x', false, [null]],
+            'section in an svg title' => ['<svg><title>'.self::open().'SECRET</div></title></svg>', false, []],
+            'section in an svg style' => ['<svg><style>'.self::open().'SECRET</div></style></svg>', false, []],
+            'upper-case math element' => ['<p>x</p><MATH><mi>x</mi></MATH>', false, []],
             'tag cut off by the end of the html' => ['<p>x</p><div data-bm-condition="[{&quot;category&quot;', false, []],
         ];
     }
