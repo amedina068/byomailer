@@ -114,7 +114,7 @@ trait BuildsFromContactMail
         $htmlContent = $this->replaceBlockVariables($htmlContent, $client);
         $previewText = $this->replaceBlockVariablesAsText($previewText, $client);
 
-        $storedText = $message?->currentTemplate() === null && $message?->text_content !== null
+        $storedText = $message?->currentTemplate() === null && $message?->text_content !== null && ! $message->hasConditionalSections()
             ? $this->replaceBlockVariablesAsText($message->text_content, $client)
             : null;
 

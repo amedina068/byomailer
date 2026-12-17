@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Support\ContentConditions\ConditionValue;
 use App\Support\ContentConditions\HtmlTagScanner;
+use App\Support\Liquid\LiquidException;
+use RuntimeException;
 
 /**
  * Reads the conditional sections of an email body. A section is a
@@ -139,6 +141,137 @@ class ContentConditions
             'conditions' => count(array_unique(array_filter(array_column($sections, 'key')))),
             'depth' => $sections === [] ? 0 : max(array_column($sections, 'depth')),
         ];
+    }
+
+    /**
+     * True when the HTML has the words data-bm-condition anywhere, in any
+     * case. Only such HTML can have a section, so the send routes it away
+     * from the SES bulk template.
+     */
+    public static function mentions(string $html): bool
+    {
+        return stripos($html, self::ATTRIBUTE) !== false;
+    }
+
+    /**
+     * Compile each section into `{% if bm_condition.<key> %}…{% endif %}`.
+     * The open tag and the close tag of the section go, and its content
+     * stays. A section with an error goes with its content, so it is hidden.
+     * HTML that does not mention the attribute stays byte-identical.
+     *
+     * A section must not overlap a Liquid tag: its content must be whole
+     * Liquid, and its if tag must be a real tag, not raw or comment text. The
+     * author must not type bm_condition, so no typed read can stand in for a
+     * compiled one. After the compile, the attribute name must not occur
+     * anywhere in the output. This check is stricter than a parse() of it.
+     *
+     * @throws LiquidException
+     */
+    public static function compile(string $html): string
+    {
+        if (! self::mentions($html)) {
+            return $html;
+        }
+
+        $result = self::parse($html);
+
+        if (preg_match('/'.Liquid::CONDITION_VARIABLE_PREFIX.'(?![\w-])/', $html) === 1) {
+            throw self::failure(LiquidException::SECTION_NOT_READABLE);
+        }
+
+        if (! $result['balanced']) {
+            throw self::failure(self::balancedWithoutAttribute($html) ? LiquidException::SECTION_NOT_READABLE : LiquidException::SECTION_NOT_CLOSED);
+        }
+
+        if ($result['stray'] > 0) {
+            throw self::failure(LiquidException::SECTION_NOT_READABLE);
+        }
+
+        if ($result['conditions'] > self::MAX_CONDITIONS || $result['depth'] > self::MAX_DEPTH) {
+            throw self::failure(LiquidException::TOO_MANY_SECTIONS);
+        }
+
+        $edits = [];
+        $hiddenUntil = 0;
+
+        foreach ($result['sections'] as $section) {
+            if ($section['open_start'] < $hiddenUntil) {
+                continue;
+            }
+
+            if ($section['key'] === null) {
+                $hiddenUntil = (int) $section['close_end'];
+                $edits[] = [$section['open_start'], $hiddenUntil, ''];
+
+                continue;
+            }
+
+            $edits[] = [$section['open_start'], $section['open_end'], '{% if '.Liquid::CONDITION_VARIABLE_PREFIX.'.'.$section['key'].' %}'];
+            $edits[] = [(int) $section['close_start'], (int) $section['close_end'], '{% endif %}'];
+        }
+
+        usort($edits, fn (array $a, array $b): int => $a[0] <=> $b[0]);
+
+        // Build the output and map each edit offset to its output offset.
+        $output = '';
+        $cursor = 0;
+        $offsets = [];
+
+        foreach ($edits as [$start, $end, $replacement]) {
+            $output .= substr($html, $cursor, $start - $cursor);
+            $offsets[$start] = strlen($output);
+            $output .= $replacement;
+            $offsets[$end] = strlen($output);
+            $cursor = $end;
+        }
+
+        $output .= substr($html, $cursor);
+
+        if (self::mentions($output)) {
+            throw self::failure(LiquidException::SECTION_NOT_READABLE);
+        }
+
+        self::assertNoOverlap($output, array_map(
+            fn (array $section): array => [$section['key'], $offsets[$section['open_end']], $offsets[$section['close_start']]],
+            array_filter($result['sections'], fn (array $section): bool => isset($offsets[$section['open_end']]) && $section['key'] !== null),
+        ));
+
+        return $output;
+    }
+
+    /**
+     * Throw when a compiled section overlaps a Liquid tag. Output that does
+     * not parse as Liquid passes here, because each render of it throws.
+     *
+     * @param  array<int, array{string, int, int}>  $sections  the key and the output offsets of the content of each compiled section
+     *
+     * @throws LiquidException
+     */
+    private static function assertNoOverlap(string $output, array $sections): void
+    {
+        $reads = Liquid::conditionReads($output);
+
+        if ($reads === null) {
+            return;
+        }
+
+        $expected = array_count_values(array_map(fn (array $section): string => Liquid::CONDITION_VARIABLE_PREFIX.'.'.$section[0], $sections));
+        ksort($expected);
+
+        if ($reads !== $expected) {
+            throw self::failure(LiquidException::SECTION_OVERLAPS_LIQUID);
+        }
+
+        foreach ($sections as [, $start, $end]) {
+            if (Liquid::error(substr($output, $start, $end - $start)) !== null) {
+                throw self::failure(LiquidException::SECTION_OVERLAPS_LIQUID);
+            }
+        }
+    }
+
+    private static function failure(string $message): LiquidException
+    {
+        return new LiquidException(null, new RuntimeException("Conditional section compile: {$message}"), $message);
     }
 
     /**

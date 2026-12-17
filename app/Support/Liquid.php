@@ -174,8 +174,23 @@ class Liquid
 
         return array_values(array_filter(
             $names,
-            fn (string $name): bool => ! str_starts_with($name, self::CONDITION_VARIABLE_PREFIX),
+            fn (string $name): bool => $name !== self::CONDITION_VARIABLE_PREFIX && ! str_starts_with($name, self::CONDITION_VARIABLE_PREFIX.'.'),
         ));
+    }
+
+    /**
+     * How many times the HTML content reads each `bm_condition` path, or
+     * null when the content does not parse as Liquid.
+     *
+     * @return array<string, int>|null
+     */
+    public static function conditionReads(string $content): ?array
+    {
+        try {
+            return TemplateInspector::conditionReads(self::parse($content, html: true));
+        } catch (EngineException) {
+            return null;
+        }
     }
 
     /**

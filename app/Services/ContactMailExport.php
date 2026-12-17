@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Client;
 use App\Models\ContactMail;
 use App\Models\Message;
+use App\Support\ContentConditions;
 use App\Support\HtmlToText;
 use App\Support\Liquid\LiquidException;
 use App\Support\ReplacesBlockVariables;
@@ -21,7 +22,7 @@ use Carbon\CarbonInterface;
  *
  * Liquid content renders with the stored template data of each row. A render
  * error does not stop the export: the cell then shows the content without
- * the contact data. The first render error of an export goes to `report()`.
+ * the contact data, or no content when it has a conditional section. The first render error of an export goes to `report()`.
  */
 class ContactMailExport
 {
@@ -141,13 +142,15 @@ class ContactMailExport
 
     /**
      * The plain-text body of the mail. Liquid content without a stored text
-     * body renders as HTML first, the same as the send.
+     * body renders as HTML first, the same as the send. A message with a
+     * conditional section always does, because its stored text holds the
+     * text of each section.
      *
      * @param  array<string, mixed>  $templateData
      */
     private function body(Message $message, array $templateData): string
     {
-        if (! $message->usesLiquid() || $message->text_content !== null) {
+        if (! $message->usesLiquid() || ($message->text_content !== null && ! $message->hasConditionalSections())) {
             return $this->render($message, $this->expandedBody($message), $templateData, html: false);
         }
 
@@ -169,7 +172,8 @@ class ContactMailExport
                 report($exception);
             }
 
-            return $content;
+            // The raw content of a section shows its text to every row.
+            return ContentConditions::mentions($content) ? '' : $content;
         }
     }
 

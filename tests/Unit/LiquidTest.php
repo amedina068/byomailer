@@ -547,6 +547,14 @@ class LiquidTest extends TestCase
         $this->assertSame(['address.city', 'items', 'name', 'postal_address', 'profile', 'unsubscribe_url', 'vip'], $variables);
     }
 
+    public function test_only_the_condition_variable_and_its_paths_are_not_contact_variables(): void
+    {
+        $variables = Liquid::contactVariables('{{ bm_conditionfoo }} {{ bm_condition_x }} {% if bm_condition.c_a %}{% endif %} {{ name }}');
+
+        $this->assertSame(['bm_condition_x', 'bm_conditionfoo', 'name'], $variables);
+        $this->assertSame([], Liquid::contactVariables('{{ bm_condition }}'));
+    }
+
     /**
      * @param  array<string, mixed>  $data
      */

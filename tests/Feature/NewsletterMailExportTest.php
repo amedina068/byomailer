@@ -20,6 +20,8 @@ class NewsletterMailExportTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const VIP_SECTION = '<div data-bm-condition="[{&quot;category&quot;:&quot;tags&quot;,&quot;mode&quot;:&quot;any&quot;,&quot;values&quot;:[&quot;vip&quot;]}]"><p>VIP code 1234</p></div>';
+
     public function test_export_requires_authentication(): void
     {
         $newsletter = Newsletter::factory()->create();
@@ -245,6 +247,32 @@ class NewsletterMailExportTest extends TestCase
         $this->assertCount(2, $rows);
         $this->assertSame('{% if vip %}Gold{% endif %} {{ 10 | divided_by: count }}', trim($rows[0]['body']));
         $this->assertSame('Gold 5', trim($rows[1]['body']));
+    }
+
+    public function test_a_section_is_hidden_in_the_export_also_with_a_stored_text_body(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $newsletter = $this->liquidNewsletter($user, '<p>Hi {{ name }}</p>'.self::VIP_SECTION);
+        $newsletter->message->forceFill(['text_content' => "Hi {{ name }}\nVIP code 1234"])->save();
+        $this->liquidMail($newsletter, ['name' => 'Bob']);
+
+        $rows = $this->csvRows($this->actingAs($user)->get(route('newsletters.export', $newsletter->id)));
+
+        $this->assertSame('Hi Bob', trim($rows[0]['body']));
+    }
+
+    public function test_a_render_error_in_a_message_with_a_section_leaves_the_body_empty(): void
+    {
+        Exceptions::fake();
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $newsletter = $this->liquidNewsletter($user, '<p>{{ 10 | divided_by: count }}</p>'.self::VIP_SECTION);
+        $this->liquidMail($newsletter, ['count' => 0]);
+
+        $rows = $this->csvRows($this->actingAs($user)->get(route('newsletters.export', $newsletter->id)));
+
+        $this->assertSame('', $rows[0]['body']);
     }
 
     public function test_render_errors_are_reported_one_time_for_each_export(): void
