@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Actions\DeleteTag;
 use App\Events\ContactTagsSynced;
 use App\Jobs\ProcessVisualAutomationEnrollmentJob;
 use App\Models\Contact;
@@ -1153,7 +1152,9 @@ class VisualAutomationEngineTest extends TestCase
         ], [$this->edge('t', 'a'), $this->edge('a', 'b')]);
 
         $enrollment = $this->engine->enroll($automation, $contact);
-        app(DeleteTag::class)->handle($tag);
+        // DeleteTag refuses a tag that an automation uses. A direct delete
+        // stands for data from before that guard, or a race with the guard.
+        $tag->delete();
         Log::spy();
 
         (new ProcessVisualAutomationEnrollmentJob($enrollment->id))->handle($this->engine);
