@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DocumentationPostmanController extends Controller
@@ -13,7 +14,7 @@ class DocumentationPostmanController extends Controller
 
         $collection = [
             'info' => [
-                '_postman_id' => (string) uuid_create(),
+                '_postman_id' => (string) Str::uuid(),
                 'name' => $appName.' API',
                 'description' => 'API collection for '.$appName.'. Set the api_token variable to your generated API token before making requests.',
                 'schema' => 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
