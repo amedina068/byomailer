@@ -12,6 +12,7 @@ use App\Models\Newsletter;
 use App\Models\User;
 use App\Rules\SafeHtml;
 use App\Rules\SafeTemplatedHtml;
+use App\Rules\ValidContentConditions;
 use App\Rules\ValidLiquid;
 use App\Support\ContentVariables;
 use App\Support\EmailMarkdown;
@@ -43,7 +44,7 @@ class UpdateNewsletterTool extends Tool
             'title' => ['sometimes', 'nullable', 'string', 'max:255'],
             'subject' => ['sometimes', 'nullable', 'string', 'max:255', new ValidLiquid($newsletter?->message?->subject, showsLine: false)],
             'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml, new ValidLiquid($newsletter?->message?->preview_text, showsLine: false)],
-            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml, new ValidLiquid($newsletter?->message?->html_content)],
+            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml, new ValidLiquid($newsletter?->message?->html_content), new ValidContentConditions($newsletter?->message?->html_content)],
             'markdown_content' => EmailMarkdown::rules('markdown_content', $newsletter?->message?->html_content),
             'email_identity_id' => [
                 'sometimes', 'nullable', 'integer',

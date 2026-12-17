@@ -12,6 +12,7 @@ use App\Models\EmailTemplate;
 use App\Models\SequenceStep;
 use App\Models\User;
 use App\Rules\SafeHtml;
+use App\Rules\ValidContentConditions;
 use App\Rules\ValidLiquid;
 use App\Support\ContentSlot;
 use App\Support\EmailMarkdown;
@@ -52,7 +53,7 @@ class UpdateSequenceStepTool extends Tool
             ],
             'subject' => ['sometimes', 'nullable', 'string', 'max:255', new ValidLiquid($step?->message?->subject, showsLine: false)],
             'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml, new ValidLiquid($step?->message?->preview_text, showsLine: false)],
-            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeHtml, new ValidLiquid($step?->message?->html_content)],
+            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeHtml, new ValidLiquid($step?->message?->html_content), new ValidContentConditions($step?->message?->html_content)],
             'markdown_content' => EmailMarkdown::rules('markdown_content', $step?->message?->html_content),
             ...$this->filterValidationRules(),
             ...$this->confirmLiveValidationRules(),

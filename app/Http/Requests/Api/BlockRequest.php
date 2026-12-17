@@ -4,6 +4,7 @@ namespace App\Http\Requests\Api;
 
 use App\Models\Block;
 use App\Rules\SafeHtml;
+use App\Rules\ValidContentConditions;
 use App\Rules\ValidLiquid;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -34,7 +35,7 @@ class BlockRequest extends FormRequest
                     ->where(fn ($query) => $query->where('client_id', $clientId))
                     ->ignore($blockId),
             ],
-            'html_content' => ['required', 'string', new SafeHtml, new ValidLiquid($stored)],
+            'html_content' => ['required', 'string', new SafeHtml, new ValidLiquid($stored), new ValidContentConditions($stored, ValidContentConditions::BLOCK)],
         ];
     }
 

@@ -8,10 +8,10 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Translation\PotentiallyTranslatedString;
 
 /**
- * The SafeHtml and ValidLiquid rules for a Markdown body. Markdown can
- * contain raw HTML and Liquid tags, so this rule converts the Markdown and
- * runs both rules on the result. The HTML gets the same size cap as
- * `html_content`.
+ * The SafeHtml, ValidLiquid and ValidContentConditions rules for a Markdown
+ * body. Markdown can contain raw HTML, Liquid tags and sections, so this
+ * rule converts the Markdown and runs the rules on the result. The HTML
+ * gets the same size cap as `html_content`.
  */
 class SafeMarkdown implements ValidationRule
 {
@@ -44,5 +44,6 @@ class SafeMarkdown implements ValidationRule
 
         (new SafeHtml)->validate($attribute, $html, $fail);
         (new ValidLiquid($this->storedHtml))->validate($attribute, $html, $fail);
+        (new ValidContentConditions($this->storedHtml))->validate($attribute, $html, $fail);
     }
 }
