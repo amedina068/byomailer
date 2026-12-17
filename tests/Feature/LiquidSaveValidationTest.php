@@ -67,6 +67,8 @@ class LiquidSaveValidationTest extends TestCase
             'a new tag is added' => ['html_content', '<p>Use {% off %} today</p>', '<p>Use {% off %} today {% if vip %}VIP</p>', $off],
             'the stored value is valid' => ['html_content', '<p>{% if vip %}VIP{% endif %}</p>', '<p>{% if vip %}VIP</p>', 'The html content is not valid Liquid on line 1. '.self::HINT],
             'a trimmed subject' => ['subject', 'Save 50{% off %} ', 'Save 50{% off %}', null],
+            // Accepted (ruling B1): the value stays invalid Liquid, so it sends through the old path.
+            'a new unknown filter next to the old tags' => ['html_content', '{% off %} hi', '{% off %} {{ x | nosuchfilter }}', null],
         ];
     }
 
