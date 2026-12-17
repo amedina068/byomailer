@@ -618,12 +618,6 @@ const hasAddSequenceWithDraft = computed(() =>
     }),
 );
 
-const draftSequenceFormError = computed(() =>
-    hasAddSequenceWithDraft.value
-        ? 'Automations can only add contacts to live sequences. Activate the referenced sequence(s) first.'
-        : null,
-);
-
 const submit = () => {
     form.workflow = workflowFormData();
 
@@ -741,10 +735,14 @@ const submit = () => {
                 "
             />
 
-            <InputError
-                v-if="draftSequenceFormError"
-                :message="draftSequenceFormError"
-            />
+            <p
+                v-if="hasAddSequenceWithDraft"
+                class="text-sm text-(--bm-warning)"
+                role="status"
+            >
+                This automation adds contacts to a draft sequence. You can save
+                it, but activate the sequence before the automation goes live.
+            </p>
 
             <div class="flex items-center justify-between">
                 <Link
@@ -756,7 +754,7 @@ const submit = () => {
                 <Button
                     v-if="isEditable"
                     type="button"
-                    :disabled="form.processing || hasAddSequenceWithDraft"
+                    :disabled="form.processing"
                     @click="submit"
                 >
                     {{ form.processing ? 'Saving...' : 'Save automation' }}
