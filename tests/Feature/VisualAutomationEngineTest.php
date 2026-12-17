@@ -1423,6 +1423,33 @@ class VisualAutomationEngineTest extends TestCase
         $this->assertSame('completed', $step->fresh()->status);
     }
 
+    public function test_a_step_left_processing_by_a_killed_worker_runs_again_later(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $tag = Tag::factory()->for($user)->create();
+        $contact = Contact::factory()->for($user)->create();
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('a', 'action', ['action_type' => 'add_tag', 'value' => $tag->id]),
+        ], [$this->edge('t', 'a')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+
+        // A worker claims the step and then dies before it finishes.
+        $enrollment->steps()->where('node_id', 'a')->update(['status' => 'processing']);
+
+        $this->engine->processAllPending();
+        $this->assertSame('processing', $enrollment->steps()->where('node_id', 'a')->value('status'));
+
+        $this->travel(VisualAutomationEngine::STALE_PROCESSING_MINUTES + 1)->minutes();
+        $this->engine->processAllPending();
+
+        $this->assertTrue($contact->tags()->whereKey($tag->id)->exists());
+        $this->assertSame('completed', $enrollment->fresh()->status);
+    }
+
     public function test_a_step_that_fails_is_pending_again_for_the_next_run(): void
     {
         $user = User::factory()->create();
