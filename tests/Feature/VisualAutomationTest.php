@@ -225,7 +225,12 @@ class VisualAutomationTest extends TestCase
     public function test_user_can_toggle_status_to_live(): void
     {
         $user = User::factory()->create();
-        $automation = VisualAutomation::factory()->for($user)->create(['status' => 'draft']);
+        $list = MailList::factory()->for($user)->create();
+        $tag = Tag::factory()->for($user)->create();
+        $automation = VisualAutomation::factory()->for($user)->create([
+            'status' => 'draft',
+            'workflow' => $this->validWorkflow($list->id, $tag->id),
+        ]);
 
         $response = $this->actingAs($user)->patch(route('visual-automations.status.update', $automation), [
             'status' => 'live',
@@ -468,7 +473,7 @@ class VisualAutomationTest extends TestCase
         $this->assertDatabaseMissing('visual_automations', ['name' => 'Bad Sequence']);
     }
 
-    public function test_store_rejects_add_sequence_action_referencing_non_live_sequence(): void
+    public function test_a_new_draft_automation_can_add_contacts_to_a_draft_sequence(): void
     {
         $user = User::factory()->create();
         $list = MailList::factory()->for($user)->create();
@@ -499,8 +504,8 @@ class VisualAutomationTest extends TestCase
                 ],
             ]);
 
-        $response->assertSessionHasErrors('workflow.nodes');
-        $this->assertDatabaseMissing('visual_automations', ['name' => 'Draft Sequence Workflow']);
+        $response->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('visual_automations', ['name' => 'Draft Sequence Workflow', 'status' => 'draft']);
     }
 
     public function test_cannot_activate_visual_automation_when_add_sequence_targets_non_live_sequence(): void
