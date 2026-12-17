@@ -4,10 +4,12 @@ namespace App\Models;
 
 use App\Enums\AbVariant;
 use App\Models\Concerns\BelongsToClient;
+use App\Rules\SafeHtml;
 use App\Scopes\ClientScope;
 use App\Support\ContentSlot;
 use App\Support\HtmlToText;
 use App\Support\Liquid;
+use App\Support\Liquid\LiquidException;
 use App\Support\ReplacesBlockVariables;
 use App\Support\ReplacesTemplateVariables;
 use Database\Factories\MessageFactory;
@@ -16,6 +18,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use RuntimeException;
 
 /**
  * @property int $id
@@ -169,11 +172,22 @@ class Message extends Model
      * escaped. The HTML part escapes each value.
      *
      * @param  array<string, mixed>  $data
+     *
+     * @throws LiquidException
      */
     public function render(string $content, array $data, bool $html = true): string
     {
         if ($this->usesLiquid()) {
-            return Liquid::render($content, $data, $html);
+            $rendered = Liquid::render($content, $data, $html);
+            $violation = $html ? SafeHtml::violation($rendered) : null;
+
+            // Liquid or contact data can join safe parts into a forbidden
+            // shape that no save check sees, so the rendered HTML is checked.
+            if ($violation !== null) {
+                throw new LiquidException(null, new RuntimeException(str_replace(':attribute', 'rendered HTML', $violation)), LiquidException::UNSAFE_HTML);
+            }
+
+            return $rendered;
         }
 
         return $html
