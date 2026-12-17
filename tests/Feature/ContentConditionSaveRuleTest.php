@@ -129,6 +129,7 @@ class ContentConditionSaveRuleTest extends TestCase
             'a section in a style' => ["<style>{$vip}</style>", self::BACKSTOP],
             'the attribute name in text' => ['<p>Use data-bm-condition</p>', self::BACKSTOP],
             'a section in an svg' => ["<svg>{$vip}</svg>", self::BACKSTOP],
+            'a section after a math element' => ["<math><mi>x</mi></math>{$vip}", self::BACKSTOP],
             'an unclosed section' => ['<div data-bm-condition="[]"><p>x</p>', self::UNBALANCED],
             'an early end tag' => [$vip.'</div>', self::UNBALANCED],
             'a condition on a p' => [$vip.'<p data-bm-condition="[]">x</p>', 'Section 2: a condition must be on a div.'],
