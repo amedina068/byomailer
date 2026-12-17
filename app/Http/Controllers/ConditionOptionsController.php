@@ -38,7 +38,6 @@ class ConditionOptionsController extends Controller
                     'list_name' => $topic->list?->name,
                 ]),
             'attribute_keys' => ContactAttribute::query()
-                ->distinct()
                 ->orderBy('name')
                 ->limit(self::MAX_ATTRIBUTE_KEYS + 1)
                 ->pluck('name'),
