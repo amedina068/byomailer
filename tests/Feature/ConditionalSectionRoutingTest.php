@@ -6,6 +6,7 @@ use App\Jobs\SendNewsletterChunkJob;
 use App\Models\Contact;
 use App\Models\ContactMail;
 use App\Models\EmailIdentity;
+use App\Models\EmailTemplate;
 use App\Models\Message;
 use App\Models\Newsletter;
 use App\Models\User;
@@ -128,6 +129,10 @@ class ConditionalSectionRoutingTest extends TestCase
     /**
      * Director decision: a hand-typed section in content saved before the
      * deploy becomes a section after the deploy. The release note says so.
+     *
+     * TODO(S13): with no evaluator, every section is hidden for every
+     * contact, so this test also passes for a VIP contact. S13 adds the VIP
+     * case: a contact with the tag "vip" sees the text.
      */
     public function test_a_hand_typed_section_in_old_content_is_hidden_from_a_contact_without_the_tag(): void
     {
@@ -142,6 +147,64 @@ class ConditionalSectionRoutingTest extends TestCase
         $this->assertStringContainsString('<p>Hello</p>', (string) $email->getHtmlBody());
         $this->assertStringNotContainsString('Members only', (string) $email->getHtmlBody());
         $this->assertStringNotContainsString('Members only', (string) $email->getTextBody());
+    }
+
+    public function test_a_section_that_is_not_closed_next_to_a_hidden_section_fails_the_row(): void
+    {
+        Exceptions::fake();
+        $newsletter = $this->newsletter(html: '<div data-bm-condition="[{"><p>bad</p></div>'.self::VIP_OPEN.'<p>VIP code 1234</p>');
+        $contact = $this->contact('Bob');
+
+        $this->runChunk($newsletter, $contact);
+
+        $this->assertSame([], $this->sentEmails());
+        $this->assertSame(
+            'A conditional section is not closed. Correct the content and send again.',
+            ContactMail::query()->where('contact_id', $contact->id)->value('failure_reason'),
+        );
+    }
+
+    public function test_a_section_in_the_email_template_is_hidden_at_send(): void
+    {
+        $template = EmailTemplate::factory()->for($this->user)->create([
+            'html_content' => '<p>Header</p>'.self::VIP_OPEN.'<p>VIP code 1234</p></div>{{ content }}',
+        ]);
+        $newsletter = $this->newsletter(html: '');
+        $newsletter->message->forceFill(['email_template_id' => $template->id, 'template_slot_content' => '<p>Hi {{ name }}</p>'])->save();
+
+        $email = $this->sendTo($newsletter->fresh(), $this->contact('Bob'));
+
+        $this->assertStringContainsString('<p>Header</p><p>Hi Bob</p>', (string) $email->getHtmlBody());
+        $this->assertStringNotContainsString('VIP code', (string) $email->getHtmlBody());
+        $this->assertStringNotContainsString('VIP code', (string) $email->getTextBody());
+    }
+
+    public function test_a_mixed_case_attribute_routes_as_a_section(): void
+    {
+        $newsletter = $this->newsletter(html: '<p>Hi</p>'.str_replace('data-bm-condition', 'DATA-Bm-Condition', self::VIP_OPEN).'<p>VIP code 1234</p></div>');
+
+        $this->assertTrue($newsletter->message->hasConditionalSections());
+        $this->assertTrue($newsletter->message->usesLiquid());
+
+        $email = $this->sendTo($newsletter, $this->contact('Bob'));
+
+        $this->assertStringNotContainsString('VIP code', (string) $email->getHtmlBody());
+    }
+
+    /**
+     * Only the HTML part has sections. A subject and a preview text are text,
+     * so a section-like string in them is not compiled and does not fail.
+     */
+    public function test_a_section_like_string_in_the_subject_and_the_preview_text_is_not_compiled(): void
+    {
+        $text = 'Ask for <div data-bm-condition="[]">';
+        $newsletter = $this->newsletter(html: '<p>Hi</p>'.self::VIP_OPEN.'<p>VIP code 1234</p></div>');
+        $newsletter->message->forceFill(['subject' => $text, 'preview_text' => $text])->save();
+
+        $email = $this->sendTo($newsletter->fresh(), $this->contact('Bob'));
+
+        $this->assertSame($text, $email->getSubject());
+        $this->assertStringContainsString(e($text), (string) $email->getHtmlBody());
     }
 
     private function newsletter(string $html, ?string $text = null): Newsletter
