@@ -8,12 +8,17 @@ use App\Models\ContactMail;
 use App\Models\Message;
 use App\Models\Newsletter;
 use App\Models\User;
+use App\Support\Liquid\LiquidException;
+use App\Support\SesThrottle;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class NewsletterTransport
 {
     private const DEFAULT_CHUNK_SIZE = 50;
+
+    private const MAX_FAILURES_IN_A_ROW = 3;
 
     public function __construct(
         private SesBulkEmailService $bulkEmailService,
@@ -30,7 +35,7 @@ class NewsletterTransport
             ])->save();
         }
 
-        if (! $this->usesSesApi()) {
+        if (! $this->usesBulkTemplate($message)) {
             return null;
         }
 
@@ -62,7 +67,7 @@ class NewsletterTransport
         ?string $tenantName,
         Message $message,
     ): void {
-        if ($this->usesSesApi()) {
+        if ($this->usesBulkTemplate($message)) {
             $this->sendViaSes($templateName, $fromEmail, $fromName, $contacts, $contactMails, $user, $defaultTemplateData, $tenantName, $message);
         } else {
             $this->sendViaMailer($contacts, $contactMails, $user);
@@ -84,6 +89,16 @@ class NewsletterTransport
     public function usesSesApi(): bool
     {
         return (bool) config('mail.use_ses_api');
+    }
+
+    /**
+     * SES renders a bulk template with its own `{{ }}` engine, which knows no
+     * Liquid. A message with Liquid code renders in BYOMailer and sends one
+     * email for each contact, the same way as a sequence step.
+     */
+    private function usesBulkTemplate(Message $message): bool
+    {
+        return $this->usesSesApi() && ! $message->usesLiquid();
     }
 
     /**
@@ -135,23 +150,74 @@ class NewsletterTransport
     }
 
     /**
+     * Send one email for each contact. A failure of one contact marks only
+     * its row failed, so bad contact data or one bad address does not stop
+     * the chunk. report() runs one time for each exception class.
+     *
+     * An SES throttle stops the chunk at once. Three failures in a row that
+     * are not Liquid failures are an outage, so the chunk stops too. In both
+     * cases this mail and the next mails stay pending.
+     *
      * @param  Collection<int, Contact>  $contacts
      * @param  Collection<int, ContactMail>  $contactMails
      */
     private function sendViaMailer(Collection $contacts, Collection $contactMails, User $user): void
     {
-        foreach ($contacts as $contact) {
-            $contactMail = $contactMails->firstWhere('contact_id', $contact->id);
+        $contactMailsByContact = $contactMails->keyBy('contact_id');
+        $failuresInARow = 0;
+        $reportedClasses = [];
 
-            $this->userMailerFactory->mailerFor($user)
-                ->to($contact->email)
-                ->send(new NewsletterMail($contactMail));
+        foreach ($contacts as $contact) {
+            $contactMail = $contactMailsByContact[$contact->id];
+
+            try {
+                $this->userMailerFactory->mailerFor($user)
+                    ->to($contact->email)
+                    ->send(new NewsletterMail($contactMail));
+            } catch (Throwable $exception) {
+                $failuresInARow = $exception instanceof LiquidException ? 0 : $failuresInARow + 1;
+
+                if (SesThrottle::isSesThrottle($exception) || $failuresInARow >= self::MAX_FAILURES_IN_A_ROW) {
+                    throw $exception;
+                }
+
+                $this->markFailed($contactMail, $exception);
+
+                if (! isset($reportedClasses[$exception::class])) {
+                    $reportedClasses[$exception::class] = true;
+                    report($exception);
+                }
+
+                continue;
+            }
+
+            $failuresInARow = 0;
 
             $contactMail->update([
                 'status' => 'sent',
                 'sent_at' => now(),
             ]);
         }
+    }
+
+    /**
+     * The engine text and the transport text can quote contact data, so the
+     * row gets a fixed text. The log keeps the transport text for support.
+     * The engine text of a Liquid error goes only to report().
+     */
+    private function markFailed(ContactMail $contactMail, Throwable $exception): void
+    {
+        $contactMail->forceFill([
+            'status' => 'failed',
+            'failure_reason' => $exception instanceof LiquidException
+                ? $exception->getMessage()
+                : 'The email could not be sent ('.class_basename($exception).'). See the log.',
+        ])->save();
+
+        Log::warning('Newsletter mail failed', [
+            'contact_mail_id' => $contactMail->id,
+            'error' => $exception->getMessage(),
+        ]);
     }
 
     /**

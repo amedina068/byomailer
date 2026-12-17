@@ -32,6 +32,10 @@ trait ReplacesBlockVariables
         return $this->substituteBlocks($content, $client, asText: true);
     }
 
+    /**
+     * A send loads the blocks of the client one time for a chunk of mails.
+     * When the client has them loaded, this reads no row.
+     */
     private function substituteBlocks(string $content, Client $client, bool $asText): string
     {
         if ($content === '') {
@@ -46,10 +50,12 @@ trait ReplacesBlockVariables
 
         $blockNames = array_unique($matches[1]);
 
-        $blocks = Block::withoutGlobalScopes()
-            ->where('client_id', $client->id)
-            ->whereIn('name', $blockNames)
-            ->pluck('html_content', 'name');
+        $blocks = $client->relationLoaded('blocks')
+            ? $client->blocks->whereIn('name', $blockNames)->pluck('html_content', 'name')
+            : Block::withoutGlobalScopes()
+                ->where('client_id', $client->id)
+                ->whereIn('name', $blockNames)
+                ->pluck('html_content', 'name');
 
         foreach ($blockNames as $name) {
             $replacement = (string) $blocks->get($name, '');

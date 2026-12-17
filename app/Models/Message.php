@@ -54,6 +54,11 @@ class Message extends Model
     protected $guarded = [];
 
     /**
+     * @var list<string>|null
+     */
+    private ?array $templateParts = null;
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -199,12 +204,14 @@ class Message extends Model
 
     /**
      * The parts of the message that a send renders, with the blocks expanded.
+     * templateFields() and usesLiquid() both read them, so the instance keeps
+     * them and expands the blocks one time.
      *
      * @return list<string>
      */
     private function templateParts(): array
     {
-        return array_values(array_filter(array_map(
+        return $this->templateParts ??= array_values(array_filter(array_map(
             fn (?string $part): string => $this->withBlocksExpanded((string) $part),
             [
                 $this->currentTemplate() ? $this->composedHtml() : $this->html_content,
