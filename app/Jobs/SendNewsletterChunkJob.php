@@ -9,6 +9,7 @@ use App\Models\Newsletter;
 use App\Models\User;
 use App\Services\NewsletterTransport;
 use App\Support\SesSendingLimit;
+use App\Support\SesThrottle;
 use App\Support\Tenant;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
@@ -121,17 +122,27 @@ class SendNewsletterChunkJob implements ShouldQueue
             }
         }
 
-        $transport->sendBatch(
-            $this->templateName,
-            $this->fromEmail,
-            $this->fromName,
-            $contacts->only($contactMails->pluck('contact_id')->all())->values(),
-            $contactMails,
-            $this->user,
-            $contentVariableDefaults,
-            $this->tenantName,
-            $this->message,
-        );
+        try {
+            $transport->sendBatch(
+                $this->templateName,
+                $this->fromEmail,
+                $this->fromName,
+                $contacts->only($contactMails->pluck('contact_id')->all())->values(),
+                $contactMails,
+                $this->user,
+                $contentVariableDefaults,
+                $this->tenantName,
+                $this->message,
+            );
+        } catch (Throwable $exception) {
+            if (! SesThrottle::isSesThrottle($exception)) {
+                throw $exception;
+            }
+
+            // SES throttling is not a failure. The retry skips the mails that
+            // have `sent_at` and sends the pending mails.
+            $this->release(1);
+        }
     }
 
     private function authorIsDeactivated(): bool

@@ -16,8 +16,8 @@ use App\Services\SequenceStepScheduler;
 use App\Services\SesPermissionChecker;
 use App\Services\UserMailerFactory;
 use App\Support\SesSendingLimit;
+use App\Support\SesThrottle;
 use App\Support\Tenant;
-use Aws\Exception\AwsException;
 use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -27,7 +27,6 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -216,7 +215,7 @@ class SendSequenceContactMailJob implements ShouldQueue
                 ->to($contact->email, $contact->name)
                 ->send(new NewsletterMail($mail));
         } catch (Throwable $e) {
-            if ($this->isSesThrottle($e)) {
+            if (SesThrottle::isSesThrottle($e)) {
                 $mail->forceFill(['reserved_at' => null])->save();
 
                 return;
@@ -249,19 +248,6 @@ class SendSequenceContactMailJob implements ShouldQueue
         if ($mail->mailable instanceof SequenceStep && $mail->contact instanceof Contact) {
             SequenceStepSent::dispatch($mail->mailable, $mail->contact);
         }
-    }
-
-    /**
-     * SES throttling is not a mail failure. The row stays pending and a later
-     * tick claims it again.
-     */
-    private function isSesThrottle(Throwable $e): bool
-    {
-        if ($e instanceof AwsException && $e->getAwsErrorCode() === 'Throttling') {
-            return true;
-        }
-
-        return Str::contains($e->getMessage(), 'Maximum sending rate exceeded');
     }
 
     private function markFailed(ContactMail $mail, ?string $reason): void

@@ -14,20 +14,25 @@ use App\Services\NewsletterTransport;
 use App\Services\SesBulkEmailService;
 use App\Services\SesClientManager;
 use App\Services\UserMailerFactory;
+use Illuminate\Contracts\Mail\Mailer as MailerContract;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\PendingMail;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Mail;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mime\Email;
+use Tests\Concerns\WorksTheSesSendingQueue;
 use Tests\TestCase;
 
 class LiquidContentSendTest extends TestCase
 {
     use MockeryPHPUnitIntegration;
     use RefreshDatabase;
+    use WorksTheSesSendingQueue;
 
     private User $user;
 
@@ -120,6 +125,57 @@ class LiquidContentSendTest extends TestCase
         $this->assertSame('Liquid B', $email->getSubject());
         $this->assertStringContainsString('<p>B Bob</p>', (string) $email->getHtmlBody());
         $this->assertSame($newsletter->messageB->id, ContactMail::query()->where('contact_id', $contactB->id)->value('message_id'));
+    }
+
+    /**
+     * The `date` filter throws a real `TypeError` for a list. That contact
+     * fails alone with the fixed text. Each other kind of value sends.
+     */
+    public function test_a_contact_whose_data_breaks_a_filter_fails_alone_and_keeps_its_data_out_of_the_failure(): void
+    {
+        Exceptions::fake();
+        $this->refuseSesSendingSlots(0);
+
+        $newsletter = $this->newsletter(subject: 'Hi', html: '<p>{{ joined | date: "%Y" }} {% if extra %}yes{% endif %} {{ extra }}</p>');
+        $broken = $this->contact(['extra_attributes' => ['joined' => ['secret-value-1', 'secret-value-2']]]);
+        $sendable = collect([5, true, null, '', ['nested' => ['a']], ['a', 'b']])
+            ->map(fn (mixed $value): Contact => $this->contact(['extra_attributes' => ['joined' => '2024-05-01', 'extra' => $value]]));
+
+        dispatch($this->chunkJob($newsletter, [$sendable->first(), $broken, ...$sendable->slice(1)]))->onConnection('database');
+        $this->workOneSesSendingJob('newsletter');
+
+        $failed = ContactMail::query()->where('contact_id', $broken->id)->sole();
+        $this->assertSame('failed', $failed->status);
+        $this->assertSame('Liquid error. Correct the content and send again.', $failed->failure_reason);
+        $this->assertSame(6, ContactMail::query()->where('status', 'sent')->count());
+        $this->assertCount(6, $this->sentEmails());
+        Exceptions::assertReportedCount(1);
+        $this->assertDatabaseEmpty('failed_jobs');
+        $this->assertDatabaseEmpty('jobs');
+    }
+
+    public function test_an_ses_throttle_stops_the_chunk_and_releases_it_with_the_rest_pending(): void
+    {
+        $sends = 0;
+        $mailer = Mockery::mock(MailerContract::class);
+        $mailer->shouldReceive('send')->twice()->andReturnUsing(function () use (&$sends): void {
+            if (++$sends === 2) {
+                throw new TransportException('Request to AWS SES API failed. Reason: Maximum sending rate exceeded.');
+            }
+        });
+        $this->mailerSends(fn (): PendingMail => new PendingMail($mailer));
+
+        $newsletter = $this->newsletter(subject: 'Hi', html: '<p>{% if name %}Hi {{ name }}{% endif %}</p>');
+        $contacts = [$this->contact(), $this->contact(), $this->contact()];
+
+        $job = $this->chunkJob($newsletter, $contacts)->withFakeQueueInteractions();
+        $job->handle(app(NewsletterTransport::class));
+
+        $job->assertReleased();
+        $this->assertSame(
+            ['sent', 'pending', 'pending'],
+            collect($contacts)->map(fn (Contact $contact) => ContactMail::query()->where('contact_id', $contact->id)->value('status'))->all(),
+        );
     }
 
     private function newsletter(string $subject, string $html): Newsletter

@@ -8,12 +8,17 @@ use App\Models\ContactMail;
 use App\Models\Message;
 use App\Models\Newsletter;
 use App\Models\User;
+use App\Support\Liquid\LiquidException;
+use App\Support\SesThrottle;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class NewsletterTransport
 {
     private const DEFAULT_CHUNK_SIZE = 50;
+
+    public const SEND_FAILED_REASON = 'The email could not be sent. The error is in the application log.';
 
     public function __construct(
         private SesBulkEmailService $bulkEmailService,
@@ -150,12 +155,33 @@ class NewsletterTransport
      */
     private function sendViaMailer(Collection $contacts, Collection $contactMails, User $user): void
     {
-        foreach ($contacts as $contact) {
-            $contactMail = $contactMails->firstWhere('contact_id', $contact->id);
+        $contactMailsByContact = $contactMails->keyBy('contact_id');
 
-            $this->userMailerFactory->mailerFor($user)
-                ->to($contact->email)
-                ->send(new NewsletterMail($contactMail));
+        foreach ($contacts as $contact) {
+            $contactMail = $contactMailsByContact[$contact->id];
+
+            try {
+                $this->userMailerFactory->mailerFor($user)
+                    ->to($contact->email)
+                    ->send(new NewsletterMail($contactMail));
+            } catch (Throwable $exception) {
+                // A throttle stops the chunk. This mail and the next mails stay pending.
+                if (SesThrottle::isSesThrottle($exception)) {
+                    throw $exception;
+                }
+
+                // One contact whose data or address breaks the send must not
+                // stop the chunk. The engine text can quote contact data, so
+                // the row gets a fixed text and the error goes to report().
+                $contactMail->forceFill([
+                    'status' => 'failed',
+                    'failure_reason' => $exception instanceof LiquidException ? $exception->getMessage() : self::SEND_FAILED_REASON,
+                ])->save();
+
+                report($exception);
+
+                continue;
+            }
 
             $contactMail->update([
                 'status' => 'sent',
