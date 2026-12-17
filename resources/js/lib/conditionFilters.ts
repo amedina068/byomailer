@@ -90,8 +90,11 @@ export const isMissing = (
     value: string | number,
     options: ConditionOptions,
 ): boolean => {
+    // MySQL compares tag names without case, so a case change is not a delete.
     if (filter.category === 'tags') {
-        return !options.tags.some((tag) => tag.name === value);
+        const name = String(value).toLowerCase();
+
+        return !options.tags.some((tag) => tag.name.toLowerCase() === name);
     }
 
     return !options[filter.category].some((item) => item.id === value);

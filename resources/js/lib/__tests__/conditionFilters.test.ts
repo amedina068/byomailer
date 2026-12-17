@@ -14,7 +14,7 @@ import {
 } from '@/lib/conditionState';
 
 const OPTIONS: ConditionOptions = {
-    tags: [{ name: 'vip' }, { name: 'gold' }],
+    tags: [{ name: 'vip' }, { name: 'gold' }, { name: 'ñandú' }],
     lists: [{ id: 1, name: 'Customers' }],
     topics: [{ id: 7, name: 'News', list_name: 'Customers' }],
     attribute_keys: ['plan'],
@@ -161,6 +161,15 @@ describe('conditionSentence', () => {
         expect(conditionSentence({ segment_id: 5 }, OPTIONS)).toBe(
             'is in segment #5 (deleted)',
         );
+    });
+
+    it('finds a tag without case, as MySQL does', () => {
+        const value = [tags('all', ['VIP', 'Ñandú'])];
+
+        expect(conditionSentence(value, OPTIONS)).toBe(
+            'has all of the tags VIP, Ñandú',
+        );
+        expect(conditionMatchesNobody(value, OPTIONS)).toBe(false);
     });
 
     it('marks an archived segment', () => {
