@@ -2,6 +2,9 @@
 
 namespace App\Support;
 
+use App\Models\Message;
+use Keepsuit\Liquid\Exceptions\LiquidException;
+
 trait DetectsTemplateVariables
 {
     /**
@@ -20,7 +23,9 @@ trait DetectsTemplateVariables
     ];
 
     /**
-     * Detect {{variable}} placeholders in the given content.
+     * Detect the variables of the given content: the {{variable}} placeholders,
+     * and for Liquid content each variable that the Liquid code reads. Plain
+     * content and content that is not valid Liquid keep the placeholder scan.
      *
      * @return array<int, string>
      */
@@ -30,9 +35,7 @@ trait DetectsTemplateVariables
             return [];
         }
 
-        preg_match_all('/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/', $content, $matches);
-
-        return collect($matches[1] ?? [])
+        return collect($this->liquidVariables($content) ?? $this->placeholderVariables($content))
             ->map(fn (string $match): string => trim($match))
             ->filter()
             ->reject(fn (string $name): bool => in_array($name, $this->reservedTemplateVariables, true))
@@ -40,5 +43,39 @@ trait DetectsTemplateVariables
             ->sort()
             ->values()
             ->all();
+    }
+
+    /**
+     * The variables that valid Liquid code reads, without the variables of
+     * conditional sections. Null for plain content and invalid Liquid.
+     *
+     * @return list<string>|null
+     */
+    private function liquidVariables(string $content): ?array
+    {
+        if (Liquid::isPlain($content)) {
+            return null;
+        }
+
+        try {
+            $names = Liquid::variables($content);
+        } catch (LiquidException) {
+            return null;
+        }
+
+        return array_values(array_filter(
+            $names,
+            fn (string $name): bool => ! str_starts_with($name, Message::CONDITION_VARIABLE_PREFIX),
+        ));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function placeholderVariables(string $content): array
+    {
+        preg_match_all('/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/', $content, $matches);
+
+        return $matches[1];
     }
 }

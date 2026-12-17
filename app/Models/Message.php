@@ -49,6 +49,12 @@ class Message extends Model
     public const RESERVED_TEMPLATE_FIELDS = ['unsubscribe_url', 'preferences_url', 'postal_address'];
 
     /**
+     * Conditional sections read variables with this prefix. The send sets
+     * them, so they are never template fields.
+     */
+    public const CONDITION_VARIABLE_PREFIX = 'bm_condition';
+
+    /**
      * @var list<string>
      */
     protected $guarded = [];
@@ -120,6 +126,7 @@ class Message extends Model
             if ($this->usesLiquid()) {
                 return collect($this->templateParts())
                     ->flatMap(fn (string $part): array => Liquid::variables($part))
+                    ->reject(fn (string $field): bool => str_starts_with($field, self::CONDITION_VARIABLE_PREFIX))
                     ->unique()
                     ->values()
                     ->all();
