@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Events\ContactTagsSynced;
 use App\Jobs\ProcessVisualAutomationEnrollmentJob;
 use App\Models\Contact;
 use App\Models\ContactMail;
@@ -15,7 +16,10 @@ use App\Models\VisualAutomationEnrollment;
 use App\Services\VisualAutomationEngine;
 use App\Support\Tenant;
 use Carbon\Carbon;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -992,6 +996,83 @@ class VisualAutomationEngineTest extends TestCase
 
         $this->assertSame('skipped', $enrollment->steps()->first()->status);
         $this->assertSame('completed', $enrollment->fresh()->status);
+    }
+
+    public function test_remove_tag_keeps_a_tag_that_another_process_adds_at_the_same_time(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $removed = Tag::factory()->for($user)->create();
+        $concurrent = Tag::factory()->for($user)->create();
+        $contact = Contact::factory()->for($user)->create();
+        $contact->tags()->attach($removed);
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('a', 'action', ['action_type' => 'remove_tag', 'value' => $removed->id]),
+        ], [$this->edge('t', 'a')]);
+        $this->engine->enroll($automation, $contact);
+
+        // Another request adds a tag right after the engine reads the tags of the contact.
+        $injected = false;
+        DB::listen(function (QueryExecuted $query) use (&$injected, $contact, $concurrent): void {
+            if (! $injected && str_contains($query->sql, 'contact_tag') && str_starts_with(strtolower($query->sql), 'select "tags"."id"')) {
+                $injected = true;
+                DB::table('contact_tag')->insert(['contact_id' => $contact->id, 'tag_id' => $concurrent->id, 'created_at' => now(), 'updated_at' => now()]);
+            }
+        });
+
+        $this->engine->processAllPending();
+
+        $this->assertTrue($injected);
+        $this->assertFalse($contact->tags()->whereKey($removed->id)->exists());
+        $this->assertTrue($contact->tags()->whereKey($concurrent->id)->exists());
+    }
+
+    public function test_remove_tag_reports_only_the_removed_tag(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $removed = Tag::factory()->for($user)->create();
+        $kept = Tag::factory()->for($user)->create();
+        $contact = Contact::factory()->for($user)->create();
+        $contact->tags()->attach([$removed->id, $kept->id]);
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('a', 'action', ['action_type' => 'remove_tag', 'value' => $removed->id]),
+        ], [$this->edge('t', 'a')]);
+        $this->engine->enroll($automation, $contact);
+
+        Event::fake([ContactTagsSynced::class]);
+        $this->engine->processAllPending();
+
+        Event::assertDispatched(ContactTagsSynced::class, fn (ContactTagsSynced $event): bool => $event->changes === [
+            'attached' => [],
+            'detached' => [$removed->id],
+            'updated' => [],
+        ]);
+        $this->assertTrue($contact->tags()->whereKey($kept->id)->exists());
+    }
+
+    public function test_remove_list_removes_only_that_list(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $removed = MailList::factory()->for($user)->create();
+        $kept = MailList::factory()->for($user)->create();
+        $contact = Contact::factory()->for($user)->create();
+        $contact->lists()->attach([$removed->id, $kept->id]);
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('a', 'action', ['action_type' => 'remove_list', 'value' => $removed->id]),
+        ], [$this->edge('t', 'a')]);
+        $this->engine->enroll($automation, $contact);
+
+        $this->engine->processAllPending();
+
+        $this->assertSame([$kept->id], $contact->lists()->pluck('lists.id')->all());
     }
 
     /**
