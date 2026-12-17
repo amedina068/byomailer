@@ -175,8 +175,18 @@ const deleteAutomation = () => {
                                 class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5"
                             >
                                 <p class="text-xs text-muted-foreground">
-                                    {{ automation.enrollments_count }}
-                                    contacts enrolled
+                                    <span
+                                        class="font-[family-name:var(--bm-font-mono)] tabular-nums"
+                                        >{{
+                                            automation.enrollments_count
+                                        }}</span
+                                    >
+                                    {{
+                                        automation.enrollments_count === 1
+                                            ? 'contact'
+                                            : 'contacts'
+                                    }}
+                                    enrolled
                                 </p>
                                 <template
                                     v-if="
