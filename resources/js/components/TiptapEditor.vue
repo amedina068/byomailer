@@ -31,6 +31,7 @@ import InsertLinkModal from '@/components/InsertLinkModal.vue';
 import HtmlPreview from '@/components/templates/HtmlPreview.vue';
 import BlockTypeMenu from '@/components/tiptap/BlockTypeMenu.vue';
 import ColorMenu from '@/components/tiptap/ColorMenu.vue';
+import { ConditionalSection } from '@/components/tiptap/ConditionalSection';
 import { ContentSlotBadge } from '@/components/tiptap/ContentSlotBadge';
 import { inlineElementDefaults } from '@/components/tiptap/elementDefaults';
 import { EMAIL_CONTENT_EXTENSIONS } from '@/components/tiptap/emailExtensions';
@@ -106,6 +107,7 @@ const extensions = [
         placeholder: props.placeholder ?? 'Write your content here...',
     }),
     ...TYPOGRAPHY_EXTENSIONS,
+    ConditionalSection,
 ];
 
 if (props.mode === 'template') {
