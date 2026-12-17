@@ -20,6 +20,8 @@ class UpdateBlockRequest extends FormRequest
      */
     public function rules(): array
     {
+        $stored = Block::query()->find($this->route('block'))?->html_content;
+
         return [
             'name' => [
                 'required',
@@ -30,7 +32,7 @@ class UpdateBlockRequest extends FormRequest
                     ->where(fn ($query) => $query->where('client_id', $this->user()->client_id))
                     ->ignore($this->route('block')),
             ],
-            'html_content' => ['required', 'string', new SafeHtml, new ValidLiquid(Block::query()->find($this->route('block'))?->html_content)],
+            'html_content' => ['required', 'string', new SafeHtml, new ValidLiquid($stored)],
         ];
     }
 

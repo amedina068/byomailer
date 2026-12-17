@@ -22,6 +22,7 @@ class BlockRequest extends FormRequest
     {
         $clientId = $this->user()?->client_id ?? 0;
         $blockId = $this->route('blockId') ?? null;
+        $stored = $blockId === null ? null : Block::query()->find($blockId)?->html_content;
 
         return [
             'name' => [
@@ -33,7 +34,7 @@ class BlockRequest extends FormRequest
                     ->where(fn ($query) => $query->where('client_id', $clientId))
                     ->ignore($blockId),
             ],
-            'html_content' => ['required', 'string', new SafeHtml, new ValidLiquid($blockId === null ? null : Block::query()->find($blockId)?->html_content)],
+            'html_content' => ['required', 'string', new SafeHtml, new ValidLiquid($stored)],
         ];
     }
 
