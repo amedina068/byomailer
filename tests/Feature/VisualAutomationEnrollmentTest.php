@@ -3,14 +3,21 @@
 namespace Tests\Feature;
 
 use App\Events\ContactSequenceFinished;
+use App\Events\ContactTagsSynced;
+use App\Listeners\EnrollVisualAutomationsForSyncedTags;
 use App\Models\Contact;
 use App\Models\MailList;
 use App\Models\Sequence;
 use App\Models\Tag;
 use App\Models\User;
 use App\Models\VisualAutomation;
+use App\Services\VisualAutomationEngine;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
+use Mockery;
+use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -135,6 +142,38 @@ class VisualAutomationEnrollmentTest extends TestCase
         $this->contact->syncTags([$tag->id], true);
 
         $this->assertFalse($automation->enrollments()->where('contact_id', $this->contact->id)->exists());
+    }
+
+    public function test_a_duplicate_trigger_edge_enrolls_the_contact_once(): void
+    {
+        $tag = Tag::factory()->for($this->user)->create();
+        $workflow = $this->workflow('tag_added', $tag->id);
+        $workflow['edges'][] = ['id' => 'edge-2', 'source' => 'trigger-1', 'target' => 'action-1'];
+        $automation = VisualAutomation::factory()->for($this->user)->live()->create(['workflow' => $workflow]);
+
+        $this->contact->syncTags([$tag->id], true);
+
+        $this->assertEnrolled($automation);
+    }
+
+    public function test_an_error_in_one_automation_does_not_stop_the_enrollment_in_the_next_automations(): void
+    {
+        Exceptions::fake();
+        $tag = Tag::factory()->for($this->user)->create();
+        $broken = $this->liveAutomation('tag_added', $tag->id);
+        $healthy = $this->liveAutomation('tag_added', $tag->id);
+
+        $this->partialMock(VisualAutomationEngine::class, function (MockInterface $mock) use ($broken): void {
+            $mock->shouldReceive('enroll')
+                ->with(Mockery::on(fn (VisualAutomation $automation): bool => $automation->is($broken)), Mockery::any())
+                ->andThrow(new RuntimeException('Broken workflow'));
+            $mock->shouldReceive('enroll')->passthru();
+        });
+
+        app(EnrollVisualAutomationsForSyncedTags::class)->handle(new ContactTagsSynced($this->contact, ['attached' => [$tag->id]]));
+
+        Exceptions::assertReported(RuntimeException::class);
+        $this->assertEnrolled($healthy);
     }
 
     private function liveAutomation(string $triggerType, ?int $value): VisualAutomation
