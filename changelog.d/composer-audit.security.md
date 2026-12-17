@@ -1,0 +1,1 @@
+- The locked packages have no known security advisory. This update includes `guzzlehttp/guzzle` 8.8.1, `laravel/framework` 13.48.0, `laravel/mcp` 1.4.0, `spatie/laravel-medialibrary` 11.25.0 and Symfony 8.2.2.
