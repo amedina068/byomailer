@@ -1,0 +1,1 @@
+- The API newsletter endpoints and the MCP tools `create-newsletter-tool`, `update-newsletter-tool`, `create-sequence-step-tool` and `update-sequence-step-tool` accept `markdown_content` in place of `html_content`. The server converts the Markdown to HTML with the default styles of the dashboard editor. The API also accepts `markdown_content_b` for variant B of an A/B test.

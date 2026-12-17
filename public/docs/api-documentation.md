@@ -956,7 +956,7 @@ Headers
 
 ### POST `/api/v1/newsletters`
 
-Create a new newsletter. Defaults to `"draft"` status. Set `status` to `"live"` to send — this requires `subject`, `html_content`, a verified `email_identity_id`, and `scheduled_at`. If `scheduled_at` is in the future the newsletter is stored as `"scheduled"` and queued by the scheduler when due; otherwise it is dispatched immediately with status `"queued"`. `scheduled_at` is **required when `status` is `"live"`** and **prohibited otherwise**. It must be an ISO 8601 datetime in **UTC** and accepts values up to 60 seconds in the past (clock skew tolerance). If `title` is omitted, it defaults to `"Untitled newsletter"`. The `html_content` is automatically converted to plain text for the `text_content` field.
+Create a new newsletter. Defaults to `"draft"` status. Set `status` to `"live"` to send — this requires `subject`, `html_content` or `markdown_content`, a verified `email_identity_id`, and `scheduled_at`. If `scheduled_at` is in the future the newsletter is stored as `"scheduled"` and queued by the scheduler when due; otherwise it is dispatched immediately with status `"queued"`. `scheduled_at` is **required when `status` is `"live"`** and **prohibited otherwise**. It must be an ISO 8601 datetime in **UTC** and accepts values up to 60 seconds in the past (clock skew tolerance). If `title` is omitted, it defaults to `"Untitled newsletter"`. The `html_content` is automatically converted to plain text for the `text_content` field.
 
 When `status` is `"live"`, the response has `meta.warnings`: a list of compliance warnings, for example content without `{{ unsubscribe_url }}` or an account without a postal address. Warnings never block the send. Show them to the user. For a draft, `meta.warnings` is an empty list.
 
@@ -967,7 +967,8 @@ When `status` is `"live"`, the response has `meta.warnings`: a list of complianc
 | `title` | string | No | Newsletter title. Defaults to `"Untitled newsletter"`. |
 | `subject` | string | required\_if `status=live` | Email subject. May contain `{{ variables }}`. |
 | `preview_text` | string | No | Optional inbox preheader (max 255 chars). Shown next to the subject in clients like Gmail and Apple Mail. May contain `{{ variables }}`. |
-| `html_content` | string | required\_if `status=live` | HTML body. Validated against the `SafeHtml` rule. |
+| `html_content` | string | required\_if `status=live` and no `markdown_content` | HTML body. Validated against the `SafeHtml` rule. Stored as sent. |
+| `markdown_content` | string | No | Body as GitHub-flavored Markdown, in place of `html_content`. Do not send both. See "Markdown body" below. |
 | `status` | string | No | `"draft"` (default) or `"live"`. |
 | `scheduled_at` | string | required\_if `status=live` | ISO 8601 datetime in **UTC**. Required when `status` is `"live"`; prohibited otherwise. Must be at-or-after the current time (60s clock-skew tolerance). |
 | `email_identity_id` | integer | required\_if `status=live` | ID of a verified `email_identity` belonging to the client. |
@@ -975,10 +976,39 @@ When `status` is `"live"`, the response has `meta.warnings`: a list of complianc
 | `ab_test_enabled` | boolean | No | When `true`, `subject_b` and `html_content_b` are required. |
 | `subject_b` | string | required\_if `ab_test_enabled=true` | Subject for the B variant. |
 | `preview_text_b` | string | No | Optional preheader for the B variant (max 255). |
-| `html_content_b` | string | required\_if `ab_test_enabled=true` | HTML body for the B variant. |
+| `html_content_b` | string | required\_if `ab_test_enabled=true` and no `markdown_content_b` | HTML body for the B variant. |
+| `markdown_content_b` | string | No | Markdown body for the B variant, in place of `html_content_b`. Do not send both. |
 | `content_variables` | object | No | Map of `{{ variable }}` defaults: `{ "first_name": "Friend" }`. |
 | `filters` | array | No | Audience filters. See the Filters reference. Max 20. |
 | `project_ids` | array | No | Numeric project IDs to assign the newsletter to (see Projects section). Replaces the full set; `[]` detaches all. |
+
+**Markdown body**
+
+Send `markdown_content` to write the body in Markdown. The server converts it to HTML and adds the default inline styles of the dashboard editor to `p`, `h1`, `h2`, `h3`, `ul`, `ol`, `blockquote` and `a`. You do not write inline styles. The server stores only the HTML, so the response and the dashboard show `html_content`.
+
+- A request that sends `markdown_content` and `html_content` together returns **422**: `The markdown content field prohibits html content from being present.`
+- `{{ variable }}` placeholders stay as they are, also in a link: `[Unsubscribe]({{ unsubscribe_url }})`.
+- Raw HTML in the Markdown stays. The converted HTML must pass the `SafeHtml` rule. A `<script>` tag becomes text. A link with an unsafe scheme, for example `javascript:`, loses its `href`.
+- The Markdown and the converted HTML have the same limit as `html_content`: 524288 characters.
+- With an `email_template_id`, the converted HTML goes into the `{{ content }}` slot of the template.
+- `html_content` that you send is stored as it is. The server adds no styles to it.
+
+Body (Markdown)
+
+```json
+{
+  "title": "March Product Update",
+  "subject": "What's new in March",
+  "markdown_content": "# March Update\n\nHere is **what is new**.\n\n- Faster sends\n- A new editor\n\n[Unsubscribe]({{ unsubscribe_url }})"
+}
+```
+
+The stored `html_content` of this request starts with:
+
+```html
+<h1 style="font-family: Georgia, &quot;Times New Roman&quot;, serif; font-size: 32px; color: #111827; font-weight: 700; margin-top: 24px; margin-bottom: 12px">March Update</h1>
+<p style="font-family: Arial, Helvetica, sans-serif; font-size: 16px; color: #1f2937; font-weight: 400; margin-top: 0; margin-bottom: 16px">Here is <strong>what is new</strong>.</p>
+```
 
 **Request**
 
@@ -1112,7 +1142,7 @@ Body (minimal draft — title auto-generated)
 
 ### PATCH `/api/v1/newsletters/{newsletterId}`
 
-Update an existing draft or scheduled newsletter. Queued, ab\_testing, sent, or failed newsletters return **422** with a `status` validation error (not 404). A request with only `title` and `project_ids` changes these labels in any status. A change to a scheduled newsletter must keep a subject and a body, or it returns **422**. Sending `filters` removes a saved segment from the newsletter. All fields are optional but at least one must be provided. When setting `status` to `"live"`, the newsletter must have `subject`, `html_content`, and a verified `email_identity_id` — either provided in this request or already saved on the newsletter. `scheduled_at` is rejected unless `status` is `"live"`. Setting `status` to `"draft"`, or `scheduled_at` to `null` with no `status`, returns a scheduled newsletter to draft and clears `scheduled_at`. If the send started first, a `"draft"` or `"live"` request returns **422** with a `status` validation error and nothing changes. A `"live"` request returns `meta.warnings`, the same as create. Disabling A/B (`ab_test_enabled=false`) deletes the variant-B message.
+Update an existing draft or scheduled newsletter. Queued, ab\_testing, sent, or failed newsletters return **422** with a `status` validation error (not 404). A request with only `title` and `project_ids` changes these labels in any status. A change to a scheduled newsletter must keep a subject and a body, or it returns **422**. Sending `filters` removes a saved segment from the newsletter. All fields are optional but at least one must be provided. When setting `status` to `"live"`, the newsletter must have `subject`, `html_content`, and a verified `email_identity_id` — either provided in this request or already saved on the newsletter. To replace the body with Markdown, send `markdown_content` (or `markdown_content_b`) in place of `html_content` (or `html_content_b`). The rules are the same as in "Markdown body" of the create endpoint. `scheduled_at` is rejected unless `status` is `"live"`. Setting `status` to `"draft"`, or `scheduled_at` to `null` with no `status`, returns a scheduled newsletter to draft and clears `scheduled_at`. If the send started first, a `"draft"` or `"live"` request returns **422** with a `status` validation error and nothing changes. A `"live"` request returns `meta.warnings`, the same as create. Disabling A/B (`ab_test_enabled=false`) deletes the variant-B message.
 
 **Request**
 
