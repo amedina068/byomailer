@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\DeleteTag;
 use App\Events\ContactTagsSynced;
 use App\Jobs\ProcessVisualAutomationEnrollmentJob;
 use App\Models\Contact;
@@ -20,6 +21,7 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -995,6 +997,53 @@ class VisualAutomationEngineTest extends TestCase
         $this->drain(1);
 
         $this->assertSame('skipped', $enrollment->steps()->first()->status);
+        $this->assertSame('completed', $enrollment->fresh()->status);
+    }
+
+    public function test_an_action_with_a_deleted_tag_is_skipped_and_the_workflow_continues(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $tag = Tag::factory()->for($user)->create();
+        $list = MailList::factory()->for($user)->create();
+        $contact = Contact::factory()->for($user)->create();
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('a', 'action', ['action_type' => 'add_tag', 'value' => $tag->id]),
+            $this->node('b', 'action', ['action_type' => 'add_list', 'value' => $list->id]),
+        ], [$this->edge('t', 'a'), $this->edge('a', 'b')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+        app(DeleteTag::class)->handle($tag);
+        Log::spy();
+
+        (new ProcessVisualAutomationEnrollmentJob($enrollment->id))->handle($this->engine);
+        $this->engine->processAllPending();
+
+        $this->assertSame('skipped', $enrollment->steps()->where('node_id', 'a')->value('status'));
+        $this->assertTrue($contact->lists()->whereKey($list->id)->exists());
+        $this->assertSame('completed', $enrollment->fresh()->status);
+        Log::shouldHaveReceived('warning')->once();
+    }
+
+    public function test_an_action_does_not_attach_a_tag_of_another_client(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $foreignTag = Tenant::run(User::factory()->create()->client_id, fn (): Tag => Tag::factory()->create());
+        $contact = Contact::factory()->for($user)->create();
+
+        $automation = $this->createAutomationWithWorkflow($user, [
+            $this->node('t', 'trigger'),
+            $this->node('a', 'action', ['action_type' => 'add_tag', 'value' => $foreignTag->id]),
+        ], [$this->edge('t', 'a')]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+        $this->engine->processAllPending();
+
+        $this->assertSame('skipped', $enrollment->steps()->where('node_id', 'a')->value('status'));
+        $this->assertSame(0, DB::table('contact_tag')->where('contact_id', $contact->id)->count());
         $this->assertSame('completed', $enrollment->fresh()->status);
     }
 
