@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use App\Models\Message;
 use App\Support\Liquid\EmailExtension;
 use App\Support\Liquid\LiquidException;
 use App\Support\Liquid\RenderLimits;
@@ -41,6 +40,12 @@ class Liquid
      * content, the query string separator and its output use this one rule.
      */
     public const VARIABLE_NAME = '[A-Za-z0-9_.-]+';
+
+    /**
+     * Conditional sections read variables with this prefix. The send sets
+     * them, so they are never template fields.
+     */
+    public const CONDITION_VARIABLE_PREFIX = 'bm_condition';
 
     /**
      * `render` reads files. `echo`, `liquid`, `cycle` and `ifchanged` print
@@ -169,7 +174,7 @@ class Liquid
 
         return array_values(array_filter(
             $names,
-            fn (string $name): bool => ! str_starts_with($name, Message::CONDITION_VARIABLE_PREFIX),
+            fn (string $name): bool => ! str_starts_with($name, self::CONDITION_VARIABLE_PREFIX),
         ));
     }
 
