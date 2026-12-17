@@ -20,7 +20,6 @@ import {
     PhTextStrikethrough,
     PhTextUnderline,
 } from '@phosphor-icons/vue';
-import Image from '@tiptap/extension-image';
 import Link from '@tiptap/extension-link';
 import Placeholder from '@tiptap/extension-placeholder';
 import TextAlign from '@tiptap/extension-text-align';
@@ -38,6 +37,7 @@ import BlockTypeMenu from '@/components/tiptap/BlockTypeMenu.vue';
 import ColorMenu from '@/components/tiptap/ColorMenu.vue';
 import { ContentSlotBadge } from '@/components/tiptap/ContentSlotBadge';
 import { inlineElementDefaults } from '@/components/tiptap/elementDefaults';
+import { EmailImage } from '@/components/tiptap/emailImage';
 import FontFamilyMenu from '@/components/tiptap/FontFamilyMenu.vue';
 import FontSizeMenu from '@/components/tiptap/FontSizeMenu.vue';
 import { TYPOGRAPHY_EXTENSIONS } from '@/components/tiptap/typography';
@@ -111,11 +111,7 @@ const extensions = [
         },
     }),
     Underline,
-    Image.configure({
-        HTMLAttributes: {
-            class: 'max-w-full h-auto rounded-lg',
-        },
-    }),
+    EmailImage,
     Link.configure({
         openOnClick: false,
         HTMLAttributes: {
@@ -140,7 +136,11 @@ const editor = useEditor({
     editable: !props.disabled,
     extensions,
     editorProps: {
-        attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': props.ariaLabel ?? 'Content' },
+        attributes: {
+            role: 'textbox',
+            'aria-multiline': 'true',
+            'aria-label': props.ariaLabel ?? 'Content',
+        },
     },
     onUpdate: ({ editor }) => {
         emit('update:modelValue', fromEditorHtml(editor.getHTML()));
@@ -189,7 +189,9 @@ watch(
         const currentSerialized = fromEditorHtml(editor.value.getHTML());
 
         if (currentSerialized !== value) {
-            editor.value.commands.setContent(toEditorHtml(value), { emitUpdate: false });
+            editor.value.commands.setContent(toEditorHtml(value), {
+                emitUpdate: false,
+            });
         }
     },
 );
@@ -205,7 +207,9 @@ watch(
 
 onMounted(() => {
     if (editor.value && props.modelValue) {
-        editor.value.commands.setContent(toEditorHtml(props.modelValue), { emitUpdate: false });
+        editor.value.commands.setContent(toEditorHtml(props.modelValue), {
+            emitUpdate: false,
+        });
     }
 });
 
@@ -583,13 +587,18 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
         </div>
 
         <div class="p-3">
-            <div class="overflow-hidden rounded-md border border-border/40 bg-white">
+            <div
+                class="overflow-hidden rounded-md border border-border/40 bg-white"
+            >
                 <div
                     v-if="templateChrome?.hasSlot"
                     class="border-b border-dashed border-border/60"
                     data-template-chrome="before"
                 >
-                    <HtmlPreview :html="templateChrome.before" :min-height="40" />
+                    <HtmlPreview
+                        :html="templateChrome.before"
+                        :min-height="40"
+                    />
                 </div>
 
                 <EditorContent
@@ -604,7 +613,10 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
                     class="border-t border-dashed border-border/60"
                     data-template-chrome="after"
                 >
-                    <HtmlPreview :html="templateChrome.after" :min-height="40" />
+                    <HtmlPreview
+                        :html="templateChrome.after"
+                        :min-height="40"
+                    />
                 </div>
             </div>
         </div>
@@ -773,6 +785,4 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
     border: 1px dashed #f59e0b;
     cursor: default;
 }
-
-
 </style>
