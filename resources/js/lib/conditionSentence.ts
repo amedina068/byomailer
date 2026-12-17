@@ -5,7 +5,7 @@ import {
     type ReferenceFilter,
     type StoredCondition,
 } from '@/lib/conditionFilters';
-import { filterClause } from '@/lib/filterSentence';
+import { filterClause, topicLabel } from '@/lib/filterSentence';
 
 const referenceName = (
     filter: ReferenceFilter,
@@ -19,11 +19,7 @@ const referenceName = (
     }
 
     if (filter.category === 'topics') {
-        const topic = options.topics.find((item) => item.id === value)!;
-
-        return topic.list_name
-            ? `${topic.name} (${topic.list_name})`
-            : topic.name;
+        return topicLabel(options.topics.find((item) => item.id === value)!);
     }
 
     return filter.category === 'lists'

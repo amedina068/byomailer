@@ -22,6 +22,13 @@ export interface FilterSentenceContext {
 
 const NOT_CONFIGURED = '(not configured)';
 
+/** A topic name with its list name, for example "Product (Customers)". */
+export const topicLabel = (topic: {
+    name: string;
+    list_name: string | null;
+}): string =>
+    topic.list_name ? `${topic.name} (${topic.list_name})` : topic.name;
+
 const ATTRIBUTE_OPERATOR_LABELS: Record<AttributeOperator, string> = {
     equals: 'is',
     not_equals: 'is not',
@@ -138,9 +145,7 @@ const topicSentence = (
             .filter((id) => id > 0)
             .map((id) => {
                 const topic = context.topics.find((t) => t.id === id);
-                return topic
-                    ? `${topic.name}${topic.list_name ? ` (${topic.list_name})` : ''}`
-                    : `Topic #${id}`;
+                return topic ? topicLabel(topic) : `Topic #${id}`;
             })
             .join(', ') || NOT_CONFIGURED;
     const modeText: Record<string, string> = {
@@ -153,7 +158,8 @@ const topicSentence = (
 };
 
 const dateSentence = (filter: DateFilter): string => {
-    const operatorLabel = DATE_OPERATOR_LABELS[filter.operator] ?? filter.operator;
+    const operatorLabel =
+        DATE_OPERATOR_LABELS[filter.operator] ?? filter.operator;
 
     if (RELATIVE_DATE_OPERATORS.includes(filter.operator)) {
         const days = filter.values.days;
