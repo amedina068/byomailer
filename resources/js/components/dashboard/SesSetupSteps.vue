@@ -50,7 +50,7 @@ const eventQueueStep = (): Step | null => {
                   id: 'events',
                   title: 'Create the SES event queue',
                   description:
-                      'The AWS connection needs the SQS queue of this instance. Ask the owner of this instance to set the SQS settings.',
+                      'The AWS connection needs the SQS queue of this instance. An SQS queue is an AWS inbox for the bounce and complaint reports of SES. Ask the owner of this instance to set the SQS settings.',
                   done: false,
                   action: null,
               };
@@ -60,7 +60,7 @@ const eventQueueStep = (): Step | null => {
         id: 'events',
         title: 'Create the SES event queue',
         description:
-            'SES sends the bounces and the complaints to one SQS queue. Create the queue. Then set its settings on the server and restart the container.',
+            'SES sends the bounce and complaint reports to an SQS queue. An SQS queue is an AWS inbox for these reports. Your server administrator must create the queue, add its settings to the server and restart BYOMailer.',
         done: props.eventsConfigured,
         action: {
             label: 'Read the SES events guide',
@@ -77,7 +77,7 @@ const steps = computed<Step[]>(() => {
             id: 'aws',
             title: 'Connect your AWS account',
             description:
-                'Create an IAM user with the BYOMailer policy. Then enter its access key and the SES region.',
+                'An IAM user is an AWS login for an app. Create one with the BYOMailer policy. Then enter its access key and the SES region.',
             done: props.hasCredentials,
             action: {
                 label: 'Connect AWS',
@@ -109,7 +109,7 @@ const steps = computed<Step[]>(() => {
             id: 'sandbox',
             title: 'Leave the SES sandbox',
             description:
-                'A new SES account sends only to verified addresses. Request production access in the SES console.',
+                'The SES sandbox is the test mode of a new SES account. In the sandbox, SES sends only to verified addresses. Request production access in the SES console.',
             done: props.sandbox === false,
             action: {
                 label: 'Read the guide',
@@ -161,8 +161,9 @@ const doneCount = computed(
                     Connect Amazon SES
                 </h2>
                 <p class="text-sm" style="color: var(--bm-text-2)">
-                    BYOMailer sends email through your own Amazon SES account.
-                    Do these steps before you send the first email.
+                    Amazon SES is the email service of AWS. BYOMailer sends
+                    email through your own SES account. Do these steps before
+                    you send the first email.
                 </p>
             </div>
             <p

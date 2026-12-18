@@ -22,42 +22,59 @@ import { type NavItem } from '@/types';
 const sidebarNavItems: NavItem[] = [
     {
         title: 'Profile',
+        description:
+            'Change your name, your email address and the settings of your team.',
         href: editProfile(),
     },
     {
         title: 'Password',
+        description: 'Change the password that you use to log in.',
         href: editPassword(),
     },
     {
         title: 'Two-Factor Auth',
+        description:
+            'Add a second login step with a code from an app on your phone.',
         href: show(),
     },
     {
         title: 'Email identities',
+        description:
+            'Add and verify the domains and the addresses that you send email from.',
         href: emailIdentities(),
     },
     {
         title: 'AWS credentials',
+        description:
+            'Connect the AWS account that sends your email through Amazon SES.',
         href: emailCredentials(),
     },
     {
         title: 'Storage',
+        description:
+            'Keep the images of your emails in your own storage bucket.',
         href: storageSetting(),
     },
     {
         title: 'Team',
+        description: 'Invite teammates and give each teammate a role.',
         href: teamIndex(),
     },
     {
         title: 'API Tokens',
+        description:
+            'Create the keys that other apps use to connect to your account.',
         href: apiTokens(),
     },
     {
         title: 'Webhooks',
+        description: 'Send email events to your own systems as they occur.',
         href: webhooks(),
     },
     {
         title: 'Appearance',
+        description:
+            'Choose the light theme, the dark theme or the theme of your system.',
         href: editAppearance(),
     },
 ];
@@ -73,14 +90,18 @@ const visibleNavItems = computed(() =>
 );
 
 const { urlIsActive } = useActiveUrl();
+
+/** The subtitle says what the open settings page does. */
+const activeDescription = computed(
+    () =>
+        visibleNavItems.value.find((item) => urlIsActive(item.href))
+            ?.description ?? 'Manage your profile and account settings',
+);
 </script>
 
 <template>
     <div class="px-4 py-6">
-        <Heading
-            title="Settings"
-            description="Manage your profile and account settings"
-        />
+        <Heading title="Settings" :description="activeDescription" />
 
         <div class="flex flex-col lg:flex-row lg:space-x-12">
             <aside class="w-full max-w-xl lg:w-48">

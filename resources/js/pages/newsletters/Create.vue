@@ -31,20 +31,21 @@ import {
     filterToSentence,
     type FilterSentenceContext,
 } from '@/lib/filterSentence';
+import {
+    newsletterWizardBreadcrumbs,
+    newsletterWizardTitle,
+} from '@/lib/newsletterWizard';
 import { showSaveErrors } from '@/lib/saveErrors';
 import { extractSlot, hydrateTemplate } from '@/lib/template-slot';
 import { formatTimezoneLabel, formatUtcDateTimeForInput } from '@/lib/timezone';
-import newslettersRoutes, {
-    create as newsletterCreate,
-    index as newslettersIndex,
-} from '@/routes/newsletters';
+import newslettersRoutes from '@/routes/newsletters';
 import { show as newsletterPreviewShow } from '@/routes/newsletters/preview';
 import { show as newsletterScheduleShow } from '@/routes/newsletters/schedule';
 import {
     show as newsletterVariablesShow,
     update as newsletterVariablesUpdate,
 } from '@/routes/newsletters/variables';
-import type { AppPageProps, BreadcrumbItem } from '@/types';
+import type { AppPageProps } from '@/types';
 import type {
     AttributeOperator,
     AttributeValue,
@@ -158,15 +159,9 @@ const steps: Array<{ key: StepKey; title: string; description: string }> = [
     { key: 'schedule', title: 'Schedule', description: 'Choose when to send' },
 ];
 
-const breadcrumbs = computed((): BreadcrumbItem[] => [
-    { title: 'Newsletters', href: newslettersIndex().url },
-    {
-        title: 'Create newsletter',
-        href: props.draftNewsletter
-            ? newslettersRoutes.content.show(props.draftNewsletter.id).url
-            : newsletterCreate().url,
-    },
-]);
+const breadcrumbs = computed(() =>
+    newsletterWizardBreadcrumbs(props.draftNewsletter),
+);
 
 const findStepIndex = (key?: StepKey): number => {
     const index = steps.findIndex((step) => step.key === key);
@@ -778,7 +773,7 @@ watch(
 
 <template>
     <AppLayout :breadcrumbs="breadcrumbs">
-        <Head title="Create newsletter" />
+        <Head :title="newsletterWizardTitle(draftNewsletter)" />
 
         <section class="space-y-5">
             <!-- Header -->
@@ -787,7 +782,7 @@ watch(
                     class="text-2xl font-semibold"
                     style="color: var(--bm-text-1)"
                 >
-                    Create newsletter
+                    {{ newsletterWizardTitle(draftNewsletter) }}
                 </h1>
                 <p class="mt-1 text-sm" style="color: var(--bm-text-3)">
                     Move through each step to go from a draft to a scheduled

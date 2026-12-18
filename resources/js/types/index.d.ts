@@ -17,6 +17,8 @@ export interface NavItem {
     icon?: Component;
     isActive?: boolean;
     group?: string;
+    /** One plain help line. The menu shows it as a tooltip. */
+    description?: string;
 }
 
 export interface NavigationItem {
