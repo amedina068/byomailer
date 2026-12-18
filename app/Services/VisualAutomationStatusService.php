@@ -117,7 +117,7 @@ class VisualAutomationStatusService
      *
      * @return list<string>
      */
-    private function describeProblems(MessageBag $errors, mixed $workflow): array
+    public function describeProblems(MessageBag $errors, mixed $workflow): array
     {
         $problems = [];
 

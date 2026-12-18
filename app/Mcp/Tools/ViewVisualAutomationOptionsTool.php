@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Mcp\Tools;
+
+use App\Models\MailList;
+use App\Models\Segment;
+use App\Models\Sequence;
+use App\Models\Tag;
+use App\Models\Topic;
+use App\Support\VisualAutomationNodeSummary;
+use App\Support\VisualAutomationWorkflowCatalog;
+use App\Support\VisualAutomationWorkflowValidator;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+use Laravel\Mcp\ResponseFactory;
+use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+
+#[IsReadOnly]
+#[Description('Describe the building blocks of a visual automation workflow for the authenticated account: the node types, the trigger, action and condition kinds with the record that each "value" points to, every key of the node "data" object with its rules, the graph rules, an example workflow, and the tags, lists, topics, sequences and segments of the account with their ids. Call it before create-visual-automation and update-visual-automation.')]
+class ViewVisualAutomationOptionsTool extends Tool
+{
+    protected string $name = 'view-visual-automation-options';
+
+    /**
+     * @var list<string>
+     */
+    private const GRAPH_RULES = [
+        'A workflow has exactly one trigger node.',
+        'Each connection goes from a step to a next step. Nothing connects back to the trigger.',
+        'Each step has at most one step before it. Two paths cannot join, and the workflow cannot loop.',
+        'A connection from a condition starts at its "yes" or its "no" branch (sourceHandle). Other connections have no sourceHandle.',
+        'Each action and condition points to a record with "value". Only an action with no record kind (for example unsubscribe_contact) has no value.',
+        'A trigger with no value starts for each record of its kind, for example each list.',
+        'A delay waits "duration" times "unit". It can be at most 365 days, 8760 hours or 525600 minutes.',
+        'A draft can be saved with draft sequences. To go live, the trigger needs a next step, and each "add_sequence" sequence must be live.',
+    ];
+
+    public function handle(Request $request): Response|ResponseFactory
+    {
+        return Response::structured([
+            'node_types' => array_map($this->nodeType(...), VisualAutomationWorkflowCatalog::nodeTypes()),
+            'data_fields' => VisualAutomationWorkflowCatalog::dataFields(),
+            'limits' => [
+                'max_nodes' => VisualAutomationWorkflowValidator::MAX_NODES,
+                'max_edges' => VisualAutomationWorkflowValidator::MAX_EDGES,
+                'max_delay' => VisualAutomationWorkflowValidator::MAX_DELAY,
+            ],
+            'graph_rules' => self::GRAPH_RULES,
+            'example_workflow' => $this->exampleWorkflow(),
+            'available' => $this->availableRecords(),
+        ]);
+    }
+
+    /**
+     * @return array{type: string, kind_field: string|null, kinds: list<array{kind: string, description: string, value: string|null}>}
+     */
+    private function nodeType(string $type): array
+    {
+        $kinds = array_map(function (string $kind) use ($type): array {
+            $record = VisualAutomationWorkflowCatalog::recordOf($kind);
+            $value = match (true) {
+                $record === null => null,
+                $type === 'trigger' => "Optional {$record} id. Leave it out to start for each {$record}.",
+                default => "Required {$record} id.",
+            };
+
+            return [
+                'kind' => $kind,
+                'description' => VisualAutomationNodeSummary::kindDescription($kind),
+                'value' => $value,
+            ];
+        }, VisualAutomationWorkflowCatalog::kinds($type));
+
+        return [
+            'type' => $type,
+            'kind_field' => VisualAutomationWorkflowCatalog::kindKey($type),
+            'kinds' => $kinds,
+        ];
+    }
+
+    /**
+     * @return array<string, list<array<string, mixed>>>
+     */
+    private function exampleWorkflow(): array
+    {
+        return [
+            'nodes' => [
+                ['id' => 'trigger-1', 'type' => 'trigger', 'position' => ['x' => 0, 'y' => 0], 'data' => ['trigger_type' => 'tag_added', 'value' => 12]],
+                ['id' => 'delay-1', 'type' => 'delay', 'position' => ['x' => 0, 'y' => 200], 'data' => ['duration' => 2, 'unit' => 'days']],
+                ['id' => 'condition-1', 'type' => 'condition', 'position' => ['x' => 0, 'y' => 400], 'data' => ['condition_type' => 'in_list', 'value' => 3]],
+                ['id' => 'action-1', 'type' => 'action', 'position' => ['x' => -200, 'y' => 600], 'data' => ['action_type' => 'add_sequence', 'value' => 7]],
+                ['id' => 'action-2', 'type' => 'action', 'position' => ['x' => 200, 'y' => 600], 'data' => ['action_type' => 'add_list', 'value' => 3]],
+            ],
+            'edges' => [
+                ['id' => 'edge-1', 'source' => 'trigger-1', 'target' => 'delay-1'],
+                ['id' => 'edge-2', 'source' => 'delay-1', 'target' => 'condition-1'],
+                ['id' => 'edge-3', 'source' => 'condition-1', 'target' => 'action-1', 'sourceHandle' => 'yes'],
+                ['id' => 'edge-4', 'source' => 'condition-1', 'target' => 'action-2', 'sourceHandle' => 'no'],
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, list<array<string, mixed>>>
+     */
+    private function availableRecords(): array
+    {
+        return [
+            'tags' => Tag::query()->orderBy('name')->get(['id', 'name'])
+                ->map(fn (Tag $tag): array => ['id' => $tag->id, 'name' => $tag->name])->all(),
+            'lists' => MailList::query()->orderBy('name')->get(['id', 'name'])
+                ->map(fn (MailList $list): array => ['id' => $list->id, 'name' => $list->name])->all(),
+            'topics' => Topic::query()->orderBy('name')->get(['id', 'name', 'list_id'])
+                ->map(fn (Topic $topic): array => ['id' => $topic->id, 'name' => $topic->name, 'list_id' => $topic->list_id])->all(),
+            'sequences' => Sequence::query()->orderBy('name')->get(['id', 'name', 'status'])
+                ->map(fn (Sequence $sequence): array => ['id' => $sequence->id, 'name' => $sequence->name, 'status' => $sequence->status->value])->all(),
+            'segments' => Segment::query()->orderBy('name')->get(['id', 'name', 'archived_at'])
+                ->map(fn (Segment $segment): array => ['id' => $segment->id, 'name' => $segment->name, 'archived' => $segment->archived_at !== null])->all(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function schema(JsonSchema $schema): array
+    {
+        return [];
+    }
+}

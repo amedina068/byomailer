@@ -159,8 +159,8 @@ const formatJson = (value: Record<string, unknown>): string =>
         <section class="mb-4">
             <h2 class="mb-2 text-2xl font-bold">Tools</h2>
             <p class="mb-8 text-muted-foreground">
-                Seventy-two tools. Start with a list tool to discover ids, then
-                read stats or content — use view-newsletter-filters,
+                Seventy-eight tools. Start with a list tool to discover ids,
+                then read stats or content — use view-newsletter-filters,
                 calculate-newsletter-contacts, create-newsletter,
                 update-newsletter and send-newsletter-test-mail to compose and
                 revise a draft newsletter, or create-sequence,
@@ -178,17 +178,20 @@ const formatJson = (value: Record<string, unknown>): string =>
                 (verified sending domains) in your own AWS SES.
                 list-automations, automation-details, view-automation-options,
                 create-automation and update-automation manage automations.
-                view-account-profile and update-account-profile read and change
-                the postal address, the timezone and the sunset rule of the
-                account. list-tags, rename-tag and delete-tag manage tags.
-                list-contact-attributes and update-contact-attribute-default
-                manage the default values of contact attributes. list-projects,
-                create-project, update-project and delete-project manage
-                projects. list-lists, create-list, update-list, create-topic,
-                update-topic and delete-topic manage lists and their topics.
-                list-segments, create-segment, update-segment and
-                set-segment-archived manage segments.
-                update-email-identity-reply-to,
+                list-visual-automations, visual-automation-details,
+                view-visual-automation-options, create-visual-automation,
+                update-visual-automation and set-visual-automation-status build
+                and run visual automations. view-account-profile and
+                update-account-profile read and change the postal address, the
+                timezone and the sunset rule of the account. list-tags,
+                rename-tag and delete-tag manage tags. list-contact-attributes
+                and update-contact-attribute-default manage the default values
+                of contact attributes. list-projects, create-project,
+                update-project and delete-project manage projects. list-lists,
+                create-list, update-list, create-topic, update-topic and
+                delete-topic manage lists and their topics. list-segments,
+                create-segment, update-segment and set-segment-archived manage
+                segments. update-email-identity-reply-to,
                 update-email-identity-link-domain and
                 check-email-identity-link-domain change the sender settings of
                 an identity. list-email-templates, email-template-content,

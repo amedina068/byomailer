@@ -1,0 +1,152 @@
+<?php
+
+namespace App\Mcp\Concerns;
+
+use App\Models\User;
+use App\Models\VisualAutomation;
+use App\Services\VisualAutomationStatusService;
+use App\Support\VisualAutomationWorkflowCatalog;
+use App\Support\VisualAutomationWorkflowValidator;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Contracts\Validation\Validator as ValidatorContract;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Validator;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+
+trait HandlesVisualAutomations
+{
+    /**
+     * The visual automations of the account with their enrollment counts and project ids.
+     *
+     * @return Builder<VisualAutomation>
+     */
+    protected function visualAutomationQuery(): Builder
+    {
+        return VisualAutomation::query()->withEnrollmentCounts();
+    }
+
+    protected function visualAutomationNotFound(mixed $id): Response
+    {
+        return Response::error("No visual automation found with id {$id}. Use list-visual-automations to find the ids.");
+    }
+
+    /**
+     * @return array{id: int, name: string, status: string, enrolled_count: int, active_count: int, project_ids: list<int>, created_at: ?string, updated_at: ?string}
+     */
+    protected function formatVisualAutomation(VisualAutomation $automation): array
+    {
+        return [
+            'id' => $automation->id,
+            'name' => $automation->name,
+            'status' => $automation->status,
+            'enrolled_count' => (int) ($automation->enrollments_count ?? $automation->enrollments()->count()),
+            'active_count' => (int) ($automation->active_enrollments_count ?? $automation->enrollments()->where('status', 'active')->count()),
+            'project_ids' => $automation->projects->pluck('id')->map(fn ($id): int => (int) $id)->values()->all(),
+            'created_at' => $automation->created_at?->toIso8601String(),
+            'updated_at' => $automation->updated_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * The saved fields that a tool reads from its arguments. A missing field
+     * keeps the value of the stored automation.
+     *
+     * @return array<string, mixed>
+     */
+    protected function visualAutomationInput(Request $request, ?VisualAutomation $automation = null): array
+    {
+        return [
+            'name' => $request->get('name', $automation?->name),
+            'workflow' => $request->get('workflow', $automation?->workflow),
+        ];
+    }
+
+    /**
+     * The save rules. They are the rules of the dashboard request.
+     *
+     * @return array<string, mixed>
+     */
+    protected function visualAutomationRules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            ...VisualAutomationWorkflowValidator::rules(),
+        ];
+    }
+
+    /**
+     * The attributes to save from the validated data.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    protected function visualAutomationDefinition(array $validated): array
+    {
+        return [
+            'name' => $validated['name'],
+            'workflow' => $validated['workflow'],
+        ];
+    }
+
+    /**
+     * Validate the input with the rules of the dashboard. On failure, return
+     * an error that names the step of each problem, for example
+     * "Step 3 (Delay): ...".
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>|Response
+     */
+    protected function validateVisualAutomation(
+        User $user,
+        array $input,
+        VisualAutomationWorkflowValidator $workflowValidator,
+        VisualAutomationStatusService $statusService,
+    ): array|Response {
+        $validator = Validator::make($input, $this->visualAutomationRules(), VisualAutomationWorkflowValidator::messages());
+
+        $validator->after(fn (ValidatorContract $validator) => $workflowValidator->validate($validator, $input['workflow'] ?? null, $user->client_id));
+
+        if ($validator->fails()) {
+            $problems = $statusService->describeProblems($validator->errors(), $input['workflow'] ?? null);
+
+            return Response::error("No change was saved. Fix these problems, then call this tool again:\n- ".implode("\n- ", $problems));
+        }
+
+        return $this->visualAutomationDefinition($validator->validated());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function visualAutomationDefinitionSchema(JsonSchema $schema): array
+    {
+        return [
+            'name' => $schema->string()
+                ->description('Name of the visual automation.'),
+            'workflow' => $schema->object([
+                'nodes' => $schema->array()
+                    ->items($schema->object([
+                        'id' => $schema->string()->description('A unique id of the step in this workflow, for example "trigger-1".')->required(),
+                        'type' => $schema->string()->enum(VisualAutomationWorkflowCatalog::nodeTypes())->description('The node type.')->required(),
+                        'position' => $schema->object([
+                            'x' => $schema->number()->required(),
+                            'y' => $schema->number()->required(),
+                        ])->description('The place of the step on the dashboard canvas. Put each next step about 200 below the step before it.')->required(),
+                        'data' => $schema->object()
+                            ->description('The settings of the step. The keys depend on the node type: view-visual-automation-options lists them.'),
+                    ]))
+                    ->description('The steps. A workflow has exactly one trigger.'),
+                'edges' => $schema->array()
+                    ->items($schema->object([
+                        'id' => $schema->string()->description('A unique id of the connection, for example "edge-1".')->required(),
+                        'source' => $schema->string()->description('The id of the step before.')->required(),
+                        'target' => $schema->string()->description('The id of the next step.')->required(),
+                        'sourceHandle' => $schema->string()->enum(['yes', 'no'])
+                            ->description('Only for a connection that starts at a condition: the "yes" or the "no" branch.'),
+                    ]))
+                    ->description('The connections between the steps. Send an empty array for a workflow with only a trigger.'),
+            ])->description('The whole workflow graph. It replaces the stored workflow. Call view-visual-automation-options for the node types, their settings and the record ids.'),
+        ];
+    }
+}
