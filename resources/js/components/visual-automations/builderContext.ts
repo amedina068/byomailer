@@ -18,8 +18,12 @@ export interface BuilderContext {
     /** The signing secret of the webhook actions. Null before the first save. */
     readonly webhookSecret?: string | null;
     readonly segments?: SelectOption[];
-    /** The attribute names of the account, as suggestions. */
+    /** The attribute names of the account, for the attribute condition and trigger. */
     readonly attributes?: string[];
+    /** The number of triggers. A trigger can be deleted when there are two or more. */
+    readonly triggerCount?: number;
+    /** The URL of the API trigger endpoint, or null before the first save. */
+    readonly apiTriggerUrl?: string | null;
     isEditable: boolean;
     nodeContactsUrl: ((nodeId: string) => string) | null;
     updateNodeData: (nodeId: string, updates: Record<string, unknown>) => void;

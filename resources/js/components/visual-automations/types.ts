@@ -4,7 +4,11 @@ export type TriggerType =
     | 'tag_added'
     | 'removed_tag'
     | 'added_to_sequence'
-    | 'sequence_finished';
+    | 'sequence_finished'
+    | 'attribute_changed'
+    | 'contact_subscribed'
+    | 'contact_resubscribed'
+    | 'api';
 
 export type ActionType =
     | 'add_tag'
@@ -60,6 +64,19 @@ export const TRIGGER_LABELS: Record<TriggerType, string> = {
     removed_tag: 'Tag removed',
     added_to_sequence: 'Added to sequence',
     sequence_finished: 'Sequence finished',
+    attribute_changed: 'Custom attribute changed',
+    contact_subscribed: 'Contact subscribed',
+    contact_resubscribed: 'Contact resubscribed',
+    api: 'API call',
+};
+
+/** The help text of the trigger types that have no tag, list or sequence. */
+export const TRIGGER_HELP: Partial<Record<TriggerType, string>> = {
+    contact_subscribed:
+        'Starts when a contact confirms the subscription to a list for the first time.',
+    contact_resubscribed:
+        'Starts when an unsubscribed contact subscribes again.',
+    api: 'Starts when an API call names a contact. Send a POST request with a contact_id or an email.',
 };
 
 export const ACTION_LABELS: Record<ActionType, string> = {
