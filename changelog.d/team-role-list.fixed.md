@@ -1,0 +1,1 @@
+- The role list of each team member now shows the current role of the member. Before, it showed "Admin", and "Update" with no change made the member an admin. "Update" stays off until you pick a different role.
