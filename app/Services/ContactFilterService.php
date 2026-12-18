@@ -172,7 +172,9 @@ class ContactFilterService
     }
 
     /**
-     * Fail closed: a filter that the app cannot read matches no contact.
+     * Fail closed: a filter that the app cannot read matches no contact. A
+     * tags, lists, topics, attributes or location filter with no usable
+     * value also matches no contact.
      *
      * @param  Builder<Contact>  $query
      */
@@ -192,6 +194,8 @@ class ContactFilterService
             ->values();
 
         if ($values->isEmpty()) {
+            $this->matchNoContact($query);
+
             return;
         }
 
@@ -315,6 +319,8 @@ class ContactFilterService
             ->all();
 
         if (empty($tagNames)) {
+            $this->matchNoContact($query);
+
             return;
         }
 
@@ -343,6 +349,8 @@ class ContactFilterService
             ->all();
 
         if (empty($listIds)) {
+            $this->matchNoContact($query);
+
             return;
         }
 
@@ -398,6 +406,8 @@ class ContactFilterService
             ->all();
 
         if (empty($topicIds)) {
+            $this->matchNoContact($query);
+
             return;
         }
 
@@ -567,6 +577,8 @@ class ContactFilterService
             ->all();
 
         if (empty($values)) {
+            $this->matchNoContact($query);
+
             return;
         }
 
