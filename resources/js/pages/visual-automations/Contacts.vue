@@ -8,6 +8,9 @@ import type {
     FilterOption,
     PaginatedContacts,
 } from '@/components/contacts/PaginatedContactsTable.vue';
+import EmailStepReport, {
+    type EmailStepRow,
+} from '@/components/visual-automations/EmailStepReport.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
     index as automationsIndex,
@@ -48,6 +51,7 @@ const props = defineProps<{
     contacts: PaginatedContacts;
     filter: string;
     stats: StatTotals;
+    emails?: EmailStepRow[];
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -147,6 +151,9 @@ const statCards = computed(() => [
                         {{ enrollmentLabel(contact as EnrollmentRow) }}
                     </span>
                 </td>
+            </template>
+            <template #after-stats>
+                <EmailStepReport :steps="emails ?? []" />
             </template>
             <template #header>
                 <div>

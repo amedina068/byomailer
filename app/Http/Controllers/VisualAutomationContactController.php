@@ -7,6 +7,7 @@ use App\Http\Resources\ContactResource;
 use App\Models\Contact;
 use App\Models\VisualAutomation;
 use App\Models\VisualAutomationEnrollment;
+use App\Services\VisualAutomationEmailStats;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -16,7 +17,7 @@ class VisualAutomationContactController extends Controller
 {
     use ResolvesContactFilter;
 
-    public function index(Request $request, int $visualAutomationId): Response
+    public function index(Request $request, int $visualAutomationId, VisualAutomationEmailStats $emailStats): Response
     {
         $automation = VisualAutomation::query()
             ->withCount('enrollments')
@@ -43,6 +44,7 @@ class VisualAutomationContactController extends Controller
             'contacts' => $contacts,
             'filter' => $filter,
             'stats' => $this->stats($automation),
+            'emails' => $emailStats->nodeReport($automation),
         ]);
     }
 

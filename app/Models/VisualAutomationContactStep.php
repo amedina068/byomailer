@@ -39,6 +39,20 @@ class VisualAutomationContactStep extends Model
     }
 
     /**
+     * The client of the automation of this step. A send_email step is the
+     * mailable of its mail row, and the unsubscribe links check this client.
+     * The links have no tenant, so the query reads all clients.
+     */
+    public function clientId(): ?int
+    {
+        $clientId = VisualAutomation::withoutGlobalScopes()
+            ->whereKey(VisualAutomationEnrollment::query()->whereKey($this->enrollment_id)->select('visual_automation_id'))
+            ->value('client_id');
+
+        return $clientId === null ? null : (int) $clientId;
+    }
+
+    /**
      * @return BelongsTo<VisualAutomationEnrollment, $this>
      */
     public function enrollment(): BelongsTo

@@ -10,6 +10,8 @@ use App\Models\Message;
 use App\Models\Newsletter;
 use App\Models\Sequence;
 use App\Models\SequenceStep;
+use App\Models\VisualAutomation;
+use App\Models\VisualAutomationEmail;
 use Illuminate\Support\Collection;
 
 /**
@@ -17,12 +19,13 @@ use Illuminate\Support\Collection;
  * to send when its email identity is removed. Draft and sent newsletters do
  * not count. A live step counts in a live and in a paused sequence. A paused
  * sequence has the status draft, and its live steps send again when it goes
- * live.
+ * live. A visual automation counts while it is live, because only a paused
+ * automation can change the sender of its emails.
  */
 class EmailIdentityUsage
 {
     /**
-     * @return array{newsletters: list<array{id: int, name: string}>, sequences: list<array{id: int, name: string}>, lists: list<array{id: int, name: string}>}
+     * @return array{newsletters: list<array{id: int, name: string}>, sequences: list<array{id: int, name: string}>, lists: list<array{id: int, name: string}>, visual_automations: list<array{id: int, name: string}>}
      */
     public static function of(EmailIdentity $identity): array
     {
@@ -60,18 +63,26 @@ class EmailIdentityUsage
             ->get(['id', 'name'])
             ->map(fn (MailList $list): array => ['id' => $list->id, 'name' => (string) $list->name]);
 
+        $visualAutomations = VisualAutomation::query()
+            ->whereIn('id', VisualAutomationEmail::query()->whereIn('id', $idsOf((new VisualAutomationEmail)->getMorphClass()))->select('visual_automation_id'))
+            ->where('status', VisualAutomation::STATUS_LIVE)
+            ->orderBy('id')
+            ->get(['id', 'name'])
+            ->map(fn (VisualAutomation $automation): array => ['id' => $automation->id, 'name' => (string) $automation->name]);
+
         return [
             'newsletters' => $newsletters->values()->all(),
             'sequences' => $sequences->values()->all(),
             'lists' => $lists->values()->all(),
+            'visual_automations' => $visualAutomations->values()->all(),
         ];
     }
 
     /**
-     * @param  array{newsletters: list<array{id: int, name: string}>, sequences: list<array{id: int, name: string}>, lists: list<array{id: int, name: string}>}  $usage
+     * @param  array{newsletters: list<array{id: int, name: string}>, sequences: list<array{id: int, name: string}>, lists: list<array{id: int, name: string}>, visual_automations: list<array{id: int, name: string}>}  $usage
      */
     public static function isInUse(array $usage): bool
     {
-        return $usage['newsletters'] !== [] || $usage['sequences'] !== [] || $usage['lists'] !== [];
+        return $usage['newsletters'] !== [] || $usage['sequences'] !== [] || $usage['lists'] !== [] || $usage['visual_automations'] !== [];
     }
 }
