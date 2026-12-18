@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\PendingMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
 use Mockery;
 use ReflectionClass;
 use Symfony\Component\Mailer\SentMessage;
@@ -158,6 +159,31 @@ class ConditionalTestSendTest extends TestCase
         }
 
         $this->assertCount(0, Mail::mailer('array')->getSymfonyTransport()->messages());
+    }
+
+    /**
+     * The pages read the flash from the shared Inertia prop, and
+     * flashToasts.ts shows it as a toast.
+     */
+    public function test_the_flash_reaches_the_newsletter_page_and_the_step_page(): void
+    {
+        $newsletter = Newsletter::factory()->for($this->user)->create();
+        $this->useContent($newsletter->message, ['html_content' => '<p>Hi</p>'.self::section('gold', 'Gold code')]);
+        $step = SequenceStep::factory()->for(Sequence::factory()->for($this->user))->create();
+        $this->useContent($step->message, ['html_content' => "<p>{% include 'x' %}</p>".self::section('vip', 'VIP code')]);
+        $stepPage = ['sequence' => $step->sequence_id, 'sequenceStep' => $step->id];
+
+        $this->actingAs($this->user)->from(route('newsletters.preview.show', $newsletter))->followingRedirects()
+            ->post(route('newsletters.test-mail', $newsletter))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('newsletters/Create')
+                ->where('flash.success', "Test sent to {$this->user->email}. 1 of 1 conditional section is hidden in this test, because your contact record does not match it."));
+
+        $this->actingAs($this->user)->from(route('sequences.steps.show', $stepPage))->followingRedirects()
+            ->post(route('sequences.steps.test-mail', $stepPage))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('sequences/steps/Show')
+                ->where('flash.error', 'Failed to send test email. The error is in the content. Liquid error on line 1. Correct the content and send again.'));
     }
 
     /**

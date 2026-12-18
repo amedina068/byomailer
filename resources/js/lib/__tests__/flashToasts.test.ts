@@ -67,6 +67,18 @@ describe('flashToasts', () => {
         ]);
     });
 
+    it('keeps the full text of a test send with conditional sections', () => {
+        const success =
+            'Test sent to ann@example.com. 2 of 3 conditional sections are hidden in this test, because your contact record does not match them.';
+        const error =
+            'Failed to send test email. The error is in the subject. Liquid error on line 1. Correct the content and send again.';
+
+        expect(flashToasts(visit(), { success, error })).toEqual([
+            { variant: 'success', message: success },
+            { variant: 'error', message: error },
+        ]);
+    });
+
     it('returns nothing when the flash is empty or missing', () => {
         expect(flashToasts(visit(), { success: null, error: null })).toEqual(
             [],
