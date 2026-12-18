@@ -6,12 +6,16 @@ import type { DefineComponent } from 'vue';
 import { createApp, h } from 'vue';
 
 import { initializeTheme } from './composables/useAppearance';
+import { listenForBack } from './composables/useCloseOnBack';
 import { toast } from './composables/useToast';
 import { flashToasts } from './lib/flashToasts';
 import { formatPageTitle } from './lib/pageTitle';
 import type { AppPageProps } from './types';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+
+// Before Inertia starts: dialogs and the leave guard must see Back first.
+listenForBack();
 
 createInertiaApp({
     title: (title) => formatPageTitle(title, appName),

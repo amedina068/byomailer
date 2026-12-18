@@ -2,9 +2,10 @@ import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent } from 'vue';
 
-const { visit, stub } = vi.hoisted(() => ({
+const { visit, stub, auth } = vi.hoisted(() => ({
     visit: vi.fn(),
     stub: { template: '<div />' },
+    auth: { timezone: 'UTC', user: { role: 'editor' } },
 }));
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => {
@@ -20,7 +21,7 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => {
             delete: vi.fn(),
             on: inertia.router.on.bind(inertia.router),
         },
-        usePage: () => ({ props: { auth: { timezone: 'UTC' } } }),
+        usePage: () => ({ props: { auth } }),
     };
 });
 vi.mock('@/layouts/AppLayout.vue', () => ({
@@ -55,7 +56,12 @@ vi.mock('@/components/sequences/ConfirmDeleteStepModal.vue', () => ({
     default: stub,
 }));
 
+import { listenForBack } from '@/composables/useCloseOnBack';
+
 import Show from '../sequences/steps/Show.vue';
+
+// app.ts adds the Back listener before Inertia starts.
+listenForBack();
 
 const metrics = {
     total: 0,
@@ -123,7 +129,11 @@ const linkVisit = (path: string): boolean =>
         }),
     );
 
-/** Stands in for the popstate listener of Inertia, which swaps the page. */
+/**
+ * Stands in for the popstate listener of Inertia, which swaps the page.
+ * It captures too, so it runs in the order that it was added, as all
+ * `window` listeners do in Chromium.
+ */
 const inertiaPopstate = vi.fn();
 
 const dialogText = (): string | null => {
@@ -142,14 +152,18 @@ describe('Sequence step editor leave guard', () => {
             '',
             '/sequences/12/steps/34',
         );
-        window.addEventListener('popstate', inertiaPopstate);
+        window.addEventListener('popstate', inertiaPopstate, {
+            capture: true,
+        });
         wrapper = mountStep();
     });
 
     afterEach(() => {
         wrapper?.unmount();
         wrapper = null;
-        window.removeEventListener('popstate', inertiaPopstate);
+        window.removeEventListener('popstate', inertiaPopstate, {
+            capture: true,
+        });
     });
 
     it('lets a link or Back leave a step with no unsaved changes', async () => {
@@ -188,5 +202,31 @@ describe('Sequence step editor leave guard', () => {
         expect(inertiaPopstate).not.toHaveBeenCalled();
         expect(window.location.pathname).toBe('/sequences/12/steps/34');
         expect(dialogText()).toContain('Leave without saving?');
+    });
+});
+
+describe('Sequence step editor access level', () => {
+    afterEach(() => {
+        wrapper?.unmount();
+        wrapper = null;
+        auth.user.role = 'editor';
+    });
+
+    const saveButton = () =>
+        wrapper!
+            .findAll('button[type="submit"]')
+            .find((button) => button.text() === 'Save changes')!;
+
+    it('disables the step save for a viewer', () => {
+        auth.user.role = 'viewer';
+        wrapper = mountStep();
+
+        expect(saveButton().attributes('disabled')).toBeDefined();
+    });
+
+    it('keeps the step save enabled for an editor', () => {
+        wrapper = mountStep();
+
+        expect(saveButton().attributes('disabled')).toBeUndefined();
     });
 });

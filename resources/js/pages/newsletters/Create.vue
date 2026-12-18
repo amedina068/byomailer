@@ -16,6 +16,7 @@ import TemplatePickerModal from '@/components/templates/TemplatePickerModal.vue'
 import TiptapEditor from '@/components/TiptapEditor.vue';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAccessLevel } from '@/composables/useAccessLevel';
 import { useAudienceCount } from '@/composables/useAudienceCount';
 import { matchesGlobalDefault } from '@/composables/useGlobalDefaultHint';
 import { useLeaveGuard } from '@/composables/useLeaveGuard';
@@ -158,10 +159,7 @@ const steps: Array<{ key: StepKey; title: string; description: string }> = [
 ];
 
 const breadcrumbs = computed((): BreadcrumbItem[] => [
-    {
-        title: 'Newsletters',
-        href: newslettersIndex().url,
-    },
+    { title: 'Newsletters', href: newslettersIndex().url },
     {
         title: 'Create newsletter',
         href: props.draftNewsletter
@@ -316,8 +314,11 @@ const scheduleForm = useForm<{
     project_ids: [],
 });
 
+const { isReadOnly } = useAccessLevel();
 const canSubmitSchedule = computed(
-    () => Boolean(scheduleForm.email_identity_id) && hasEmailIdentities.value,
+    () =>
+        !isReadOnly.value &&
+        Boolean(scheduleForm.email_identity_id && hasEmailIdentities.value),
 );
 
 /** Identity already persisted on the draft, if any. */
@@ -912,7 +913,7 @@ watch(
                                 border-color: var(--bm-border);
                                 color: var(--bm-text-1);
                             "
-                            :disabled="contentForm.processing"
+                            :disabled="contentForm.processing || isReadOnly"
                             required
                         />
                         <InputError :message="contentForm.errors.title" />
@@ -929,7 +930,7 @@ watch(
                             v-model="contentForm.ab_test_enabled"
                             type="checkbox"
                             class="mt-0.5 size-4 shrink-0"
-                            :disabled="contentForm.processing"
+                            :disabled="contentForm.processing || isReadOnly"
                         />
                         <span class="text-sm">
                             <span
@@ -968,7 +969,7 @@ watch(
                                 border-color: var(--bm-border);
                                 color: var(--bm-text-1);
                             "
-                            :disabled="contentForm.processing"
+                            :disabled="contentForm.processing || isReadOnly"
                             required
                         />
                         <ContentError :message="contentForm.errors.subject" />
@@ -1005,7 +1006,7 @@ watch(
                                 border-color: var(--bm-border);
                                 color: var(--bm-text-1);
                             "
-                            :disabled="contentForm.processing"
+                            :disabled="contentForm.processing || isReadOnly"
                         />
                         <ContentError
                             :message="contentForm.errors.preview_text"
@@ -1029,7 +1030,7 @@ watch(
                             >
                                 <button
                                     type="button"
-                                    class="transition hover:underline"
+                                    class="inline-flex touch-target items-center transition hover:underline"
                                     style="color: var(--bm-accent)"
                                     @click="openTemplatePicker()"
                                 >
@@ -1042,7 +1043,7 @@ watch(
                                 <button
                                     v-if="appliedTemplate"
                                     type="button"
-                                    class="transition hover:underline"
+                                    class="inline-flex touch-target items-center transition hover:underline"
                                     style="color: var(--bm-error)"
                                     @click="removeTemplate"
                                 >
@@ -1059,7 +1060,7 @@ watch(
                                     : 'Content'
                             "
                             placeholder="Write your newsletter content..."
-                            :disabled="contentForm.processing"
+                            :disabled="contentForm.processing || isReadOnly"
                             @update:model-value="handleEditorUpdate"
                         />
                         <ContentError
@@ -1087,7 +1088,7 @@ watch(
                                     border-color: var(--bm-border);
                                     color: var(--bm-text-1);
                                 "
-                                :disabled="contentForm.processing"
+                                :disabled="contentForm.processing || isReadOnly"
                                 required
                             />
                             <ContentError
@@ -1121,7 +1122,7 @@ watch(
                                     border-color: var(--bm-border);
                                     color: var(--bm-text-1);
                                 "
-                                :disabled="contentForm.processing"
+                                :disabled="contentForm.processing || isReadOnly"
                             />
                             <ContentError
                                 :message="contentForm.errors.preview_text_b"
@@ -1152,7 +1153,7 @@ watch(
                                 :template="appliedTemplate"
                                 aria-label="Variant B content"
                                 placeholder="Write your variant B content..."
-                                :disabled="contentForm.processing"
+                                :disabled="contentForm.processing || isReadOnly"
                                 @update:model-value="handleEditorUpdateB"
                             />
                             <ContentError
@@ -1168,14 +1169,12 @@ watch(
                     <div class="flex items-center gap-3 pt-1">
                         <Button
                             type="submit"
-                            :disabled="contentForm.processing"
+                            :disabled="contentForm.processing || isReadOnly"
                         >
                             {{
                                 contentForm.processing
                                     ? 'Saving…'
-                                    : currentDraft
-                                      ? 'Save and continue'
-                                      : 'Save & continue'
+                                    : 'Save and continue'
                             }}
                         </Button>
                     </div>
@@ -1255,7 +1254,7 @@ watch(
                         </Button>
                         <Button
                             type="button"
-                            :disabled="variablesForm.processing"
+                            :disabled="variablesForm.processing || isReadOnly"
                             @click="saveVariables"
                         >
                             {{
@@ -1281,7 +1280,7 @@ watch(
                         :filter-countries="props.filterCountries ?? []"
                         :filter-timezones="props.filterTimezones ?? []"
                         :processing="filtersForm.processing"
-                        :can-edit="Boolean(currentDraft)"
+                        :can-edit="Boolean(currentDraft) && !isReadOnly"
                         :filters-error="filtersForm.errors.filters"
                         :segment-error="filtersForm.errors.segment_id"
                         :require-list-filter="false"

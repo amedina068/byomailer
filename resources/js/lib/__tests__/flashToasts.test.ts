@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { VIEW_ONLY_MESSAGE } from '@/composables/useAccessLevel';
 import { toast, useToast } from '@/composables/useToast';
 
 import {
@@ -45,6 +46,20 @@ describe('visitRefreshedFlash', () => {
 });
 
 describe('flashToasts', () => {
+    it('shows the view-only message after a refused save of a viewer', () => {
+        expect(
+            flashToasts(
+                visit({
+                    method: 'patch',
+                    url: new URL(
+                        'https://byomailer.test/newsletters/5/content',
+                    ),
+                }),
+                { error: VIEW_ONLY_MESSAGE },
+            ),
+        ).toEqual([{ variant: 'error', message: VIEW_ONLY_MESSAGE }]);
+    });
+
     it('returns a success toast and an error toast', () => {
         expect(
             flashToasts(visit(), {

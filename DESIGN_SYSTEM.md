@@ -2,7 +2,9 @@
 
 The BYOMailer dashboard looks like an infrastructure tool, for example a monitoring or a deployment dashboard. It shows technical precision, cost transparency and a developer-first attitude. It must not look like a stock shadcn/ui app.
 
-The main content area is light. The sidebar is always dark (`#111114`). The dark sidebar is the brand anchor. The light content area matches the white background of the email editor.
+The main content area is light by default. The sidebar is always dark (`#111114`). The dark sidebar is the brand anchor. The light content area matches the white background of the email editor.
+
+A user can select Light, Dark or System on `/settings/appearance`. System follows the OS setting and is the default. The Dark theme continues the sidebar: near-black surfaces, light text and the lime accent `#C8FF00`. The email canvas in the editor and in the previews stays white in both themes, because the email is white.
 
 This file is the short reference. [STYLE_GUIDE.md](STYLE_GUIDE.md) is the full implementation spec, with the exact sizes of each component. If the two files disagree on a color value, `resources/css/app.css` is correct.
 
@@ -17,43 +19,46 @@ Short, exact and technical. A label names the thing or the action: "Connect AWS"
 
 ## Color
 
-The tokens are CSS variables on `:root` in `resources/css/app.css`. Use them through `var(--bm-*)`, for example `style="background-color: var(--bm-surface)"` or `bg-[var(--bm-surface)]`.
+The tokens are CSS variables on `:root` (light) and `.dark` (dark) in `resources/css/app.css`. Use them through `var(--bm-*)`, for example `style="background-color: var(--bm-surface)"` or `bg-[var(--bm-surface)]`.
 
-| Token | Value | Role |
-|-------|-------|------|
-| `--bm-base` | `#F4F4F6` | Page background |
-| `--bm-surface` | `#FFFFFF` | Cards, panels, tables |
-| `--bm-surface-2` | `#F9F9FB` | Nested surfaces, table headers, row hover |
-| `--bm-elevated` | `#EFEFF2` | Hover and pressed states |
-| `--bm-border` | `#E0E0E6` | Default border |
-| `--bm-border-hover` | `#CCCCDD` | Border on hover |
-| `--bm-border-strong` | `#D0D0DA` | Table headers, strong dividers |
-| `--bm-accent` | `#4A7A00` | Primary action, links, focus ring, active sidebar bar |
-| `--bm-accent-hover` | `#3D6600` | Primary action on hover |
-| `--bm-accent-text` | `#FFFFFF` | Text on the accent color |
-| `--bm-accent-bright` | `#6AAF00` | Badges and highlights, and the accent on the dark sidebar |
-| `--bm-accent-dim`, `--bm-accent-border` | `rgba(74, 122, 0, 0.06)`, `rgba(74, 122, 0, 0.12)` | Accent tint, and the hairline border of accent chips |
-| `--bm-success` / `-light` | `#1A8A4A` / `#E8F5EE` | Sent, delivered, passed checks, the cost banner |
-| `--bm-error` / `-light` | `#DC3030` / `#FDF0F0` | Bounced, failed, destructive actions |
-| `--bm-warning` / `-light` | `#A86E00` / `#FFF8EB` | Scheduled, pending |
-| `--bm-info` / `-light` | `#2563EB` / `#EFF4FF` | Active, new subscribers |
-| `--bm-text-1` | `#111118` | Headings, values |
-| `--bm-text-2` | `#555566` | Body text, descriptions |
-| `--bm-text-3` | `#626273` | Labels, hints |
-| `--bm-text-4` | `#6E6E80` | Dates, counts, icons, disabled text |
-| `--bm-sidebar` | `#111114` | Sidebar background |
-| `--bm-sidebar-surface` | `#1A1A1E` | Surfaces in the sidebar |
-| `--bm-sidebar-border` | `#2A2A30` | Sidebar borders |
-| `--bm-sidebar-text-1` / `-2` / `-3` | `#ECECEC` / `#888888` / `#828282` | Sidebar text levels. Each keeps 4.5:1 on the sidebar background |
+| Token | Light | Dark | Role |
+|-------|-------|------|------|
+| `--bm-base` | `#F4F4F6` | `#0A0A0B` | Page background |
+| `--bm-surface` | `#FFFFFF` | `#131316` | Cards, panels, tables |
+| `--bm-surface-2` | `#F9F9FB` | `#1A1A1E` | Nested surfaces, table headers, row hover |
+| `--bm-elevated` | `#EFEFF2` | `#222227` | Hover and pressed states |
+| `--bm-border` | `#E0E0E6` | `#2A2A30` | Default border |
+| `--bm-border-hover` | `#CCCCDD` | `#3E3E48` | Border on hover |
+| `--bm-border-strong` | `#D0D0DA` | `#34343C` | Table headers, strong dividers |
+| `--bm-accent` | `#4A7A00` | `#C8FF00` | Primary action, links, focus ring, active sidebar bar |
+| `--bm-accent-hover` | `#3D6600` | `#B4E600` | Primary action on hover |
+| `--bm-accent-text` | `#FFFFFF` | `#0A0A0B` | Text on the accent color |
+| `--bm-accent-bright` | `#6AAF00` | `#C8FF00` | Badges and highlights, and the accent on the dark sidebar |
+| `--bm-accent-dim`, `--bm-accent-border` | `rgba(74, 122, 0, 0.06)`, `rgba(74, 122, 0, 0.12)` | `rgba(200, 255, 0, 0.08)`, `rgba(200, 255, 0, 0.18)` | Accent tint, and the hairline border of accent chips |
+| `--bm-success` / `-light` | `#1A8A4A` / `#E8F5EE` | `#3DD68C` / `#0F2A1C` | Sent, delivered, passed checks, the cost banner |
+| `--bm-error` / `-light` | `#DC3030` / `#FDF0F0` | `#FF7A7A` / `#2E1515` | Bounced, failed, destructive actions |
+| `--bm-warning` / `-light` | `#A86E00` / `#FFF8EB` | `#F0B54A` / `#2E2410` | Scheduled, pending |
+| `--bm-info` / `-light` | `#2563EB` / `#EFF4FF` | `#7AB0FF` / `#14223D` | Active, new subscribers |
+| `--bm-text-1` | `#111118` | `#ECECEC` | Headings, values |
+| `--bm-text-2` | `#555566` | `#A8A8B4` | Body text, descriptions |
+| `--bm-text-3` | `#626273` | `#9898A4` | Labels, hints |
+| `--bm-text-4` | `#6E6E80` | `#8C8C98` | Dates, counts, icons, disabled text |
+| `--bm-sidebar` | `#111114` | Same | Sidebar background |
+| `--bm-sidebar-surface` | `#1A1A1E` | Same | Surfaces in the sidebar |
+| `--bm-sidebar-border` | `#2A2A30` | Same | Sidebar borders |
+| `--bm-sidebar-text-1` / `-2` / `-3` | `#ECECEC` / `#888888` / `#828282` | Same | Sidebar text levels. Each keeps 4.5:1 on the sidebar background |
 
 Each semantic color also has a `-dim` token with a low alpha, for example `--bm-error-dim`.
 
 **Rules**
 
 - The sidebar uses only the `--bm-sidebar-*` tokens and `--bm-accent-bright`. It never uses the light content tokens.
-- The shadcn-vue variables (`--background`, `--primary`, `--border`, `--ring` and more) use the same values. `--primary` and `--ring` are `#4A7A00`. `--destructive` is `#DC3030`.
-- `app.css` defines light values only. The light theme is the default for the content area.
-- `--bm-text-3` and `--bm-text-4` keep a contrast of 4.5:1 on `--bm-base`. Do not make them lighter.
+- The shadcn-vue variables (`--background`, `--primary`, `--border`, `--ring` and more) use the same values. In the light theme, `--primary` and `--ring` are `#4A7A00` and `--destructive` is `#DC3030`. In the dark theme, `--primary` and `--ring` are `#C8FF00` and `--destructive` is `#FF6B6B`.
+- `:root, .light` in `app.css` holds the light values. `.dark` holds the dark values. The appearance setting puts the `dark` class on `<html>`. The server also adds it from the `appearance` cookie, so the first paint has the correct theme.
+- Each color token of the light theme must have a dark value. Radius, fonts and the sidebar tokens are the same in both themes. `resources/js/__tests__/darkTheme.test.ts` makes sure of this.
+- The `dark:` variant of Tailwind follows the `dark` class, not the OS setting.
+- A page with a fixed light palette puts the `light` class on its root element. The public preference center does this.
+- `--bm-text-3` and `--bm-text-4` keep a contrast of 4.5:1 on `--bm-base` in the light theme. In the dark theme, all text and status colors keep 4.5:1 on each dark surface. Do not make them lighter in light, or darker in dark.
 - A status badge uses its semantic color as text and its `-light` token as background.
 
 ## Typography
@@ -121,7 +126,7 @@ The HTTP error pages (`resources/views/errors/`) load no build assets. `errors/l
 - A gradient fill on a button, card, surface or text. The marketing pages can use the `.bm-soft-grid` texture and mask fades only.
 - Illustrations, mascots or cartoons in empty states.
 - Confetti, bounce or spring animations.
-- A light sidebar.
+- A light sidebar, in either theme.
 - Lucide or Heroicons in new code.
 - Inter, Geist, Roboto or `system-ui` as the primary font.
 - Numbers in General Sans.

@@ -12,6 +12,7 @@ vi.mock('@inertiajs/vue3', () => ({
         template:
             '<form><slot :errors="formErrors.value" :processing="false" /></form>',
     }),
+    usePage: () => ({ props: { auth: { user: { role: 'editor' } } } }),
 }));
 
 import ContactForm from '../ContactForm.vue';

@@ -171,7 +171,22 @@ describe('ConditionalSectionView', () => {
 
             expect(classes).toContain('min-h-6');
             expect(classes).toContain('pointer-coarse:min-h-11');
-            expect(classes).toContain('whitespace-nowrap');
+        }
+    });
+
+    // QA S-11b: in a nested section at 360 px, Remove ran past the inner box edge.
+    it('keeps each header button inside the section padding', async () => {
+        const { group } = await mountEditor(tags('any', ['vip']));
+
+        for (const name of [
+            'Edit who sees this',
+            'Remove (show to everyone)',
+        ]) {
+            const classes = button(group, name).classList;
+
+            expect(classes).toContain('max-w-full');
+            expect(classes).toContain('text-left');
+            expect(classes).not.toContain('whitespace-nowrap');
         }
     });
 

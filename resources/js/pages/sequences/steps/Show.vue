@@ -16,6 +16,7 @@ import TemplatePickerModal from '@/components/templates/TemplatePickerModal.vue'
 import TiptapEditor from '@/components/TiptapEditor.vue';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { useAccessLevel } from '@/composables/useAccessLevel';
 import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { useStatusToggle } from '@/composables/useStatusToggle';
 import {
@@ -26,6 +27,7 @@ import { toast } from '@/composables/useToast';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { needsUnsubscribeWarning } from '@/lib/compliance';
 import { scrollToFirstError } from '@/lib/saveErrors';
+import { describeStepDelay } from '@/lib/stepDelay';
 import { extractSlot, hydrateTemplate } from '@/lib/template-slot';
 import {
     show as sequenceShow,
@@ -336,6 +338,7 @@ watch(
 );
 
 const leaveGuard = useLeaveGuard(() => form.isDirty || filtersForm.isDirty);
+const { isReadOnly } = useAccessLevel();
 
 const saveFilters = () => {
     // Reload only the flash message: a fresh `step` prop would reset the
@@ -401,25 +404,13 @@ const sendTestMail = () => {
     );
 };
 
-const describeDelay = computed(() => {
-    const delay = props.step.delay_days;
-    const type = props.step.delay_type ?? 'days';
-    const unit = type === 'hours' ? 'hour' : 'day';
-
-    if (props.stepIndex <= 0) {
-        if (delay === 0) {
-            return 'Sends immediately after a contact is added to the sequence.';
-        }
-
-        return `Sends ${delay} ${unit}${delay === 1 ? '' : 's'} after a contact is added to the sequence.`;
-    }
-
-    if (delay === 0) {
-        return 'Sends immediately after the previous email.';
-    }
-
-    return `Sends ${delay} ${unit}${delay === 1 ? '' : 's'} after the previous email.`;
-});
+const describeDelay = computed(() =>
+    describeStepDelay(
+        props.step.delay_days,
+        props.step.delay_type,
+        props.stepIndex,
+    ),
+);
 </script>
 
 <template>
@@ -555,7 +546,7 @@ const describeDelay = computed(() => {
                         :filter-countries="props.filterCountries"
                         :filter-timezones="props.filterTimezones"
                         :processing="filtersForm.processing"
-                        :can-edit="true"
+                        :can-edit="!isReadOnly"
                         :require-list-filter="false"
                         :show-back-button="false"
                         save-label="Save step filters"
@@ -807,7 +798,7 @@ const describeDelay = computed(() => {
                             :model-value="form.content"
                             :template="appliedTemplate"
                             placeholder="Write a friendly follow up..."
-                            :disabled="form.processing"
+                            :disabled="form.processing || isReadOnly"
                             @update:model-value="handleEditorUpdate"
                         />
                         <ContentError :message="form.errors.content" />
@@ -844,7 +835,10 @@ const describeDelay = computed(() => {
                                         : 'Send test email'
                                 }}
                             </Button>
-                            <Button type="submit" :disabled="form.processing">
+                            <Button
+                                type="submit"
+                                :disabled="form.processing || isReadOnly"
+                            >
                                 {{
                                     form.processing ? 'Saving…' : 'Save changes'
                                 }}

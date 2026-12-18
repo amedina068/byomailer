@@ -3,6 +3,7 @@ import AppContent from '@/components/AppContent.vue';
 import AppShell from '@/components/AppShell.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
+import ReadOnlyBanner from '@/components/ReadOnlyBanner.vue';
 import SesAccountBanner from '@/components/SesAccountBanner.vue';
 import SkipLink from '@/components/SkipLink.vue';
 import type { BreadcrumbItemType } from '@/types';
@@ -27,6 +28,7 @@ withDefaults(defineProps<Props>(), {
             class="overflow-x-hidden focus:outline-none"
         >
             <SesAccountBanner />
+            <ReadOnlyBanner />
             <AppSidebarHeader :breadcrumbs="breadcrumbs" />
             <slot />
         </AppContent>

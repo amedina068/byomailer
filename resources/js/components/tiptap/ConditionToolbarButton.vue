@@ -111,7 +111,7 @@ const apply = (value: ConditionValue): void => {
 <template>
     <button
         type="button"
-        class="inline-flex items-center gap-1 rounded px-1.5 py-1 text-xs whitespace-nowrap transition hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-disabled:opacity-50 aria-pressed:bg-muted"
+        class="inline-flex touch-target items-center gap-1 rounded px-1.5 py-1 text-xs whitespace-nowrap transition hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-disabled:opacity-50 aria-pressed:bg-muted"
         :aria-pressed="sectionAtCursor !== undefined"
         :aria-disabled="blockedReason !== null"
         :aria-describedby="blockedReason ? reasonId : undefined"

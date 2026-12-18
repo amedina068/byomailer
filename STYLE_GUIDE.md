@@ -77,6 +77,8 @@ Add these to the global CSS file, imported BEFORE Tailwind directives.
 
 **IMPORTANT**: Light is the DEFAULT theme. The sidebar uses its own dark tokens and does NOT follow the main theme. This is intentional — the dark sidebar is BYOMailer's visual identity anchor.
 
+The user can also select the Dark theme on `/settings/appearance`. The Dark values are in the `.dark` block below. System (the default setting) follows the OS.
+
 ```css
 /* ─── LIGHT THEME (default) ─────────────────────────── */
 :root {
@@ -144,6 +146,53 @@ Add these to the global CSS file, imported BEFORE Tailwind directives.
   --bm-sidebar-text-3:  #828282;    /* group labels, idle nav items. Keep 4.5:1 on --bm-sidebar and --bm-sidebar-surface */
 }
 ```
+
+### Dark Theme
+
+The `dark` class on `<html>` replaces the light values. The appearance setting adds the class. The server also adds it from the `appearance` cookie, so the first paint has the correct theme. The Dark theme continues the sidebar: near-black surfaces, light text and the lime accent `#C8FF00`. Radius, fonts and the sidebar tokens do not change.
+
+```css
+/* ─── DARK THEME ────────────────────────────────────── */
+.dark {
+  --bm-base:         #0A0A0B;
+  --bm-surface:      #131316;
+  --bm-surface-2:    #1A1A1E;
+  --bm-elevated:     #222227;
+
+  --bm-border:        #2A2A30;
+  --bm-border-hover:  #3E3E48;
+  --bm-border-strong: #34343C;
+
+  --bm-accent:       #C8FF00;    /* lime on near-black */
+  --bm-accent-hover: #B4E600;
+  --bm-accent-dim:   rgba(200, 255, 0, 0.08);
+  --bm-accent-border: rgba(200, 255, 0, 0.18);
+  --bm-accent-text:  #0A0A0B;    /* dark text on lime */
+  --bm-accent-bright: #C8FF00;
+  --bm-accent-bright-dim: rgba(200, 255, 0, 0.10);
+
+  --bm-success:      #3DD68C;   --bm-success-light: #0F2A1C;
+  --bm-error:        #FF7A7A;   --bm-error-light:   #2E1515;
+  --bm-warning:      #F0B54A;   --bm-warning-light: #2E2410;
+  --bm-info:         #7AB0FF;   --bm-info-light:    #14223D;
+  /* Each -dim token is the semantic color at 0.10 alpha. */
+
+  --bm-text-1:  #ECECEC;
+  --bm-text-2:  #A8A8B4;
+  --bm-text-3:  #9898A4;
+  --bm-text-4:  #8C8C98;
+
+  /* Shadows use a higher alpha, because a light shadow does not show on black. */
+}
+```
+
+**Dark rules**
+
+- Each color token of the light theme must have a dark value. `resources/js/__tests__/darkTheme.test.ts` makes sure of this.
+- Text, link and status colors keep 4.5:1 on `--bm-base`, `--bm-surface`, `--bm-surface-2` and `--bm-elevated`. A status color keeps 4.5:1 on its `-light` token.
+- The `dark:` variant of Tailwind follows the `dark` class, not the OS setting.
+- The email canvas (the editor body and the previews) stays white in both themes.
+- A page with a fixed light palette puts the `light` class on its root element. The public preference center does this.
 
 ### Key Design Decision: Dark Sidebar
 
@@ -379,7 +428,8 @@ hover: border opacity increases
 **Touch targets.** On a phone or a tablet, a control is at least 44 x 44 px. The `touch:` variant matches a coarse pointer or a viewport below `sm`. Desktop keeps the compact sizes above.
 
 - `Button` already has `touch-target`. Add `touch-target` to a custom button or a text link (with `inline-flex items-center`).
-- If a small control must keep its look (a switch, an inline icon), add `touch-hit-area`. It adds an invisible 44 x 44 px tap area.
+- If a small control must keep its look (a switch, an inline icon), make the element box 44 x 44 px on touch and center the visual part inside it. For an icon button, use `touch-target inline-flex items-center justify-center`. `Switch` and `Checkbox` do this already. Do not use an invisible tap area outside the box: tests and assistive tools measure the box.
+- A text field and a select are 44 px high on touch. A base rule in `app.css` sets this for each `<input>` and `<select>`.
 - Put `touch:gap-4` between a destructive action and its neighbors.
 
 **Long user text.** A name from the user can be one long word. In a table cell, wrap it in `block max-w-48 wrap-break-word sm:max-w-xs`. In a flex row, give the text `min-w-0 flex-1` and `wrap-break-word`, so the row actions stay visible.

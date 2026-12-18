@@ -2,9 +2,10 @@ import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, ref } from 'vue';
 
-const { visit, stub } = vi.hoisted(() => ({
+const { visit, stub, auth } = vi.hoisted(() => ({
     visit: vi.fn(),
     stub: { template: '<div />' },
+    auth: { timezone: 'UTC', user: { role: 'editor' } },
 }));
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => {
@@ -18,7 +19,7 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => {
             post: vi.fn(),
             on: inertia.router.on.bind(inertia.router),
         },
-        usePage: () => ({ props: { auth: { timezone: 'UTC' } } }),
+        usePage: () => ({ props: { auth } }),
     };
 });
 vi.mock('@/layouts/AppLayout.vue', () => ({
@@ -61,7 +62,12 @@ vi.mock('@/components/projects/ProjectMultiSelect.vue', () => ({
     default: stub,
 }));
 
+import { listenForBack } from '@/composables/useCloseOnBack';
+
 import Create from '../newsletters/Create.vue';
+
+// app.ts adds the Back listener before Inertia starts.
+listenForBack();
 
 let mounted: { unmount: () => void } | null = null;
 
@@ -119,7 +125,11 @@ const linkVisit = (path: string): boolean =>
         }),
     );
 
-/** Stands in for the popstate listener of Inertia, which swaps the page. */
+/**
+ * Stands in for the popstate listener of Inertia, which swaps the page.
+ * It captures too, so it runs in the order that it was added, as all
+ * `window` listeners do in Chromium.
+ */
 const inertiaPopstate = vi.fn();
 
 describe('Newsletter wizard', () => {
@@ -132,13 +142,40 @@ describe('Newsletter wizard', () => {
             '',
             '/newsletters/5/content',
         );
-        window.addEventListener('popstate', inertiaPopstate);
+        window.addEventListener('popstate', inertiaPopstate, {
+            capture: true,
+        });
     });
 
     afterEach(() => {
         mounted?.unmount();
         mounted = null;
-        window.removeEventListener('popstate', inertiaPopstate);
+        auth.user.role = 'editor';
+        window.removeEventListener('popstate', inertiaPopstate, {
+            capture: true,
+        });
+    });
+
+    it('disables the content save and fields for a viewer', () => {
+        auth.user.role = 'viewer';
+        const wrapper = mountWizard('content');
+
+        const save = wrapper
+            .findAll('button[type="submit"]')
+            .find((button) => button.text() === 'Save and continue')!;
+
+        expect(save.attributes('disabled')).toBeDefined();
+        expect(wrapper.find('#subject').attributes('disabled')).toBeDefined();
+    });
+
+    it('keeps the content save enabled for an editor', () => {
+        const wrapper = mountWizard('content');
+
+        const save = wrapper
+            .findAll('button[type="submit"]')
+            .find((button) => button.text() === 'Save and continue')!;
+
+        expect(save.attributes('disabled')).toBeUndefined();
     });
 
     it('opens another step at once when the step has no unsaved changes', async () => {

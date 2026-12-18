@@ -5,6 +5,7 @@ import InputError from '@/components/InputError.vue';
 import TiptapEditor from '@/components/TiptapEditor.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { useAccessLevel } from '@/composables/useAccessLevel';
 
 interface Block {
     id: number;
@@ -24,6 +25,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const isEditing = !!props.block;
+const { isReadOnly } = useAccessLevel();
 
 const form = useForm({
     name: props.block?.name ?? '',
@@ -66,7 +68,7 @@ const submit = () => {
             <TiptapEditor
                 v-model="form.html_content"
                 placeholder="Write your block content..."
-                :disabled="form.processing"
+                :disabled="form.processing || isReadOnly"
                 :allow-conditions="false"
             />
             <InputError :message="form.errors.html_content" />
@@ -78,7 +80,7 @@ const submit = () => {
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
-            <Button type="submit" :disabled="form.processing">
+            <Button type="submit" :disabled="form.processing || isReadOnly">
                 <Spinner v-if="form.processing" class="mr-2" />
                 {{ isEditing ? 'Update block' : 'Create block' }}
             </Button>

@@ -15,6 +15,11 @@ use Symfony\Component\HttpFoundation\Response;
 class EnforceAccessLevel
 {
     /**
+     * The dashboard shows this text in a toast and in the banner of a Viewer.
+     */
+    public const string VIEW_ONLY_MESSAGE = 'You have view-only access. Ask an admin to change your role to edit.';
+
+    /**
      * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next, ?string $level = null): Response
@@ -28,6 +33,12 @@ class EnforceAccessLevel
         $needsWrite = $level !== 'read' && ! $request->isMethodSafe();
 
         if ($needsWrite && ! $user->hasWriteAccess()) {
+            // A dashboard save stays on its page and shows a toast. A 403
+            // page opens a dialog that does not say if the work was saved.
+            if ($request->hasHeader('X-Inertia')) {
+                return back(303)->with('error', self::VIEW_ONLY_MESSAGE);
+            }
+
             abort(403, 'You have read-only access.');
         }
 

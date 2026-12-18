@@ -15,7 +15,11 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => {
 
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 
+import { listenForBack } from '../useCloseOnBack';
 import { useLeaveGuard } from '../useLeaveGuard';
+
+// app.ts adds the Back listener before Inertia starts.
+listenForBack();
 
 const dirty = ref(false);
 const dialogOpen = ref(false);
@@ -56,7 +60,12 @@ const inertiaVisit = (
         }),
     );
 
-/** Stands in for the popstate listener of Inertia, which swaps the page. */
+/**
+ * Stands in for the popstate listener of Inertia, which swaps the page.
+ * Inertia adds it when the app starts, before a page mounts. It captures
+ * too, so it runs in the order that it was added, as all `window`
+ * listeners do in Chromium.
+ */
 const inertiaPopstate = vi.fn();
 let wrapper: ReturnType<typeof mount> | null = null;
 
@@ -74,14 +83,18 @@ describe('useLeaveGuard', () => {
             '',
             '/newsletters/5/content',
         );
-        window.addEventListener('popstate', inertiaPopstate);
+        window.addEventListener('popstate', inertiaPopstate, {
+            capture: true,
+        });
         wrapper = mount(Host, { attachTo: document.body });
     });
 
     afterEach(() => {
         wrapper?.unmount();
         wrapper = null;
-        window.removeEventListener('popstate', inertiaPopstate);
+        window.removeEventListener('popstate', inertiaPopstate, {
+            capture: true,
+        });
     });
 
     it('closes an open dialog on Back and keeps the page', async () => {
