@@ -111,6 +111,24 @@ class ContentConditionStorageTest extends TestCase
         $this->assertSame([$key => false], $results($bob, MailList::class));
     }
 
+    /**
+     * The database requires a client for each message, so only a message
+     * in memory can have none. It fails closed: the chunk does not stop,
+     * and the section is hidden from a contact who matches it.
+     */
+    public function test_a_chunk_of_a_message_with_no_client_hides_each_section(): void
+    {
+        $newsletter = $this->newsletter('<p>Hi</p>'.self::section(self::tags('vip'), 'VIP code'));
+        $vera = $this->contact('Vera', vip: true);
+        $message = $newsletter->message;
+        $message->client_id = null;
+
+        $this->runChunk($newsletter, $message, $vera);
+
+        $this->assertSame([self::key(self::tags('vip')) => false], $this->storedResults($vera));
+        $this->assertStringNotContainsString('VIP code', implode('', array_map(fn (Email $email): string => (string) $email->getHtmlBody(), $this->sentEmails())));
+    }
+
     public function test_a_message_with_no_section_stores_no_condition_key(): void
     {
         $newsletter = $this->newsletter('<p>Hi {{ name }}</p>');

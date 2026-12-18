@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\ContactFilterService;
 use App\Services\ContentConditionEvaluator;
 use App\Support\ContentConditions;
+use App\Support\ContentConditions\ConditionValue;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -232,6 +233,49 @@ class ContentConditionEvaluatorTest extends TestCase
         $tooLong = self::section([self::filter('tags', 'any', [str_repeat('x', 10240)])]);
         $this->assertNull(ContentConditions::parse($tooLong)['sections'][0]['key']);
         $this->assertSame([$contact->id => []], app(ContentConditionEvaluator::class)->forContacts($this->message($tooLong), new Collection([$contact])));
+    }
+
+    /**
+     * A section can use only the categories that the evaluator reads as
+     * value lists. The editor offers the same four. A location, date or
+     * engagement filter in a section has no key, so compile hides it and
+     * the evaluator never reads it. Segments can use each category.
+     */
+    public function test_a_section_cannot_use_a_location_date_or_engagement_filter(): void
+    {
+        $this->assertSame(['attributes', 'tags', 'lists', 'topics'], ConditionValue::CATEGORIES);
+        $contact = Contact::factory()->for($this->user)->create(['country' => 'MX']);
+
+        foreach ([
+            'location' => ['connector' => 'and', 'category' => 'location', 'field' => 'country', 'mode' => 'any', 'values' => ['MX']],
+            'date' => ['connector' => 'and', 'category' => 'date', 'operator' => 'in_last', 'values' => ['days' => 30]],
+            'engagement' => ['connector' => 'and', 'category' => 'engagement', 'operator' => 'opened', 'values' => ['within' => 'ever']],
+        ] as $category => $filter) {
+            $section = ContentConditions::parse(self::section([$filter]))['sections'][0];
+
+            $this->assertNull($section['key']);
+            $this->assertSame("Section 1: the category \"{$category}\" cannot be used in a condition.", $section['error']);
+            $this->assertSame([$contact->id => []], app(ContentConditionEvaluator::class)->forContacts($this->message(self::section([$filter])), new Collection([$contact])));
+        }
+    }
+
+    /**
+     * A message with no client has no tenant to check references in. Each
+     * section is hidden, and the evaluator runs no query and does not throw.
+     */
+    public function test_a_message_with_no_client_hides_each_section(): void
+    {
+        $vip = Tag::factory()->for($this->user)->create(['name' => 'vip']);
+        $member = Contact::factory()->for($this->user)->create();
+        $member->tags()->attach($vip);
+        $condition = [self::filter('tags', 'any', ['vip'])];
+        $message = $this->message(self::section($condition));
+        $message->client_id = null;
+
+        [$result, $queries] = $this->evaluate($message, new Collection([$member]));
+
+        $this->assertSame([$member->id => [self::key($condition) => false]], $result);
+        $this->assertSame(0, $queries);
     }
 
     public function test_a_query_error_hides_the_section_and_is_reported(): void

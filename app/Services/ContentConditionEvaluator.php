@@ -60,9 +60,16 @@ class ContentConditionEvaluator
             return [];
         }
 
-        return Tenant::run($message->client_id, function () use ($message, $contacts): array {
+        $ids = $contacts->map(fn (Contact $contact): int => $contact->id)->values()->all();
+
+        // The database requires a client, but a message in memory can have
+        // none. Then no reference can be checked, so each section is hidden.
+        if ($message->getAttribute('client_id') === null) {
+            return array_fill_keys($ids, array_fill_keys(array_column($message->conditionSections(), 'key'), false));
+        }
+
+        return Tenant::run($message->client_id, function () use ($message, $ids): array {
             $conditions = $this->conditions($message);
-            $ids = $contacts->map(fn (Contact $contact): int => $contact->id)->values()->all();
             $results = array_fill_keys($ids, array_fill_keys(array_keys($conditions), false));
 
             foreach ($conditions as $key => $filters) {
