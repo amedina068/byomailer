@@ -114,6 +114,42 @@ class ContactFilterServiceNoValueTest extends TestCase
         $this->assertFalse($service->contactMatchesFilters($contact, $filters));
     }
 
+    /**
+     * @return array<string, array{string, array<string, mixed>}>
+     */
+    public static function unreadableDates(): array
+    {
+        return [
+            'after an empty date' => ['after', ['date' => '']],
+            'before a word' => ['before', ['date' => 'abc']],
+            'before a date that does not exist' => ['before', ['date' => '2026-02-30']],
+            'after a date in another format' => ['after', ['date' => '01/02/2020']],
+            'before no date' => ['before', []],
+            'between an empty start' => ['between', ['from' => '', 'to' => '2099-01-01']],
+            'between an empty end' => ['between', ['from' => '2000-01-01', 'to' => '']],
+            'between two empty dates' => ['between', ['from' => '', 'to' => '']],
+            'between a word end' => ['between', ['from' => '2000-01-01', 'to' => 'abc']],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     */
+    #[DataProvider('unreadableDates')]
+    public function test_a_date_filter_with_an_unreadable_date_matches_no_contact(string $operator, array $values): void
+    {
+        $this->assertNoContactMatches(['category' => 'date', 'operator' => $operator, 'values' => $values]);
+    }
+
+    public function test_a_date_filter_with_readable_dates_keeps_its_audience(): void
+    {
+        $contact = Contact::factory()->for($this->user)->create();
+
+        $this->assertMatches([$contact->id], ['category' => 'date', 'operator' => 'before', 'values' => ['date' => '2099-01-01']]);
+        $this->assertMatches([$contact->id], ['category' => 'date', 'operator' => 'after', 'values' => ['date' => '2000-01-01']]);
+        $this->assertMatches([$contact->id], ['category' => 'date', 'operator' => 'between', 'values' => ['from' => '2000-01-01', 'to' => '2099-01-01']]);
+    }
+
     public function test_a_tag_filter_uses_only_its_usable_values(): void
     {
         $vip = Tag::factory()->for($this->user)->create(['name' => 'vip']);
@@ -222,6 +258,25 @@ class ContactFilterServiceNoValueTest extends TestCase
             ->all();
 
         $this->assertEqualsCanonicalizing($expectedIds, $ids);
+    }
+
+    /**
+     * Two contacts exist. The filter must match neither of them, through
+     * the recipients query, a segment and the single contact check.
+     *
+     * @param  array<string, mixed>  $filter
+     */
+    private function assertNoContactMatches(array $filter): void
+    {
+        $contact = Contact::factory()->for($this->user)->inCountry('US')->create(['extra_attributes' => ['plan' => 'pro']]);
+        Contact::factory()->for($this->user)->create();
+        $this->actingAsTenant($this->user->client_id);
+        $service = app(ContactFilterService::class);
+        $filters = [['connector' => 'and', ...$filter]];
+
+        $this->assertSame(0, $service->recipientCount($this->user->client_id, $filters));
+        $this->assertSame(0, $service->segmentContactsQuery($this->user->client_id, $filters)->count());
+        $this->assertFalse($service->contactMatchesFilters($contact, $filters));
     }
 
     /**

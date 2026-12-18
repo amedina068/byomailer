@@ -9,6 +9,7 @@ use App\Models\BlacklistedEmail;
 use App\Models\Contact;
 use App\Models\Newsletter;
 use App\Support\Filters\FilterSchema;
+use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
@@ -431,7 +432,7 @@ class ContactFilterService
 
     /**
      * Match contacts by their created_at date. An unknown operator, or an
-     * operator without its date or day count, matches no contact.
+     * operator without a readable date or day count, matches no contact.
      *
      * @param  Builder<Contact>  $query
      * @param  AudienceFilter  $filter
@@ -441,13 +442,16 @@ class ContactFilterService
         $operator = $filter['operator'] ?? null;
         $values = $filter['values'] ?? [];
         $days = $this->storedDays($values['days'] ?? null);
+        $date = $this->storedDate($values['date'] ?? null);
+        $from = $this->storedDate($values['from'] ?? null);
+        $to = $this->storedDate($values['to'] ?? null);
 
         $applied = match ($operator) {
-            'before' => isset($values['date'])
-                ? $query->whereDate('created_at', '<', $values['date'])
+            'before' => $date !== null
+                ? $query->whereDate('created_at', '<', $date)
                 : null,
-            'after' => isset($values['date'])
-                ? $query->whereDate('created_at', '>', $values['date'])
+            'after' => $date !== null
+                ? $query->whereDate('created_at', '>', $date)
                 : null,
             'in_last' => $days !== null
                 ? $query->where('created_at', '>=', Carbon::now()->subDays($days))
@@ -455,9 +459,9 @@ class ContactFilterService
             'more_than' => $days !== null
                 ? $query->where('created_at', '<', Carbon::now()->subDays($days))
                 : null,
-            'between' => (isset($values['from'], $values['to']))
-                ? $query->where('created_at', '>=', $values['from'].' 00:00:00')
-                    ->where('created_at', '<', Carbon::parse($values['to'])->addDay()->startOfDay())
+            'between' => ($from !== null && $to !== null)
+                ? $query->where('created_at', '>=', $from.' 00:00:00')
+                    ->where('created_at', '<', Carbon::parse($to)->addDay()->startOfDay())
                 : null,
             default => null,
         };
@@ -465,6 +469,21 @@ class ContactFilterService
         if ($applied === null) {
             $this->matchNoContact($query);
         }
+    }
+
+    /**
+     * Read a stored calendar date. A date that is not a real date in the
+     * YYYY-MM-DD format gives null.
+     */
+    private function storedDate(mixed $date): ?string
+    {
+        if (! is_string($date)) {
+            return null;
+        }
+
+        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+
+        return $parsed !== false && $parsed->format('Y-m-d') === $date ? $date : null;
     }
 
     /**
