@@ -89,6 +89,8 @@ const props = defineProps<{
     tags: SelectOption[];
     topics?: SelectOption[];
     sequences: SelectOption[];
+    automations?: SelectOption[];
+    webhookSecret?: string | null;
     nodeStepCounts?: Record<string, number>;
 }>();
 
@@ -106,6 +108,7 @@ const catalogs = () => ({
     tags: props.tags,
     topics: props.topics ?? [],
     sequences: props.sequences,
+    automations: props.automations ?? [],
 });
 
 // --- workflow state ---
@@ -389,6 +392,12 @@ provide<BuilderContext>(builderKey, {
     },
     get sequences() {
         return props.sequences;
+    },
+    get automations() {
+        return props.automations ?? [];
+    },
+    get webhookSecret() {
+        return props.webhookSecret ?? null;
     },
     get isEditable() {
         return isEditable.value;

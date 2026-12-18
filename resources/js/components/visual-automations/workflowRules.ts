@@ -4,6 +4,7 @@
  * `workflow.nodes.2.data.value`, so one map shows the errors of the browser
  * check and the errors of the server.
  */
+import { actionNeedsValue, actionSettingErrors } from './actionSettings';
 import type { Workflow } from './workflowGraph';
 
 export type DelayUnit = 'minutes' | 'hours' | 'days';
@@ -36,7 +37,7 @@ export function needsValue(
         return true;
     }
 
-    return type === 'action' && data.action_type !== 'unsubscribe_contact';
+    return type === 'action' && actionNeedsValue(data.action_type);
 }
 
 /** The errors that the browser can find before it sends the workflow. */
@@ -51,6 +52,14 @@ export function clientWorkflowErrors(
         if (needsValue(node.type, data) && data.value == null) {
             errors[`workflow.nodes.${index}.data.value`] =
                 'Select a target for this step.';
+        }
+
+        if (node.type === 'action') {
+            for (const [field, message] of Object.entries(
+                actionSettingErrors(data),
+            )) {
+                errors[`workflow.nodes.${index}.data.${field}`] = message;
+            }
         }
 
         if (node.type === 'delay') {

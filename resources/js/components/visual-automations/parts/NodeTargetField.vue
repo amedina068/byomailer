@@ -5,6 +5,7 @@ import { computed, inject } from 'vue';
 import { index as listsIndex, create as listsCreate } from '@/routes/lists';
 import { create as sequencesCreate } from '@/routes/sequences';
 import { index as tagsIndex } from '@/routes/tags';
+import { create as automationsCreate } from '@/routes/visual-automations';
 
 import { builderKey } from '../builderContext';
 import type { SelectOption } from '../types';
@@ -48,6 +49,11 @@ const KINDS: Record<
         action: 'Create a sequence',
         href: () => sequencesCreate().url,
     },
+    automation: {
+        plural: 'other automations',
+        action: 'Create an automation',
+        href: () => automationsCreate().url,
+    },
 };
 
 const catalogs = computed(() => ({
@@ -55,6 +61,7 @@ const catalogs = computed(() => ({
     tags: builder.tags,
     topics: builder.topics ?? [],
     sequences: builder.sequences,
+    automations: builder.automations ?? [],
 }));
 
 const options = computed(() => optionsFor(props.type, catalogs.value));
