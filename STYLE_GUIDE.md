@@ -376,6 +376,14 @@ border: 1px solid rgba(255,74,74,0.2)
 hover: border opacity increases
 ```
 
+**Touch targets.** On a phone or a tablet, a control is at least 44 x 44 px. The `touch:` variant matches a coarse pointer or a viewport below `sm`. Desktop keeps the compact sizes above.
+
+- `Button` already has `touch-target`. Add `touch-target` to a custom button or a text link (with `inline-flex items-center`).
+- If a small control must keep its look (a switch, an inline icon), add `touch-hit-area`. It adds an invisible 44 x 44 px tap area.
+- Put `touch:gap-4` between a destructive action and its neighbors.
+
+**Long user text.** A name from the user can be one long word. In a table cell, wrap it in `block max-w-48 wrap-break-word sm:max-w-xs`. In a flex row, give the text `min-w-0 flex-1` and `wrap-break-word`, so the row actions stay visible.
+
 ### 5.2 Metric Cards
 
 The primary dashboard element. Used for displaying KPIs.

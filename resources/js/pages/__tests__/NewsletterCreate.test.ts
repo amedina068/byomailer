@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, ref } from 'vue';
 
 const { visit, stub } = vi.hoisted(() => ({
@@ -7,12 +7,20 @@ const { visit, stub } = vi.hoisted(() => ({
     stub: { template: '<div />' },
 }));
 
-vi.mock('@inertiajs/vue3', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('@inertiajs/vue3')>()),
-    Head: defineComponent({ template: '<span />' }),
-    router: { visit, post: vi.fn() },
-    usePage: () => ({ props: { auth: { timezone: 'UTC' } } }),
-}));
+vi.mock('@inertiajs/vue3', async (importOriginal) => {
+    const inertia = await importOriginal<typeof import('@inertiajs/vue3')>();
+
+    return {
+        ...inertia,
+        Head: defineComponent({ template: '<span />' }),
+        router: {
+            visit,
+            post: vi.fn(),
+            on: inertia.router.on.bind(inertia.router),
+        },
+        usePage: () => ({ props: { auth: { timezone: 'UTC' } } }),
+    };
+});
 vi.mock('@/layouts/AppLayout.vue', () => ({
     default: defineComponent({ template: '<main><slot /></main>' }),
 }));
@@ -55,8 +63,10 @@ vi.mock('@/components/projects/ProjectMultiSelect.vue', () => ({
 
 import Create from '../newsletters/Create.vue';
 
-const mountWizard = (initialStep: 'content' | 'schedule') =>
-    mount(Create, {
+let mounted: { unmount: () => void } | null = null;
+
+const mountWizard = (initialStep: 'content' | 'schedule') => {
+    const wrapper = mount(Create, {
         attachTo: document.body,
         props: {
             lists: [],
@@ -76,6 +86,10 @@ const mountWizard = (initialStep: 'content' | 'schedule') =>
             },
         },
     });
+    mounted = wrapper;
+
+    return wrapper;
+};
 
 type Wrapper = ReturnType<typeof mountWizard>;
 
@@ -88,9 +102,43 @@ const dialogButton = (wrapper: Wrapper, label: string) =>
         .findAll('button')
         .find((button) => button.text() === label)!;
 
+/** Fires the Inertia `before` event of a link visit, as the router does. */
+const linkVisit = (path: string): boolean =>
+    document.dispatchEvent(
+        new CustomEvent('inertia:before', {
+            cancelable: true,
+            detail: {
+                visit: {
+                    url: new URL(path, window.location.origin),
+                    method: 'get',
+                    prefetch: false,
+                    replace: false,
+                    preserveScroll: false,
+                },
+            },
+        }),
+    );
+
+/** Stands in for the popstate listener of Inertia, which swaps the page. */
+const inertiaPopstate = vi.fn();
+
 describe('Newsletter wizard', () => {
     beforeEach(() => {
         visit.mockReset();
+        inertiaPopstate.mockReset();
+        window.history.pushState({ page: 'dashboard' }, '', '/dashboard');
+        window.history.pushState(
+            { page: 'content' },
+            '',
+            '/newsletters/5/content',
+        );
+        window.addEventListener('popstate', inertiaPopstate);
+    });
+
+    afterEach(() => {
+        mounted?.unmount();
+        mounted = null;
+        window.removeEventListener('popstate', inertiaPopstate);
     });
 
     it('opens another step at once when the step has no unsaved changes', async () => {
@@ -121,6 +169,91 @@ describe('Newsletter wizard', () => {
         await stepButton(wrapper, 'Audience').trigger('click');
         await dialogButton(wrapper, 'Leave').trigger('click');
         expect(visit).toHaveBeenCalledWith('/newsletters/5/filters');
+    });
+
+    it('asks before a sidebar link leaves a step with unsaved changes', async () => {
+        const wrapper = mountWizard('content');
+
+        await wrapper.find('#subject').setValue('UNSAVED SUBJ');
+
+        expect(linkVisit('/tags')).toBe(false);
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('[data-test="dialog"]').text()).toContain(
+            'Leave without saving?',
+        );
+
+        await dialogButton(wrapper, 'Stay').trigger('click');
+        expect(visit).not.toHaveBeenCalled();
+        expect(
+            (wrapper.find('#subject').element as HTMLInputElement).value,
+        ).toBe('UNSAVED SUBJ');
+
+        expect(linkVisit('/tags')).toBe(false);
+        await wrapper.vm.$nextTick();
+        await dialogButton(wrapper, 'Leave').trigger('click');
+        expect(visit).toHaveBeenCalledWith(
+            `${window.location.origin}/tags`,
+            expect.objectContaining({ replace: false }),
+        );
+    });
+
+    it('lets a sidebar link leave a step with no unsaved changes', async () => {
+        const wrapper = mountWizard('content');
+
+        expect(linkVisit('/tags')).toBe(true);
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('[data-test="dialog"]').exists()).toBe(false);
+    });
+
+    it('lets the step save its changes', async () => {
+        const wrapper = mountWizard('content');
+
+        await wrapper.find('#subject').setValue('UNSAVED SUBJ');
+
+        const save = new CustomEvent('inertia:before', {
+            cancelable: true,
+            detail: {
+                visit: {
+                    url: new URL(
+                        '/newsletters/5/content',
+                        window.location.origin,
+                    ),
+                    method: 'patch',
+                },
+            },
+        });
+
+        expect(document.dispatchEvent(save)).toBe(true);
+    });
+
+    it('asks before Back leaves a step with unsaved changes', async () => {
+        const wrapper = mountWizard('content');
+
+        await wrapper.find('#subject').setValue('UNSAVED SUBJ');
+        window.history.back();
+        await wrapper.vm.$nextTick();
+
+        expect(inertiaPopstate).not.toHaveBeenCalled();
+        expect(window.location.pathname).toBe('/newsletters/5/content');
+        expect(wrapper.find('[data-test="dialog"]').text()).toContain(
+            'Leave without saving?',
+        );
+
+        await dialogButton(wrapper, 'Leave').trigger('click');
+
+        expect(inertiaPopstate).toHaveBeenCalledTimes(1);
+        expect(window.location.pathname).toBe('/dashboard');
+    });
+
+    it('lets Back leave a step with no unsaved changes', async () => {
+        const wrapper = mountWizard('content');
+
+        window.history.back();
+        await wrapper.vm.$nextTick();
+
+        expect(inertiaPopstate).toHaveBeenCalledTimes(1);
+        expect(window.location.pathname).toBe('/dashboard');
+        expect(wrapper.find('[data-test="dialog"]').exists()).toBe(false);
     });
 
     it('asks for a confirmation before it schedules a send', async () => {
