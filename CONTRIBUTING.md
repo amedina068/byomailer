@@ -191,7 +191,7 @@ A `Client` has many users. Each resource model uses the `BelongsToClient` trait,
 
 Before you upgrade to the version with Liquid content, do these steps:
 
-1. Run `php artisan messages:liquid-check` in the BYOMailer container, for example `docker exec byomailer php artisan messages:liquid-check`. The command changes nothing.
+1. Run `php artisan messages:liquid-check` in your app container. In a Compose install, run `docker compose exec web php artisan messages:liquid-check`. The command changes nothing.
 2. Read each output line. A line names an unsent message whose output changes, and what to do for it.
 3. Make sure that each date in the audience filters of your segments, sequences and newsletters has the format `YYYY-MM-DD`.
 
