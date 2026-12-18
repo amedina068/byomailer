@@ -8,6 +8,7 @@ use App\Models\ContactMail;
 use App\Models\MailList;
 use App\Services\EmailSendingGate;
 use App\Services\UserMailerFactory;
+use App\Support\Liquid\LiquidException;
 use App\Support\Tenant;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -41,6 +42,10 @@ class SendOptInEmailJob implements ShouldQueue
      * Skip a contact that BYOMailer must not mail: unsubscribed, sunset,
      * suppressed, or already confirmed. When the sending gate blocks the
      * list owner, record the opt-in mail as failed with the gate reason.
+     *
+     * A Liquid render error ends the mail as failed with the fixed text of
+     * the exception. A retry cannot correct the content, so the job does not
+     * throw.
      */
     private function send(UserMailerFactory $userMailerFactory, EmailSendingGate $gate): void
     {
@@ -54,7 +59,7 @@ class SendOptInEmailJob implements ShouldQueue
         }
 
         $decision = $gate->evaluate($this->mailList->user);
-        $templateData = $message->templateData($this->contact, new ContactMail);
+        $templateData = $message->resolveTemplateData($this->contact, new ContactMail);
 
         $contactMail = ContactMail::withoutGlobalScopes()->updateOrCreate(
             [
@@ -79,9 +84,16 @@ class SendOptInEmailJob implements ShouldQueue
             return;
         }
 
-        $userMailerFactory->mailerFor($this->mailList->user)
-            ->to($this->contact->email)
-            ->send(new OptInMail($contactMail));
+        try {
+            $userMailerFactory->mailerFor($this->mailList->user)
+                ->to($this->contact->email)
+                ->send(new OptInMail($contactMail));
+        } catch (LiquidException $exception) {
+            report($exception);
+            $contactMail->forceFill(['status' => 'failed', 'failure_reason' => $exception->getMessage()])->save();
+
+            return;
+        }
 
         $contactMail->forceFill(['status' => 'sent', 'sent_at' => now()])->save();
     }

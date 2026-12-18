@@ -67,6 +67,17 @@ class TemplateSlotWrappingTest extends TestCase
         $this->assertSame($original, $extracted);
     }
 
+    public function test_round_trip_preserves_liquid_tags_outside_a_paragraph(): void
+    {
+        $template = '<header>H</header><p>{{ content }}</p><footer>F</footer>';
+        $original = "{% if a %}\n<p>Body</p>\n{% endif %}";
+
+        $composed = ContentSlot::hydrate($template, $original);
+
+        $this->assertSame($original, ContentSlot::extract($composed));
+        $this->assertSame('<header>H</header><p>'.$original.'</p><footer>F</footer>', ContentSlot::unwrap($composed));
+    }
+
     public function test_extract_handles_missing_slot_gracefully(): void
     {
         $this->assertSame('', ContentSlot::extract('<p>no slot here</p>'));

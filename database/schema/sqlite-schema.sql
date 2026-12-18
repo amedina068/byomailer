@@ -224,6 +224,7 @@ CREATE TABLE IF NOT EXISTS "users"(
   "archived_at" datetime,
   "is_owner" tinyint(1) not null default '0',
   "deactivated_at" datetime,
+  "setup_guide_hidden_at" datetime,
   foreign key("client_id") references "clients"("id") on delete cascade
 );
 CREATE UNIQUE INDEX "users_email_unique" on "users"("email");
@@ -1008,4 +1009,5 @@ INSERT INTO migrations VALUES(111,'2026_11_17_000002_create_instance_settings_ta
 INSERT INTO migrations VALUES(112,'2026_11_17_000003_add_deactivated_at_to_users_table',1);
 INSERT INTO migrations VALUES(113,'2026_11_18_000001_add_client_foreign_keys',1);
 INSERT INTO migrations VALUES(114,'2026_11_19_171019_add_last_dispatched_contact_id_to_newsletters_table',1);
+INSERT INTO migrations VALUES(115,'2026_12_18_154230_add_setup_guide_hidden_at_to_users_table',1);
 COMMIT;

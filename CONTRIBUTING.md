@@ -153,6 +153,7 @@ If you change the install steps or a `byomailer:` command, also change `README.m
 - Put logic that talks to an external API in a service under `app/Services/`, not in a model.
 - Give a non-CRUD action its own invokable controller. One controller method returns one type of response.
 - Do not write SQL for one database engine. Production runs MySQL and the tests run SQLite. Build JSON expressions through the query grammar.
+- Do not depend on JSON key order or on row order without `orderBy()`. MySQL reorders JSON object keys and returns rows in index order. SQLite keeps insertion order.
 
 ## Multi-tenancy
 
@@ -171,7 +172,55 @@ A `Client` has many users. Each resource model uses the `BelongsToClient` trait,
 - Gate each new send path with `EmailSendingGate::evaluate()`. Check the content with `SendableContentCheck::problems()` before a newsletter or a sequence step goes live. That check blocks a blank subject or a blank body.
 - Show the result of `SendableContentCheck::warnings()` to the user. It reports content without `{{ unsubscribe_url }}` and accounts without a postal address. These are the responsibility of the sender, so they never block a send.
 - If you add a route that a contact opens from an email, add its path to `RestrictHostToLinkRoutes::ALLOWED_PATHS`. Build its URL through `ContactMail::linkDomainHost()`, so it works on custom link domains.
-- Content uses `{{ variable }}` placeholders. The `DetectsTemplateVariables` and `ReplacesTemplateVariables` traits in `app/Support/` find and replace them. The mailable adds `unsubscribe_url` and `opt_in_url` when it renders the email.
+- Content uses Liquid. `App\Support\Liquid` renders it in a sandbox: no file system, no PHP objects, a time limit, an output limit and a loop limit. Each `{{ }}` output in HTML is escaped. Content with only `{{ variable }}` placeholders is plain. The old replacement (`ReplacesTemplateVariables`) still renders plain content and content that is not valid Liquid, so their output does not change. `tests/Feature/LegacyContentRenderTest.php` locks that output.
+- Render a message only through `Message::render()`. It picks Liquid or the old replacement, and it checks the rendered HTML of Liquid content for unsafe HTML. The mailable adds `unsubscribe_url` and `opt_in_url` when it renders the email.
+- Never call `Liquid::render()`, `ContentConditions::compile()` or the `ContentConditionEvaluator` outside `Message`. The one other caller of `ContentConditionEvaluator::forContacts()` is `SendNewsletterChunkJob`.
+- Call `Liquid::error()`, `Liquid::strip()` and `ContentConditions::parse()` only in `Message` and in the rules in `app/Rules`, for example `ValidLiquid` and `SafeHtml`.
+- Any file can call `Liquid::isPlain()` and `Liquid::contactVariables()`, because they only read the content. `DetectsTemplateVariables` uses them. `tests/Feature/ConventionsTest.php` fails on each other new caller.
+- Add the `ValidLiquid` rule to each new field that saves a subject, a preview text or a body.
+- `DetectsTemplateVariables` and `Message::templateFields()` list the variables that the content reads. For Liquid content, both read `Liquid::contactVariables()`, so they do not list loop variables, assigned variables or `bm_condition` variables.
+- A conditional section is a `<div data-bm-condition="…">` element in an HTML body. Its value is a JSON list of audience filters with the categories `attributes`, `tags`, `lists` and `topics`, or a segment condition `{"segment_id": n}`. Newsletters, sequence steps and opt-in emails can have sections. `ValidContentConditions` refuses them in blocks and email templates.
+- `ValidContentConditions` enforces the caps of one body: 10 distinct conditions, a depth of 3, 10 filters for each condition, 100 values for each filter, 4096 bytes for each value and 200 references. Each tag, list, topic and segment must be in the client. Tag names match without regard to case.
+- `ContentConditions::compile()` changes each section into `{% if bm_condition.c_<key> %}…{% endif %}`. The key is the SHA-256 hash of the canonical JSON. A section has no else branch. A message with a section always renders with Liquid and sends one email to each contact. The SES bulk path throws an exception for it.
+- `ContentConditionEvaluator::forContacts()` runs one contacts query for each distinct condition, for all the contacts of a chunk. A chunk with K conditions runs K queries, and K is 10 or less. A message with no section runs no query.
+- The evaluator fails closed. A missing or foreign segment, a missing value in mode `all` or `none`, a filter with no usable value, or a query error hides the section. Mode `any` ignores a missing value. The send continues.
+- A stored audience filter that cannot be read in full matches no contact. Send and count paths use `audienceFilters()`. `effectiveFilters()` is for display only.
+- Each send path stores the result in `contact_mails.template_data.bm_condition`. `ContactMailExport` reads this stored map and evaluates nothing. In the export, a row with no map shows each section as hidden. Contact data keys that start with `bm_condition` never reach the map.
+- The contact history page shows the stored message HTML with every section, and the stored map next to it. It hides no section and evaluates nothing.
+- `ContactMailResource` and the MCP tool `ContactMailDetailsTool` return the stored map in `template_data.bm_condition`.
+
+## Upgrade notes
+
+### Liquid content and conditional sections
+
+The commands of these steps ship with this release. This release changes who an old stored filter reaches as soon as a send or the sequence cron runs, so do the checks before the workers start.
+
+1. Deploy this release.
+2. Do not start the queue workers and the scheduler yet.
+3. Run `php artisan audience-filters:check` in your app container. In a Compose install, run `docker compose exec web php artisan audience-filters:check`.
+4. Run `php artisan messages:liquid-check` in the same container.
+5. Fix each listed record. For an audience line, open the segment, sequence or newsletter and fix the filter. For a message line, do what the line says.
+6. Start the queue workers and the scheduler.
+
+If you run the one-container image, the queue worker and the scheduler start with the container. Run the checks first in a one-off container of the new image, before you replace the running container. Give it the same `/data` volume and the same `-e` options as the running container. Skip the image entrypoint, so that no worker, scheduler or migration starts:
+
+```bash
+docker pull ghcr.io/amedina068/byomailer
+docker run --rm --entrypoint php -v byomailer:/data ghcr.io/amedina068/byomailer /var/www/html/artisan audience-filters:check
+docker run --rm --entrypoint php -v byomailer:/data ghcr.io/amedina068/byomailer /var/www/html/artisan messages:liquid-check
+```
+
+Fix each listed record. Then replace the running container as the Upgrade section of the README shows.
+
+The two commands change nothing. There is no migration and no new setting.
+
+A stored audience filter that BYOMailer cannot read in full now reaches nobody, not every contact. This applies to empty or unusable values, a broken date, and a missing or foreign segment. A newsletter send with a missing or foreign segment stops and is marked failed. Other such filters reach no contact. A live sequence with such a filter exits its contacts.
+
+New saves already refuse these filters, so only old stored data changes. Steps 3 and 5 find and fix this data.
+
+#### Rollback
+
+Do this step before you roll back to a release without Liquid and sections. Pause or unschedule each newsletter and sequence that uses sections or Liquid. The older release shows each section to each contact. A pending mail with stored section results also fails to send on the older release.
 
 ## API changes
 

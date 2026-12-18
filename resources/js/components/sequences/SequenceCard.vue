@@ -5,7 +5,11 @@ import { computed } from 'vue';
 
 import ProjectBadge from '@/components/projects/ProjectBadge.vue';
 import ProjectQuickAssign from '@/components/projects/ProjectQuickAssign.vue';
-import { sequenceStatusLabel, type SequenceStatusOption } from '@/types/sequences';
+import { useDateFormat } from '@/composables/useDateFormat';
+import {
+    sequenceStatusLabel,
+    type SequenceStatusOption,
+} from '@/types/sequences';
 
 interface ProjectOption {
     id: number;
@@ -42,44 +46,24 @@ const overflowProjectCount = computed(() =>
     Math.max(assignedProjects.value.length - visibleProjects.value.length, 0),
 );
 
+const { formatDate, formatDateTime } = useDateFormat();
+
 const formatNumber = (value: number | null | undefined): string =>
     value === null || value === undefined ? '0' : value.toLocaleString();
-
-const formatCreated = (value?: string | null): string => {
-    if (!value) {
-        return '—';
-    }
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-        return '—';
-    }
-    const diffMin = Math.round((Date.now() - date.getTime()) / 60_000);
-    if (diffMin < 1) {
-        return 'just now';
-    }
-    if (diffMin < 60) {
-        return `${diffMin}m ago`;
-    }
-    const hours = Math.round(diffMin / 60);
-    if (hours < 24) {
-        return `${hours}h ago`;
-    }
-    const days = Math.round(hours / 24);
-    if (days < 30) {
-        return `${days}d ago`;
-    }
-    return date.toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-    });
-};
 
 const statusMeta = computed(() => ({
     label: sequenceStatusLabel(props.statuses, props.sequence.status),
     ...(props.sequence.status === 'live'
-        ? { icon: PhPulse, fg: 'var(--bm-success)', bg: 'var(--bm-success-dim)' }
-        : { icon: PhCircleDashed, fg: 'var(--bm-text-3)', bg: 'var(--bm-surface-2)' }),
+        ? {
+              icon: PhPulse,
+              fg: 'var(--bm-success)',
+              bg: 'var(--bm-success-dim)',
+          }
+        : {
+              icon: PhCircleDashed,
+              fg: 'var(--bm-text-3)',
+              bg: 'var(--bm-surface-2)',
+          }),
 }));
 
 const stats = computed(() => [
@@ -91,8 +75,13 @@ const stats = computed(() => [
 
 <template>
     <div
-        class="group relative flex flex-col gap-4 p-4 transition-colors sm:flex-row sm:items-center sm:justify-between sm:gap-6 hover:bg-[var(--bm-surface-2)]"
-        style="background-color: var(--bm-surface); border: 1px solid var(--bm-border); border-radius: var(--bm-radius-md); box-shadow: var(--bm-shadow-xs);"
+        class="group relative flex flex-col gap-4 p-4 transition-colors hover:bg-[var(--bm-surface-2)] sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+        style="
+            background-color: var(--bm-surface);
+            border: 1px solid var(--bm-border);
+            border-radius: var(--bm-radius-md);
+            box-shadow: var(--bm-shadow-xs);
+        "
     >
         <Link
             prefetch
@@ -116,7 +105,7 @@ const stats = computed(() => [
                 <div class="flex items-center gap-2">
                     <h3
                         class="truncate text-sm font-medium"
-                        style="color: var(--bm-text-1);"
+                        style="color: var(--bm-text-1)"
                     >
                         {{ sequence.name }}
                     </h3>
@@ -134,8 +123,14 @@ const stats = computed(() => [
                         {{ statusMeta.label }}
                     </span>
                 </div>
-                <p class="mt-0.5 text-xs" style="color: var(--bm-text-3);">
-                    Created {{ formatCreated(sequence.created_at) }}
+                <p class="mt-0.5 text-xs" style="color: var(--bm-text-3)">
+                    Created
+                    <span
+                        class="tabular-nums"
+                        style="font-family: var(--bm-font-mono)"
+                        :title="formatDateTime(sequence.created_at)"
+                        >{{ formatDate(sequence.created_at) }}</span
+                    >
                 </p>
                 <div
                     v-if="visibleProjects.length > 0"
@@ -149,8 +144,17 @@ const stats = computed(() => [
                     <span
                         v-if="overflowProjectCount > 0"
                         class="tabular-nums"
-                        style="font-family: var(--bm-font-mono); font-size: 10px; color: var(--bm-text-4);"
-                        :title="assignedProjects.slice(2).map((p) => p.name).join(', ')"
+                        style="
+                            font-family: var(--bm-font-mono);
+                            font-size: 10px;
+                            color: var(--bm-text-4);
+                        "
+                        :title="
+                            assignedProjects
+                                .slice(2)
+                                .map((p) => p.name)
+                                .join(', ')
+                        "
                     >
                         +{{ overflowProjectCount }}
                     </span>
@@ -163,17 +167,20 @@ const stats = computed(() => [
                 v-for="stat in stats"
                 :key="stat.label"
                 class="flex-1 px-4 text-center sm:flex-none sm:text-right [&:not(:first-child)]:border-l"
-                style="border-color: var(--bm-border);"
+                style="border-color: var(--bm-border)"
             >
                 <p
                     class="text-base font-semibold tabular-nums"
-                    style="font-family: var(--bm-font-mono); color: var(--bm-text-1);"
+                    style="
+                        font-family: var(--bm-font-mono);
+                        color: var(--bm-text-1);
+                    "
                 >
                     {{ formatNumber(stat.value) }}
                 </p>
                 <p
-                    class="mt-0.5 text-[10px] font-semibold uppercase tracking-widest"
-                    style="color: var(--bm-text-3);"
+                    class="mt-0.5 text-[10px] font-semibold tracking-widest uppercase"
+                    style="color: var(--bm-text-3)"
                 >
                     {{ stat.label }}
                 </p>
@@ -192,7 +199,7 @@ const stats = computed(() => [
             <PhCaretRight
                 :size="16"
                 class="ml-1 hidden shrink-0 sm:block"
-                style="color: var(--bm-text-3);"
+                style="color: var(--bm-text-3)"
             />
         </div>
     </div>

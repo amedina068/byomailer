@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, usePage } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import { PhDownloadSimple } from '@phosphor-icons/vue';
 import { computed } from 'vue';
 
@@ -9,6 +9,7 @@ import type {
 } from '@/components/contacts/PaginatedContactsTable.vue';
 import PaginatedContactsTable from '@/components/contacts/PaginatedContactsTable.vue';
 import { Button } from '@/components/ui/button';
+import { useDateFormat } from '@/composables/useDateFormat';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
     show as sequenceShow,
@@ -231,15 +232,7 @@ const exportUrl = computed(
         }).url,
 );
 
-const page = usePage();
-const userTimezone = computed(() => page.props.auth.timezone ?? 'UTC');
-
-const formatDateTime = (value?: string | null): string =>
-    value
-        ? new Date(value).toLocaleString(undefined, {
-              timeZone: userTimezone.value,
-          })
-        : '—';
+const { formatDateTime } = useDateFormat();
 </script>
 
 <template>
@@ -396,7 +389,7 @@ const formatDateTime = (value?: string | null): string =>
                                 borderRadius: '3px',
                             }"
                         >
-                            Unsub
+                            Unsubscribed
                         </span>
                     </div>
                     <p

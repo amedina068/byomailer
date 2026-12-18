@@ -5,12 +5,18 @@ namespace App\Models;
 use App\Enums\AbVariant;
 use App\Models\Concerns\BelongsToClient;
 use App\Scopes\ClientScope;
+use App\Services\ContentConditionEvaluator;
+use App\Support\ContentConditions;
 use App\Support\ContentSlot;
 use App\Support\HtmlToText;
+use App\Support\Liquid;
+use App\Support\Liquid\LiquidException;
+use App\Support\MessageRenderer;
 use App\Support\ReplacesBlockVariables;
 use App\Support\ReplacesTemplateVariables;
 use Database\Factories\MessageFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,7 +30,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string|null $preview_text
  * @property string $markdown_content
  * @property string $html_content
- * @property string $text_content
+ * @property string|null $text_content
  * @property string|null $from_email
  * @property string|null $from_name
  * @property int|null $email_identity_id
@@ -33,6 +39,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string $messageable_type
  * @property int $messageable_id
  * @property EmailIdentity|null $emailIdentity
+ *
+ * @phpstan-import-type Section from ContentConditions
  */
 class Message extends Model
 {
@@ -48,6 +56,15 @@ class Message extends Model
      * @var list<string>
      */
     protected $guarded = [];
+
+    private ?MessageRenderer $renderer = null;
+
+    /**
+     * The compile memo of the renderer. See MessageRenderer.
+     *
+     * @var array<string, string>
+     */
+    private array $compiled = [];
 
     /**
      * @return array<string, string>
@@ -105,52 +122,73 @@ class Message extends Model
     }
 
     /**
-     * A send asks for the fields once for each contact. The message keeps the
-     * result, so the template is parsed one time for each instance.
-     *
      * @return array<int, string>
      */
     public function templateFields(): array
     {
-        return once(function (): array {
-            $haystack = $this->withBlocksExpanded(
-                $this->body()
-                .' '.($this->currentTemplate() ? $this->composedHtml() : '')
-                .' '.((string) $this->subject)
-                .' '.((string) $this->preview_text)
-            );
-
-            if (trim($haystack) === '') {
-                return [];
-            }
-
-            preg_match_all('/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/', $haystack, $matches);
-
-            return collect($matches[1] ?? [])
-                ->map(fn (string $match) => trim($match))
-                ->filter()
-                ->reject(fn (string $field): bool => str_starts_with($field, 'block.'))
-                ->unique()
-                ->values()
-                ->all();
-        });
+        return $this->renderer()->templateFields();
     }
 
     /**
-     * The send expands the blocks before it replaces the variables, so the
-     * variables of a block must be in the template data too.
+     * True when the message renders through Liquid. See MessageRenderer.
      */
-    private function withBlocksExpanded(string $content): string
+    public function usesLiquid(): bool
     {
-        if (! str_contains($content, 'block.') || ! $this->client) {
-            return $content;
-        }
-
-        return $this->replaceBlockVariables($content, $this->client);
+        return $this->renderer()->usesLiquid();
     }
 
     /**
-     * @return array<string, string>
+     * Render one part of the message with the template data of a contact.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws LiquidException
+     */
+    public function render(string $content, array $data, bool $html = true): string
+    {
+        return $this->renderer()->render($content, $data, $html);
+    }
+
+    /**
+     * True when the HTML that a send renders has a conditional section.
+     */
+    public function hasConditionalSections(): bool
+    {
+        return $this->renderer()->hasConditionalSections();
+    }
+
+    /**
+     * Each valid condition of the HTML that a send renders, one time.
+     *
+     * @return list<Section>
+     */
+    public function conditionSections(): array
+    {
+        return $this->renderer()->conditionSections();
+    }
+
+    /**
+     * The number of sections that the condition results hide, and the
+     * number of sections. See MessageRenderer.
+     *
+     * @param  array<array-key, mixed>  $conditionResults
+     * @return array{hidden: int, total: int}
+     */
+    public function hiddenSections(array $conditionResults): array
+    {
+        return $this->renderer()->hiddenSections($conditionResults);
+    }
+
+    private function renderer(): MessageRenderer
+    {
+        return $this->renderer ??= new MessageRenderer($this, $this->compiled);
+    }
+
+    /**
+     * Liquid content keeps a list attribute as a list, so a `{% for %}` loop
+     * can read it. Plain content gets the text of the old replacement.
+     *
+     * @return array<string, string|array<mixed>|null>
      */
     public function templateData(Contact $contact, ContactMail $contactMail): array
     {
@@ -168,7 +206,7 @@ class Message extends Model
                     return [$field => $this->postalAddress()];
                 }
 
-                return [$field => $contact->getTemplateAttribute($field)];
+                return [$field => $this->usesLiquid() ? $contact->getTemplateValue($field) : $contact->getTemplateAttribute($field)];
             })
             ->all();
     }
@@ -187,20 +225,41 @@ class Message extends Model
      * per-newsletter/sequence content variable defaults, then the client's
      * global attribute defaults.
      *
+     * A message with a conditional section also gets the condition results
+     * of the contact under `bm_condition`. The caller passes the results of
+     * a group send, or the message evaluates this one contact. The results
+     * are written last, and an author default in that namespace is dropped.
+     *
      * @param  array<string, string|null>  $contentVariableDefaults
      * @param  array<string, string>  $globalAttributeDefaults
-     * @return array<string, string>
+     * @param  array<string, bool>|null  $conditionResults
+     * @return array<string, string|array<mixed>|null>
      */
-    public function resolveTemplateData(Contact $contact, ContactMail $contactMail, array $contentVariableDefaults = [], array $globalAttributeDefaults = []): array
+    public function resolveTemplateData(Contact $contact, ContactMail $contactMail, array $contentVariableDefaults = [], array $globalAttributeDefaults = [], ?array $conditionResults = null): array
     {
         $templateData = $this->templateData($contact, $contactMail);
 
         foreach ([$contentVariableDefaults, $globalAttributeDefaults] as $defaults) {
             foreach ($defaults as $key => $defaultValue) {
+                if (Liquid::isConditionVariable((string) $key)) {
+                    continue;
+                }
+
+                // An empty default leaves a Liquid variable null, so `{% if %}` reads it as false.
+                if ($this->usesLiquid() && ($defaultValue === null || $defaultValue === '')) {
+                    continue;
+                }
+
                 if (! isset($templateData[$key]) || $templateData[$key] === '') {
                     $templateData[$key] = (string) ($defaultValue ?? '');
                 }
             }
+        }
+
+        if ($this->hasConditionalSections()) {
+            $templateData[Liquid::CONDITION_VARIABLE_PREFIX] = $conditionResults
+                ?? (new ContentConditionEvaluator)->forContacts($this, new Collection([$contact]))[$contact->id]
+                ?? [];
         }
 
         return $templateData;

@@ -20,7 +20,9 @@ trait DetectsTemplateVariables
     ];
 
     /**
-     * Detect {{variable}} placeholders in the given content.
+     * Detect the variables of the given content: the {{variable}} placeholders,
+     * and for Liquid content each variable that the Liquid code reads. Plain
+     * content and content that is not valid Liquid keep the placeholder scan.
      *
      * @return array<int, string>
      */
@@ -30,9 +32,7 @@ trait DetectsTemplateVariables
             return [];
         }
 
-        preg_match_all('/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/', $content, $matches);
-
-        return collect($matches[1] ?? [])
+        return collect((Liquid::isPlain($content) ? null : Liquid::contactVariables($content)) ?? $this->placeholderVariables($content))
             ->map(fn (string $match): string => trim($match))
             ->filter()
             ->reject(fn (string $name): bool => in_array($name, $this->reservedTemplateVariables, true))
@@ -40,5 +40,15 @@ trait DetectsTemplateVariables
             ->sort()
             ->values()
             ->all();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function placeholderVariables(string $content): array
+    {
+        preg_match_all('/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/', $content, $matches);
+
+        return $matches[1];
     }
 }

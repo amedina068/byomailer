@@ -3,6 +3,9 @@
 namespace App\Concerns;
 
 use App\Models\MailList;
+use App\Models\Message;
+use App\Rules\ContentFieldRules;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\Rules\Unique;
@@ -33,16 +36,17 @@ trait MailListValidationRules
     /**
      * Get the validation rules of the opt-in settings of a list. The web edit
      * form and the MCP tool use them. When opt-in is on, the opt-in email
-     * needs a subject, a body and a sender identity of the client.
+     * needs a subject, a body and a sender identity of the client. $stored is
+     * the opt-in email that the list has now.
      *
-     * @return array<string, array<int, Exists|string>>
+     * @return array<string, array<int, Exists|ValidationRule|string>>
      */
-    protected function mailListOptInRules(int $clientId): array
+    protected function mailListOptInRules(int $clientId, ?Message $stored = null): array
     {
         return [
             'opt_in_enabled' => ['boolean'],
-            'opt_in_subject' => ['required_if:opt_in_enabled,true', 'nullable', 'string', 'max:255'],
-            'opt_in_html_content' => ['required_if:opt_in_enabled,true', 'nullable', 'string'],
+            'opt_in_subject' => ['required_if:opt_in_enabled,true', 'nullable', 'string', 'max:255', ...ContentFieldRules::subject($stored?->subject)],
+            'opt_in_html_content' => ['required_if:opt_in_enabled,true', 'nullable', 'string', ...ContentFieldRules::liquidBody($stored?->html_content)],
             'opt_in_email_identity_id' => [
                 'required_if:opt_in_enabled,true',
                 'nullable',

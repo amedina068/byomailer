@@ -1,15 +1,38 @@
 {{--
-    The layout of the HTTP error pages. It loads no build assets and no
-    outside fonts, so it renders also when the frontend build is missing.
+    The layout of the HTTP error pages. It loads no build assets, so it
+    renders also when the frontend build is missing. It loads the app fonts.
+    If the fonts do not load, the page uses the system fonts.
+
+    The page follows the appearance setting, as app.blade.php does. A request
+    with no route skips HandleAppearance, so the layout reads the cookie.
 --}}
+@use('App\Http\Middleware\HandleAppearance')
+@php($appearance = HandleAppearance::fromRequest(request()))
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" @class(['dark' => $appearance === 'dark'])>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <title>@yield('code') · @yield('title') · BYOMailer</title>
     <link rel="icon" href="/byomailer-favicon.png" type="image/png">
+
+    {{-- Set the theme before the first paint. HandleAppearance allows only light, dark or system. --}}
+    <script>
+        (function () {
+            const appearance = '{{ $appearance }}';
+
+            if (appearance === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.classList.add('dark');
+            }
+        })();
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
+    <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
             --bm-base: #F4F4F6;
@@ -24,6 +47,20 @@
             --bm-radius-md: 6px;
             --bm-font-sans: 'General Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             --bm-font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+            color-scheme: light;
+        }
+
+        /* The dark --bm-* values of resources/css/app.css. */
+        html.dark {
+            --bm-base: #0A0A0B;
+            --bm-surface: #131316;
+            --bm-border: #2A2A30;
+            --bm-accent: #C8FF00;
+            --bm-accent-text: #0A0A0B;
+            --bm-text-1: #ECECEC;
+            --bm-text-2: #A8A8B4;
+            --bm-text-3: #9898A4;
+            color-scheme: dark;
         }
 
         * { box-sizing: border-box; }

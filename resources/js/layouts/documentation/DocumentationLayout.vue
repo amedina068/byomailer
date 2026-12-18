@@ -4,6 +4,7 @@ import { BookOpen, Code, Mail, Menu, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 
 import OgImageMeta from '@/components/OgImageMeta.vue';
+import SkipLink from '@/components/SkipLink.vue';
 import { Button } from '@/components/ui/button';
 import type {
     ActiveSection,
@@ -46,6 +47,7 @@ const groupedSidebarItems = computed<NavGroup[]>(() => {
             <link head-key="canonical" rel="canonical" :href="canonicalPath" />
         </Head>
         <OgImageMeta />
+        <SkipLink />
 
         <!-- Header -->
         <header
@@ -119,7 +121,7 @@ const groupedSidebarItems = computed<NavGroup[]>(() => {
                     >
                         <p
                             v-if="group.label"
-                            class="px-3 pb-2 font-mono text-[0.625rem] font-semibold tracking-[0.12em] text-muted-foreground/70 uppercase"
+                            class="px-3 pb-2 font-mono text-[0.625rem] font-semibold tracking-[0.12em] text-muted-foreground uppercase"
                         >
                             {{ group.label }}
                         </p>
@@ -171,7 +173,7 @@ const groupedSidebarItems = computed<NavGroup[]>(() => {
                         >
                             <p
                                 v-if="group.label"
-                                class="px-3 pb-2 font-mono text-[0.625rem] font-semibold tracking-[0.12em] text-muted-foreground/70 uppercase"
+                                class="px-3 pb-2 font-mono text-[0.625rem] font-semibold tracking-[0.12em] text-muted-foreground uppercase"
                             >
                                 {{ group.label }}
                             </p>
@@ -212,7 +214,11 @@ const groupedSidebarItems = computed<NavGroup[]>(() => {
                 </aside>
 
                 <!-- Main Content -->
-                <main class="min-w-0">
+                <main
+                    id="main-content"
+                    tabindex="-1"
+                    class="min-w-0 focus:outline-none"
+                >
                     <div class="pt-8">
                         <slot />
                     </div>

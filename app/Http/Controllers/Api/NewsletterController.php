@@ -11,6 +11,7 @@ use App\Http\Requests\Api\StoreNewsletterRequest;
 use App\Http\Requests\Api\UpdateNewsletterRequest;
 use App\Http\Resources\Api\NewsletterResource;
 use App\Models\Newsletter;
+use App\Rules\ValidCursor;
 use App\Services\NewsletterScheduleService;
 use App\Support\EmailMarkdown;
 use Carbon\Carbon;
@@ -45,8 +46,8 @@ class NewsletterController extends Controller
             'status' => ['sometimes', 'string', Rule::enum(NewsletterStatus::class)],
             'search' => ['sometimes', 'nullable', 'string', 'max:255'],
             'project' => ['sometimes', 'integer'],
-            'per_page' => ['sometimes', 'integer', 'min:1'],
-            'cursor' => ['sometimes', 'nullable', 'string'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'cursor' => ['sometimes', 'nullable', 'string', new ValidCursor('id')],
         ]);
 
         $search = trim((string) $request->input('search', ''));
@@ -66,7 +67,7 @@ class NewsletterController extends Controller
                 });
             })
             ->latest('id')
-            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+            ->cursorPaginate($request->integer('per_page', 25));
 
         return NewsletterResource::summaryCollection($newsletters);
     }

@@ -21,6 +21,12 @@ class SesBulkEmailService
     use AppliesUtmParameters;
     use ReplacesBlockVariables;
 
+    /**
+     * SES renders a bulk template the same for each contact, so it would show
+     * a conditional section to every contact.
+     */
+    private const SECTION_REFUSAL = 'SES bulk email cannot send a conditional section. The message must send one email for each contact.';
+
     public function __construct(
         private SesClientManager $clients,
         private SesTenantService $tenantService,
@@ -32,6 +38,10 @@ class SesBulkEmailService
 
         if (! $message) {
             throw new RuntimeException('Newsletter does not have a message to render.');
+        }
+
+        if ($message->hasConditionalSections()) {
+            throw new RuntimeException(self::SECTION_REFUSAL);
         }
 
         $templateName = 'newsletter-'.$newsletter->id.'-'.Str::uuid();
@@ -92,6 +102,10 @@ class SesBulkEmailService
      */
     public function sendBulkTemplatedEmail(string $templateName, string $fromEmail, ?string $fromName, array $destinations, User $user, array $defaultTemplateData, ?string $tenantName, Message $message): array
     {
+        if ($message->hasConditionalSections()) {
+            throw new RuntimeException(self::SECTION_REFUSAL);
+        }
+
         if (empty($destinations)) {
             return [];
         }

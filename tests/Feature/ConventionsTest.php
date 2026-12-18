@@ -105,12 +105,12 @@ class ConventionsTest extends TestCase
         'resources/js/components/TiptapEditor.vue' => 783,
         'resources/js/pages/contacts/Show.vue' => 1453,
         'resources/js/pages/Dashboard.vue' => 1035,
-        'resources/js/pages/documentation/api/Newsletters.vue' => 1129,
+        'resources/js/pages/documentation/api/Newsletters.vue' => 1101,
         'resources/js/pages/documentation/Api.vue' => 737,
-        'resources/js/pages/newsletters/Create.vue' => 1526,
+        'resources/js/pages/newsletters/Create.vue' => 1661,
         'resources/js/pages/newsletters/Show.vue' => 983,
-        'resources/js/pages/sequences/Show.vue' => 886,
-        'resources/js/pages/sequences/steps/Show.vue' => 785,
+        'resources/js/pages/sequences/Show.vue' => 1086,
+        'resources/js/pages/sequences/steps/Show.vue' => 884,
         'resources/js/pages/visual-automations/Show.vue' => 871,
     ];
 
@@ -343,6 +343,86 @@ class ConventionsTest extends TestCase
     }
 
     /**
+     * `effectiveFilters()` gives no filter for a missing segment, and no
+     * filter means every contact. Only the resources show it. A send or a
+     * count must use `audienceFilters()`, which matches no contact then.
+     */
+    public function test_only_resources_read_effective_filters(): void
+    {
+        $offenders = array_values(array_filter(
+            $this->filesThatCall('app', ['effectiveFilters']),
+            fn (string $offender): bool => ! str_starts_with($offender, 'app/Http/Resources/')
+                && ! str_starts_with($offender, 'app/Models/Concerns/ResolvesSegmentFilters.php:'),
+        ));
+
+        $this->assertSame([], $offenders, 'Use `audienceFilters()` to send to or count an audience. '
+            .'`effectiveFilters()` is for display in app/Http/Resources only. For a missing segment it gives no filter, '
+            .'and no filter means every contact: '.implode(', ', $offenders));
+    }
+
+    /**
+     * Each read and send path renders content through `Message::render()`, so
+     * no path skips the branch, the escaping or the rendered-shape check. The
+     * file lists are fixed on purpose: a new caller needs a change here and a
+     * review, not a new allowlist entry.
+     */
+    public function test_only_message_renders_liquid_and_conditional_sections(): void
+    {
+        $engine = [
+            'app/Models/Message.php',
+            'app/Support/MessageRenderer.php',
+            'app/Support/Liquid.php',
+            'app/Support/Liquid/',
+            'app/Support/ContentConditions.php',
+            'app/Support/ContentConditions/',
+            'app/Services/ContentConditionEvaluator.php',
+        ];
+
+        $failures = [
+            ...$this->usesOutside(['Liquid::render', 'ContentConditions::compile'], $engine),
+            ...$this->usesOutside(['ContentConditionEvaluator'], [...$engine, 'app/Jobs/SendNewsletterChunkJob.php']),
+            ...$this->usesOutside(['Liquid::error', 'Liquid::strip', 'ContentConditions::parse'], [...$engine, 'app/Rules/']),
+        ];
+
+        $this->assertSame([], $failures, 'Render a message only through `Message::render()`. '
+            .'Only `Message` calls `Liquid::render()`, `ContentConditions::compile()` and `ContentConditionEvaluator`. '
+            .'Only `SendNewsletterChunkJob` also calls `ContentConditionEvaluator::forContacts()`. '
+            .'Only the rules in `app/Rules` (for example `ValidLiquid` and `SafeHtml`) also call `Liquid::error()`, `Liquid::strip()` and `ContentConditions::parse()`. '
+            .'Any file can call `Liquid::isPlain()` and `Liquid::contactVariables()`, because they only read the content: '
+            .implode(', ', $failures));
+    }
+
+    /**
+     * Each content field gets its Liquid and conditional section rules from
+     * `ContentFieldRules`, so no save path skips a rule or builds the stack
+     * in a different order.
+     */
+    public function test_only_content_field_rules_builds_the_liquid_rules(): void
+    {
+        $offenders = [];
+
+        foreach ($this->phpFilesIn('app') as $path) {
+            if ($path === 'app/Rules/ContentFieldRules.php') {
+                continue;
+            }
+
+            $tokens = $this->tokensOf($path);
+
+            foreach ($tokens as $index => $token) {
+                $class = class_basename((string) ($tokens[$index + 1] ?? null)?->text);
+
+                if ($token->is(T_NEW) && in_array($class, ['ValidLiquid', 'ValidContentConditions'], true)) {
+                    $offenders[] = $path.':'.$token->line;
+                }
+            }
+        }
+
+        $this->assertSame([], $offenders, 'Get the rules of a subject, a preview text or a body from `App\Rules\ContentFieldRules` '
+            .'(for example `...ContentFieldRules::htmlBody($stored)`). Only `ContentFieldRules` creates `ValidLiquid` and `ValidContentConditions`: '
+            .implode(', ', $offenders));
+    }
+
+    /**
      * Fail on each offender that is not in the allowlist, and on each allowlist entry that no longer offends.
      *
      * @param  list<string>  $allowlist
@@ -444,6 +524,44 @@ class ConventionsTest extends TestCase
         }
 
         return $calls;
+    }
+
+    /**
+     * The places under `app/` that use a class (`ContentConditionEvaluator`) or
+     * call a static method (`Liquid::render`), outside the allowed files. An
+     * allowed entry that ends with `/` allows each file in that directory.
+     *
+     * @param  list<string>  $uses
+     * @param  list<string>  $allowed
+     * @return list<string>
+     */
+    private function usesOutside(array $uses, array $allowed): array
+    {
+        $offenders = [];
+
+        foreach ($this->phpFilesIn('app') as $path) {
+            if (collect($allowed)->contains(fn (string $entry): bool => $path === $entry || (str_ends_with($entry, '/') && str_starts_with($path, $entry)))) {
+                continue;
+            }
+
+            $tokens = $this->tokensOf($path);
+
+            foreach ($tokens as $index => $token) {
+                if (! $token->is([T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED])) {
+                    continue;
+                }
+
+                $name = class_basename($token->text);
+                $call = $name.'::'.($tokens[$index + 2] ?? null)?->text;
+                $isCall = ($tokens[$index + 1] ?? null)?->is(T_DOUBLE_COLON) && ($tokens[$index + 3] ?? null)?->text === '(';
+
+                if (in_array($name, $uses, true) || ($isCall && in_array($call, $uses, true))) {
+                    $offenders[] = $path.':'.$token->line;
+                }
+            }
+        }
+
+        return $offenders;
     }
 
     /**

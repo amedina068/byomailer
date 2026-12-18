@@ -1,0 +1,1 @@
+- "New newsletter" no longer adds an empty draft to the newsletters list. The draft exists after the first save of the content step. Until then, the other steps stay closed. A Viewer can open the page but cannot save a draft.

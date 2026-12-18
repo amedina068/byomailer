@@ -55,4 +55,10 @@ describe('Preference center', () => {
         expect(text).toContain('Subscribed');
         expect(text).toContain('Unsubscribe from all emails');
     });
+
+    it('keeps its light palette when the viewer uses the dark theme', () => {
+        // The page has fixed light colors. The `light` class keeps the light
+        // tokens for it, so the background does not turn dark (QA S-13).
+        expect(mountPage(false).classes()).toContain('light');
+    });
 });

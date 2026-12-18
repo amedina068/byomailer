@@ -5,9 +5,8 @@ namespace App\Http\Requests\Api;
 use App\Enums\IdentityStatus;
 use App\Http\Requests\Concerns\ValidatesNewsletterFilters;
 use App\Http\Requests\Concerns\ValidatesProjectIds;
+use App\Rules\ContentFieldRules;
 use App\Rules\NotInPast;
-use App\Rules\SafeHtml;
-use App\Rules\SafeTemplatedHtml;
 use App\Support\EmailMarkdown;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -30,11 +29,11 @@ class StoreNewsletterRequest extends FormRequest
     {
         return [
             'title' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'subject' => ['required_if:status,live', 'nullable', 'string', 'max:255'],
-            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml],
+            'subject' => ['required_if:status,live', 'nullable', 'string', 'max:255', ...ContentFieldRules::subject()],
+            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', ...ContentFieldRules::previewText()],
             'html_content' => [
                 Rule::requiredIf(fn (): bool => $this->input('status') === 'live' && $this->isNotFilled('markdown_content')),
-                'nullable', 'string', 'max:524288', new SafeTemplatedHtml,
+                'nullable', 'string', 'max:524288', ...ContentFieldRules::htmlBody(templated: true),
             ],
             'markdown_content' => EmailMarkdown::rules('markdown_content'),
             'status' => ['sometimes', 'string', 'in:draft,live'],
@@ -55,11 +54,11 @@ class StoreNewsletterRequest extends FormRequest
                     ->where('client_id', $this->user()?->client_id),
             ],
             'ab_test_enabled' => ['sometimes', 'boolean'],
-            'subject_b' => ['required_if:ab_test_enabled,true', 'nullable', 'string', 'max:255'],
-            'preview_text_b' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml],
+            'subject_b' => ['required_if:ab_test_enabled,true', 'nullable', 'string', 'max:255', ...ContentFieldRules::subject()],
+            'preview_text_b' => ['sometimes', 'nullable', 'string', 'max:255', ...ContentFieldRules::previewText()],
             'html_content_b' => [
                 Rule::requiredIf(fn (): bool => $this->boolean('ab_test_enabled') && $this->isNotFilled('markdown_content_b')),
-                'nullable', 'string', 'max:524288', new SafeTemplatedHtml,
+                'nullable', 'string', 'max:524288', ...ContentFieldRules::htmlBody(templated: true),
             ],
             'markdown_content_b' => EmailMarkdown::rules('markdown_content_b'),
             'content_variables' => ['sometimes', 'nullable', 'array'],

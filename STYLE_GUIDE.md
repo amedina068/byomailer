@@ -15,9 +15,11 @@ BYOMailer is a "Bring Your Own Mailer" email marketing platform where users conn
 
 The UI should feel like a modern observability/infrastructure tool (think Datadog, Grafana, Vercel dashboard) but with the clarity of a well-designed consumer product. It should NOT look like a generic shadcn/ui app. Every element should communicate: **technical precision, cost transparency, and developer-first thinking.**
 
-### Theme Strategy: Light-First with Dark Sidebar
+### Theme Strategy: System Default, Light and Dark, with a Dark Sidebar
 
-The main content area uses a **light theme** — this is critical because the email editor has a white background, and switching between dark chrome and white editor creates visual whiplash. However, the **sidebar stays dark** (#111114). This dark sidebar is the visual identity anchor — it makes BYOMailer feel technical and distinct even in a light UI. Think of it like VS Code's dark sidebar with a light editor, or Linear's approach.
+The default theme setting is **System**. System follows the light or dark setting of the operating system. A user can select Light, Dark or System on `/settings/appearance`.
+
+The light theme was designed first. The email editor has a white background, and a light content area around it does not cause a hard change in brightness. The **sidebar stays dark** (#111114) in both themes. The dark sidebar is the visual identity anchor. It makes BYOMailer feel technical and distinct, also in the light theme. The email canvas in the editor and in the previews stays white in both themes.
 
 ### Competitive Positioning
 
@@ -75,10 +77,10 @@ npm install @fontsource-variable/general-sans @fontsource/jetbrains-mono
 
 Add these to the global CSS file, imported BEFORE Tailwind directives.
 
-**IMPORTANT**: Light is the DEFAULT theme. The sidebar uses its own dark tokens and does NOT follow the main theme. This is intentional — the dark sidebar is BYOMailer's visual identity anchor.
+**IMPORTANT**: System is the DEFAULT theme setting. It follows the OS. The `:root` block below holds the light values, and the `.dark` block holds the dark values. The sidebar uses its own dark tokens and does NOT follow the main theme. The dark sidebar is BYOMailer's visual identity anchor.
 
 ```css
-/* ─── LIGHT THEME (default) ─────────────────────────── */
+/* ─── LIGHT THEME ───────────────────────────────────── */
 :root {
   /* Backgrounds — warm off-whites, NOT pure white */
   --bm-base:         #F4F4F6;    /* page background */
@@ -100,17 +102,17 @@ Add these to the global CSS file, imported BEFORE Tailwind directives.
   --bm-accent-bright: #6AAF00;   /* for badges, highlights where more pop is needed */
   --bm-accent-bright-dim: rgba(106, 175, 0, 0.08);
 
-  /* Semantic colors — saturated but not neon */
-  --bm-success:      #1A8A4A;
+  /* Semantic colors — saturated but not neon. 4.5:1 on each light surface and on their own tints. */
+  --bm-success:      #177941;
   --bm-success-dim:  rgba(26, 138, 74, 0.06);
   --bm-success-light: #E8F5EE;   /* bg tint for success banners */
-  --bm-error:        #DC3030;
+  --bm-error:        #C92C2C;
   --bm-error-dim:    rgba(220, 48, 48, 0.05);
   --bm-error-light:  #FDF0F0;
-  --bm-warning:      #A86E00;
+  --bm-warning:      #915F00;
   --bm-warning-dim:  rgba(168, 110, 0, 0.06);
   --bm-warning-light: #FFF8EB;
-  --bm-info:         #2563EB;
+  --bm-info:         #2461E6;
   --bm-info-dim:     rgba(37, 99, 235, 0.05);
   --bm-info-light:   #EFF4FF;
 
@@ -141,9 +143,56 @@ Add these to the global CSS file, imported BEFORE Tailwind directives.
   --bm-sidebar-border:  #2A2A30;
   --bm-sidebar-text-1:  #ECECEC;
   --bm-sidebar-text-2:  #888888;
-  --bm-sidebar-text-3:  #555555;
+  --bm-sidebar-text-3:  #828282;    /* group labels, idle nav items. Keep 4.5:1 on --bm-sidebar and --bm-sidebar-surface */
 }
 ```
+
+### Dark Theme
+
+The `dark` class on `<html>` replaces the light values. The appearance setting adds the class. The server also adds it from the `appearance` cookie, so the first paint has the correct theme. The Dark theme continues the sidebar: near-black surfaces, light text and the lime accent `#C8FF00`. Radius, fonts and the sidebar tokens do not change.
+
+```css
+/* ─── DARK THEME ────────────────────────────────────── */
+.dark {
+  --bm-base:         #0A0A0B;
+  --bm-surface:      #131316;
+  --bm-surface-2:    #1A1A1E;
+  --bm-elevated:     #222227;
+
+  --bm-border:        #2A2A30;
+  --bm-border-hover:  #3E3E48;
+  --bm-border-strong: #34343C;
+
+  --bm-accent:       #C8FF00;    /* lime on near-black */
+  --bm-accent-hover: #B4E600;
+  --bm-accent-dim:   rgba(200, 255, 0, 0.08);
+  --bm-accent-border: rgba(200, 255, 0, 0.18);
+  --bm-accent-text:  #0A0A0B;    /* dark text on lime */
+  --bm-accent-bright: #C8FF00;
+  --bm-accent-bright-dim: rgba(200, 255, 0, 0.10);
+
+  --bm-success:      #3DD68C;   --bm-success-light: #0F2A1C;
+  --bm-error:        #FF7A7A;   --bm-error-light:   #2E1515;
+  --bm-warning:      #F0B54A;   --bm-warning-light: #2E2410;
+  --bm-info:         #7AB0FF;   --bm-info-light:    #14223D;
+  /* Each -dim token is the semantic color at 0.10 alpha. */
+
+  --bm-text-1:  #ECECEC;
+  --bm-text-2:  #A8A8B4;
+  --bm-text-3:  #9898A4;
+  --bm-text-4:  #8C8C98;
+
+  /* Shadows use a higher alpha, because a light shadow does not show on black. */
+}
+```
+
+**Dark rules**
+
+- Each color token of the light theme must have a dark value. `resources/js/__tests__/darkTheme.test.ts` makes sure of this.
+- Text, link and status colors keep 4.5:1 on `--bm-base`, `--bm-surface`, `--bm-surface-2` and `--bm-elevated`. A status color keeps 4.5:1 on its `-light` token.
+- The `dark:` variant of Tailwind follows the `dark` class, not the OS setting.
+- The email canvas (the editor body and the previews) stays white in both themes. The canvas has the `light` class, so the section headers inside it use the light tokens.
+- A page with a fixed light palette puts the `light` class on its root element. The public preference center does this.
 
 ### Key Design Decision: Dark Sidebar
 
@@ -375,6 +424,15 @@ text: var(--bm-error)
 border: 1px solid rgba(255,74,74,0.2)
 hover: border opacity increases
 ```
+
+**Touch targets.** On a phone or a tablet, a control is at least 44 x 44 px. The `touch:` variant matches a coarse pointer or a viewport below `sm`. Desktop keeps the compact sizes above.
+
+- `Button` already has `touch-target`. Add `touch-target` to a custom button or a text link (with `inline-flex items-center`).
+- If a small control must keep its look (a switch, an inline icon), make the element box 44 x 44 px on touch and center the visual part inside it. For an icon button, use `touch-target inline-flex items-center justify-center`. `Switch` and `Checkbox` do this already. Do not use an invisible tap area outside the box: tests and assistive tools measure the box.
+- A text field and a select are 44 px high on touch. A base rule in `app.css` sets this for each `<input>` and `<select>`.
+- Put `touch:gap-4` between a destructive action and its neighbors.
+
+**Long user text.** A name from the user can be one long word. In a table cell, wrap it in `block max-w-48 wrap-break-word sm:max-w-xs`. In a flex row, give the text `min-w-0 flex-1` and `wrap-break-word`, so the row actions stay visible.
 
 ### 5.2 Metric Cards
 

@@ -15,6 +15,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { useAccessLevel } from '@/composables/useAccessLevel';
 import { countContentPlaceholders } from '@/lib/template-slot';
 
 interface EmailTemplate {
@@ -34,6 +35,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const isEditing = !!props.template;
+const { isReadOnly } = useAccessLevel();
 
 const form = useForm({
     name: props.template?.name ?? '',
@@ -44,7 +46,9 @@ const form = useForm({
 const isUnsubWarningOpen = ref(false);
 const localError = ref<string | null>(null);
 
-const placeholderCount = computed(() => countContentPlaceholders(form.html_content));
+const placeholderCount = computed(() =>
+    countContentPlaceholders(form.html_content),
+);
 
 const hasUnsubAnchor = (html: string): boolean => {
     return /href\s*=\s*["']\s*\{\{\s*unsubscribe_url\s*\}\}\s*["']/.test(html);
@@ -62,13 +66,15 @@ const submit = () => {
     localError.value = null;
 
     if (placeholderCount.value === 0) {
-        localError.value = 'Add a {{ content }} placeholder so newsletters and sequence steps know where to drop their content.';
+        localError.value =
+            'Add a {{ content }} placeholder so newsletters and sequence steps know where to drop their content.';
 
         return;
     }
 
     if (placeholderCount.value > 1) {
-        localError.value = 'Only one {{ content }} placeholder is allowed per template.';
+        localError.value =
+            'Only one {{ content }} placeholder is allowed per template.';
 
         return;
     }
@@ -121,7 +127,7 @@ const ph = {
                 v-model="form.html_content"
                 mode="template"
                 placeholder="Write your template. Use the content placeholder button to mark the editable slot."
-                :disabled="form.processing"
+                :disabled="form.processing || isReadOnly"
             />
             <InputError :message="form.errors.html_content" />
             <p v-if="localError" class="text-xs text-destructive">
@@ -129,18 +135,25 @@ const ph = {
             </p>
             <p class="text-xs text-muted-foreground">
                 Use
-                <code class="rounded bg-muted px-1 font-mono">{{ ph.content }}</code>
+                <code class="rounded bg-muted px-1 font-mono">{{
+                    ph.content
+                }}</code>
                 exactly once to mark the editable slot. You can also use
-                <code class="rounded bg-muted px-1 font-mono">{{ ph.name }}</code>,
-                <code class="rounded bg-muted px-1 font-mono">{{ ph.unsubscribeUrl }}</code>,
-                and
-                <code class="rounded bg-muted px-1 font-mono">{{ ph.preferencesUrl }}</code>
+                <code class="rounded bg-muted px-1 font-mono">{{
+                    ph.name
+                }}</code>,
+                <code class="rounded bg-muted px-1 font-mono">{{
+                    ph.unsubscribeUrl
+                }}</code>, and
+                <code class="rounded bg-muted px-1 font-mono">{{
+                    ph.preferencesUrl
+                }}</code>
                 anywhere in the template.
             </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
-            <Button type="submit" :disabled="form.processing">
+            <Button type="submit" :disabled="form.processing || isReadOnly">
                 <Spinner v-if="form.processing" class="mr-2" />
                 {{ isEditing ? 'Update template' : 'Create template' }}
             </Button>
@@ -152,7 +165,10 @@ const ph = {
             </p>
         </div>
 
-        <Dialog :open="isUnsubWarningOpen" @update:open="isUnsubWarningOpen = $event">
+        <Dialog
+            :open="isUnsubWarningOpen"
+            @update:open="isUnsubWarningOpen = $event"
+        >
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>No unsubscribe link detected</DialogTitle>
@@ -166,16 +182,10 @@ const ph = {
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
-                    <Button
-                        variant="ghost"
-                        @click="isUnsubWarningOpen = false"
-                    >
+                    <Button variant="ghost" @click="isUnsubWarningOpen = false">
                         Back to editor
                     </Button>
-                    <Button
-                        variant="destructive"
-                        @click="confirmUnsubWaiver"
-                    >
+                    <Button variant="destructive" @click="confirmUnsubWaiver">
                         Save without unsubscribe link
                     </Button>
                 </DialogFooter>

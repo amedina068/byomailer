@@ -32,11 +32,11 @@ class EnforceSequenceFiltersOnListChange implements ShouldQueue
             ->get();
 
         foreach ($sequences as $sequence) {
-            $filters = $sequence->effectiveFilters();
+            $filters = $sequence->audienceFilters();
 
             $hasListFilter = collect($filters)->contains(fn (array $filter): bool => ($filter['category'] ?? '') === FilterCategory::Lists->value);
 
-            if (! $hasListFilter) {
+            if (! $hasListFilter && ! $sequence->segmentIsMissing()) {
                 continue;
             }
 

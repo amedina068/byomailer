@@ -11,6 +11,8 @@ use App\Models\Message;
 use App\Models\TestMail;
 use App\Models\User;
 use App\Services\UserMailerFactory;
+use App\Support\Liquid;
+use App\Support\Liquid\LiquidException;
 use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
@@ -72,11 +74,16 @@ abstract class TestMailSender
         $contactMail->setRelation('mailable', $testMail);
         $testMail->setRelation('mailable', $mailable);
         $contactMail->setRelation('contact', $contact);
+        $contactMail->setRelation('message', $message);
 
         try {
             $this->userMailerFactory->mailerFor($user)
                 ->to($user->email, $user->name)
                 ->send(new NewsletterMail($contactMail));
+        } catch (LiquidException $e) {
+            $contactMail->update(['status' => 'failed']);
+
+            throw TestMailException::renderFailed($e);
         } catch (Throwable $e) {
             report($e);
 
@@ -86,5 +93,33 @@ abstract class TestMailSender
         }
 
         return $contactMail;
+    }
+
+    /**
+     * The success text of a sent test mail. For a message with conditional
+     * sections, the text tells how many sections the stored condition
+     * results of the recipient hid.
+     */
+    public function sentText(ContactMail $contactMail, string $email): string
+    {
+        $results = $contactMail->template_data[Liquid::CONDITION_VARIABLE_PREFIX] ?? [];
+        ['hidden' => $hidden, 'total' => $total] = $contactMail->message->hiddenSections(is_array($results) ? $results : []);
+
+        if ($total === 0) {
+            return 'Test email sent to '.$email;
+        }
+
+        $sent = "Test sent to {$email}.";
+
+        if ($hidden === 0) {
+            return $total === 1 ? "{$sent} The conditional section is shown." : "{$sent} All {$total} conditional sections are shown.";
+        }
+
+        // The noun agrees with the total. The verb agrees with the hidden count.
+        $sections = $total === 1 ? 'section' : 'sections';
+
+        return $hidden === 1
+            ? "{$sent} 1 of {$total} conditional {$sections} is hidden in this test, because your contact record does not match it."
+            : "{$sent} {$hidden} of {$total} conditional {$sections} are hidden in this test, because your contact record does not match them.";
     }
 }

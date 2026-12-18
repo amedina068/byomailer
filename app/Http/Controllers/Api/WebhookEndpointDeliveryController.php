@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\WebhookDeliveryResource;
 use App\Models\WebhookEndpoint;
+use App\Rules\ValidCursor;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\Request;
@@ -25,11 +26,16 @@ class WebhookEndpointDeliveryController extends Controller
     {
         abort_unless($request->user()->isAdmin(), 403, WebhookEndpoint::ADMIN_ONLY_MESSAGE);
 
+        $request->validate([
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'cursor' => ['sometimes', 'nullable', 'string', new ValidCursor('id')],
+        ]);
+
         $endpoint = WebhookEndpoint::query()->findOrFail($webhookEndpointId);
 
         $deliveries = $endpoint->deliveries()
             ->latest('id')
-            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+            ->cursorPaginate($request->integer('per_page', 25));
 
         return WebhookDeliveryResource::collection($deliveries);
     }

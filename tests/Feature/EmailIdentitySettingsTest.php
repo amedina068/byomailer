@@ -9,7 +9,12 @@ use App\Models\User;
 use App\Services\SesConfigurationSetService;
 use App\Services\SesDomainIdentityService;
 use App\Services\SesTenantService;
+use App\Support\AwsErrorMessage;
+use Aws\Command;
+use Aws\Exception\AwsException;
+use Aws\SesV2\SesV2Client;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Inertia\Testing\AssertableInertia as Assert;
 use Mockery;
 use Tests\TestCase;
@@ -717,5 +722,68 @@ class EmailIdentitySettingsTest extends TestCase
         $identity->refresh();
         $this->assertNull($identity->verified_at);
         $this->assertEquals(IdentityStatus::Verifying, $identity->identity_status);
+    }
+
+    public function test_an_aws_connection_error_does_not_show_the_aws_endpoint_url(): void
+    {
+        Log::spy();
+        $user = User::factory()->create();
+        EmailCredential::factory()->for($user)->create([
+            'access_key' => 'test-access-key',
+            'secret_key' => 'test-secret-key',
+            'region' => 'us-east-1',
+        ]);
+
+        $client = Mockery::mock(SesV2Client::class);
+        $client->shouldReceive('createEmailIdentity')->once()->andThrow(new AwsException(
+            'Error executing "CreateEmailIdentity" on "http://aws-calls-are-blocked-in-qa.localhost:1/v2/email/identities"; AWS HTTP error: cURL error 7: Failed to connect',
+            new Command('CreateEmailIdentity'),
+            ['connection_error' => true],
+        ));
+        $service = new SesDomainIdentityService;
+        $service->setClientFactory(fn (array $config): SesV2Client => $client);
+        $this->app->instance(SesDomainIdentityService::class, $service);
+
+        $response = $this->actingAs($user)->postJson(route('identities.store'), [
+            'email' => 'new@example.com',
+            'name' => 'New Identity',
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonPath('error', AwsErrorMessage::NO_RESPONSE)
+            ->assertJsonValidationErrors(['email' => AwsErrorMessage::NO_RESPONSE]);
+        $this->assertStringNotContainsString('localhost', $response->getContent());
+        $this->assertStringNotContainsString('http', $response->getContent());
+        Log::shouldHaveReceived('warning')->withArgs(
+            fn (string $message, array $context): bool => str_contains($context['error'] ?? '', 'aws-calls-are-blocked-in-qa.localhost'),
+        )->once();
+    }
+
+    public function test_an_aws_error_message_from_aws_is_still_shown(): void
+    {
+        $user = User::factory()->create();
+        EmailCredential::factory()->for($user)->create([
+            'access_key' => 'test-access-key',
+            'secret_key' => 'test-secret-key',
+            'region' => 'us-east-1',
+        ]);
+
+        $client = Mockery::mock(SesV2Client::class);
+        $client->shouldReceive('createEmailIdentity')->once()->andThrow(new AwsException(
+            'Error executing "CreateEmailIdentity" on "https://email.us-east-1.amazonaws.com/v2/email/identities"; AWS HTTP error: Client error',
+            new Command('CreateEmailIdentity'),
+            ['code' => 'AlreadyExistsException', 'message' => 'Email identity example.com already exist.'],
+        ));
+        $service = new SesDomainIdentityService;
+        $service->setClientFactory(fn (array $config): SesV2Client => $client);
+        $this->app->instance(SesDomainIdentityService::class, $service);
+
+        $response = $this->actingAs($user)->postJson(route('identities.store'), [
+            'email' => 'new@example.com',
+            'name' => 'New Identity',
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonPath('error', 'Email identity example.com already exist.');
     }
 }

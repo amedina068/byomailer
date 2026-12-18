@@ -9,8 +9,7 @@ use App\Mcp\Concerns\DescribesMarkdownContent;
 use App\Mcp\Concerns\HandlesContentVariables;
 use App\Models\Newsletter;
 use App\Models\User;
-use App\Rules\SafeHtml;
-use App\Rules\SafeTemplatedHtml;
+use App\Rules\ContentFieldRules;
 use App\Support\ContentVariables;
 use App\Support\EmailMarkdown;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -37,9 +36,9 @@ class CreateNewsletterTool extends Tool
 
         $validated = EmailMarkdown::resolve($request->validate([
             'title' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'subject' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml],
-            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml],
+            'subject' => ['sometimes', 'nullable', 'string', 'max:255', ...ContentFieldRules::subject()],
+            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', ...ContentFieldRules::previewText()],
+            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', ...ContentFieldRules::htmlBody(templated: true)],
             'markdown_content' => EmailMarkdown::rules('markdown_content'),
             'email_identity_id' => [
                 'sometimes', 'nullable', 'integer',
@@ -79,9 +78,9 @@ class CreateNewsletterTool extends Tool
     {
         return [
             'title' => $schema->string()->description('Internal title for the newsletter. Defaults to "Untitled newsletter".'),
-            'subject' => $schema->string()->description('Email subject line. Supports {{ variable }} template tags.'),
-            'preview_text' => $schema->string()->description('Inbox preview / preheader text.'),
-            'html_content' => $schema->string()->description('HTML body of the email. Plain-text is derived automatically. Send html_content or markdown_content, not both.'),
+            'subject' => $schema->string()->description('Email subject line. Supports {{ variable }} placeholders and Liquid, for example {{ name | default: "friend" }}.'),
+            'preview_text' => $schema->string()->description('Inbox preview / preheader text. Supports Liquid.'),
+            'html_content' => $schema->string()->description('HTML body of the email. Plain-text is derived automatically. Send html_content or markdown_content, not both. Supports Liquid, for example {% if %} and {% for %}. Put content in a conditional section, <div data-bm-condition=\'[...]\'>, to show it only to the contacts that match. The server instructions give the format. A save refuses only an invalid {% %} tag or an invalid condition. Content with Liquid tags or a section sends one email to each contact, so it sends more slowly than plain content.'),
             'markdown_content' => $this->markdownContentSchema($schema),
             'email_identity_id' => $schema->integer()->description('Verified sender identity id to send from. Required before the draft can be scheduled or test-mailed.'),
             'email_template_id' => $schema->integer()->description('Optional email template id to wrap the content.'),

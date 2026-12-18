@@ -41,7 +41,9 @@ use App\Services\UserMailerFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\PendingMail;
 use Illuminate\Support\Facades\Mail;
+use Laravel\Mcp\Server\Attributes\Instructions;
 use Mockery;
+use ReflectionClass;
 use Tests\TestCase;
 
 class ByoMailerServerTest extends TestCase
@@ -1313,5 +1315,43 @@ class ByoMailerServerTest extends TestCase
         ])->assertHasErrors(['The selected filters.0.category is invalid.']);
 
         $this->assertSameJsonData($filters, $sequence->refresh()->filters);
+    }
+
+    public function test_server_instructions_explain_liquid_and_conditional_sections(): void
+    {
+        $attribute = (new ReflectionClass(ByoMailerServer::class))->getAttributes(Instructions::class)[0];
+        $instructions = (string) $attribute->getArguments()[0];
+
+        $this->assertStringContainsString('<div data-bm-condition=\'[{"connector":"and","category":"tags","mode":"any","values":["vip"]}]\'>', $instructions);
+        $this->assertStringContainsString('{"segment_id": n}', $instructions);
+        $this->assertStringContainsString('A save refuses only an invalid {% %} tag or an invalid condition.', $instructions);
+        $this->assertStringContainsString('A section has no else branch.', $instructions);
+        $this->assertStringContainsString('that mail fails and the other mails still go out', $instructions);
+        $this->assertStringNotContainsString('sends more slowly', $instructions);
+        $this->assertStringContainsString('In mode any, a missing tag, list or topic is skipped. In mode all or none, a missing value hides the section. A missing segment also hides it.', $instructions);
+        $this->assertStringNotContainsString('stays hidden', $instructions);
+    }
+
+    public function test_tools_list_describes_liquid_and_conditional_sections_on_the_content_tools(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->postJson('/mcp', [
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'tools/list',
+            'params' => ['per_page' => 100],
+        ])->assertOk();
+
+        $tools = collect($response->json('result.tools'))->keyBy('name');
+
+        foreach (['create-newsletter-tool', 'update-newsletter-tool', 'create-sequence-step-tool', 'update-sequence-step-tool'] as $name) {
+            $properties = $tools[$name]['inputSchema']['properties'];
+
+            $this->assertStringContainsString('Liquid', $properties['subject']['description'], "{$name} subject");
+            $this->assertStringContainsString('data-bm-condition', $properties['html_content']['description'], "{$name} html_content");
+            $this->assertStringContainsString('{% if %}', $properties['html_content']['description'], "{$name} html_content");
+            $this->assertStringContainsString('one email to each contact, so it sends more slowly', $properties['html_content']['description'], "{$name} html_content");
+        }
     }
 }

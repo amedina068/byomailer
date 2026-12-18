@@ -8,25 +8,29 @@ class TemplatePlaceholders
 {
     /**
      * Run a transform on content and keep each `{{ variable }}` placeholder
-     * as it is.
+     * and each `{% %}` Liquid tag as it is.
      *
-     * Before the transform, each placeholder becomes a token of letters and
-     * digits. After the transform, each token becomes its placeholder again.
-     * Markdown cannot read a placeholder as a link destination or as
-     * emphasis, and DOMDocument cannot URL-encode its braces in an `href`.
+     * Before the transform, each placeholder and each tag becomes a token of
+     * letters and digits. After the transform, each token becomes its
+     * placeholder or its tag again. Markdown cannot read a token as a link
+     * destination or as emphasis, and URL encoding cannot change it.
+     *
+     * A `<p>` that holds only one tag token loses the `<p>`. A Markdown
+     * `{% if %}` on its own line then leaves no empty paragraph in either
+     * branch. A placeholder alone in a `<p>` keeps the `<p>`.
      *
      * @param  Closure(string): string  $transform
      */
     public static function shield(string $content, Closure $transform): string
     {
         $nonce = bin2hex(random_bytes(6));
-        $placeholders = [];
+        $originals = [];
 
         $shielded = (string) preg_replace_callback(
-            '/\{\{\{?[^{}]*\}\}\}?/',
-            function (array $match) use ($nonce, &$placeholders): string {
-                $token = 'byoph'.$nonce.count($placeholders).'x';
-                $placeholders[$token] = $match[0];
+            '/\{%.*?%\}|\{\{\{?[^{}]*\}\}\}?/s',
+            function (array $match) use ($nonce, &$originals): string {
+                $token = (str_starts_with($match[0], '{%') ? 'byotag' : 'byoph').$nonce.count($originals).'x';
+                $originals[$token] = $match[0];
 
                 return $token;
             },
@@ -35,6 +39,12 @@ class TemplatePlaceholders
 
         $result = $transform($shielded);
 
-        return $placeholders === [] ? $result : strtr($result, $placeholders);
+        if ($originals === []) {
+            return $result;
+        }
+
+        $result = (string) preg_replace('/<p\b[^>]*>(byotag'.$nonce.'\d+x)<\/p>/', '$1', $result);
+
+        return strtr($result, $originals);
     }
 }

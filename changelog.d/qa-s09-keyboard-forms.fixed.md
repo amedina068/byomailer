@@ -1,0 +1,2 @@
+- Keyboard and screen reader users can use the dashboard more easily. The first Tab stop on each page is a "Skip to main content" link. The sidebar labels have a contrast of at least 4.5:1, and each page has one main heading.
+- Screen readers now announce a form error, and the field points to its error. The contact form and the API token form show their errors in the page and mark required fields with the same asterisk. The sequence list and the segment rows use valid list and link markup.

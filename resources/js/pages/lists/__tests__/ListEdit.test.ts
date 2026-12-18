@@ -124,4 +124,24 @@ describe('List edit page', () => {
         expect(wrapper.text()).toContain('No email identities yet.');
         expect(wrapper.text()).not.toContain('sending identity');
     });
+
+    it('disables the save button for a viewer', () => {
+        page.props.auth.user = { role: 'viewer' };
+
+        expect(
+            mountListEdit(true)
+                .get('button[type="submit"]')
+                .attributes('disabled'),
+        ).toBeDefined();
+    });
+
+    it('keeps the save button enabled for an editor', () => {
+        page.props.auth.user = { role: 'editor' };
+
+        expect(
+            mountListEdit(true)
+                .get('button[type="submit"]')
+                .attributes('disabled'),
+        ).toBeUndefined();
+    });
 });

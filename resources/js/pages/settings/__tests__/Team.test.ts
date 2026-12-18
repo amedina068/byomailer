@@ -5,6 +5,8 @@ import { defineComponent } from 'vue';
 const routerPost = vi.fn();
 
 vi.mock('@inertiajs/vue3', () => ({
+    usePage: () => ({ props: { auth: { timezone: 'UTC' } } }),
+
     Head: defineComponent({ template: '<span />' }),
     Form: defineComponent({
         template: '<form><slot :errors="{}" :processing="false" /></form>',
@@ -75,6 +77,13 @@ const mountPage = (
 describe('Team settings page', () => {
     beforeEach(() => {
         routerPost.mockReset();
+    });
+
+    it('has one h1 that names the page', () => {
+        const headings = mountPage().findAll('h1');
+
+        expect(headings).toHaveLength(1);
+        expect(headings[0].text()).toBe('Team settings');
     });
 
     it('asks for a confirmation before it archives a member', async () => {

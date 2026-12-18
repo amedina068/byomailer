@@ -9,6 +9,7 @@ use App\Http\Controllers\AutomationProjectController;
 use App\Http\Controllers\AutomationStatusController;
 use App\Http\Controllers\BlockController;
 use App\Http\Controllers\BlockListController;
+use App\Http\Controllers\ConditionOptionsController;
 use App\Http\Controllers\ConfirmOptInController;
 use App\Http\Controllers\ConfirmResubscribeController;
 use App\Http\Controllers\ConfirmUnsubscribeController;
@@ -35,6 +36,7 @@ use App\Http\Controllers\EmailTemplateArchiveController;
 use App\Http\Controllers\EmailTemplateController;
 use App\Http\Controllers\EmailTemplateListController;
 use App\Http\Controllers\GalleryImageController;
+use App\Http\Controllers\HideSetupGuideController;
 use App\Http\Controllers\InviteController;
 use App\Http\Controllers\LoginLinkController;
 use App\Http\Controllers\MailListController;
@@ -68,6 +70,7 @@ use App\Http\Controllers\SequenceStepStatusController;
 use App\Http\Controllers\SequenceStepTestMailController;
 use App\Http\Controllers\SesWebhookController;
 use App\Http\Controllers\SetupController;
+use App\Http\Controllers\ShowSetupGuideController;
 use App\Http\Controllers\TagController;
 use App\Http\Controllers\TlsAskController;
 use App\Http\Controllers\TopicController;
@@ -84,6 +87,30 @@ use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EnsureUserIsOwner;
 use App\Http\Middleware\SetTenantFromContactMailLink;
 use Illuminate\Support\Facades\Route;
+
+// The dashboard routes take numeric model ids. A non-numeric id, for example
+// `/lists/abc`, gets the 404 page and does not reach an `int` argument of the
+// controller. These patterns also apply to `routes/settings.php`. The names
+// `{user}` and `{contactMail}` are also uuid keys, so the routes that take an
+// id for them call `whereNumber()`.
+Route::pattern('list', '[0-9]+');
+Route::pattern('topic', '[0-9]+');
+Route::pattern('segment', '[0-9]+');
+Route::pattern('contact', '[0-9]+');
+Route::pattern('attribute', '[0-9]+');
+Route::pattern('project', '[0-9]+');
+Route::pattern('starter', '[0-9]+');
+Route::pattern('emailTemplate', '[0-9]+');
+Route::pattern('block', '[0-9]+');
+Route::pattern('newsletter', '[0-9]+');
+Route::pattern('automation', '[0-9]+');
+Route::pattern('visualAutomation', '[0-9]+');
+Route::pattern('sequence', '[0-9]+');
+Route::pattern('sequenceStep', '[0-9]+');
+Route::pattern('contactImport', '[0-9]+');
+Route::pattern('emailIdentity', '[0-9]+');
+Route::pattern('tokenId', '[0-9]+');
+Route::pattern('teamMember', '[0-9]+');
 
 Route::get('/', function () {
     return auth()->check()
@@ -151,6 +178,12 @@ Route::get('dashboard', DashboardController::class)
 Route::get('reputation', ReputationController::class)
     ->middleware(['auth', EnsureUserIsActive::class, 'verified'])
     ->name('reputation.show');
+
+// The setup guide choice belongs to the signed-in user only, so a Viewer can change it.
+Route::middleware(['auth', EnsureUserIsActive::class, 'verified'])->group(function (): void {
+    Route::post('setup-guide/hide', HideSetupGuideController::class)->name('setup-guide.hide');
+    Route::post('setup-guide/show', ShowSetupGuideController::class)->name('setup-guide.show');
+});
 
 Route::get('invites/{user:uuid}', [InviteController::class, 'show'])->name('invites.show');
 Route::post('invites/{user:uuid}', [InviteController::class, 'store'])->name('invites.store');
@@ -273,6 +306,9 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'verified', EnforceAccessL
     Route::post('email-templates/{emailTemplate}/duplicate', DuplicateEmailTemplateController::class)->name('email-templates.duplicate');
 
     Route::get('blocks/list', BlockListController::class)->name('blocks.list');
+    Route::get('condition-options', ConditionOptionsController::class)
+        ->middleware('throttle:condition-options')
+        ->name('condition-options');
     Route::get('blocks', [BlockController::class, 'index'])->name('blocks.index');
     Route::get('blocks/create', [BlockController::class, 'create'])->name('blocks.create');
     Route::post('blocks', [BlockController::class, 'store'])->name('blocks.store');
@@ -285,6 +321,7 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'verified', EnforceAccessL
 
     Route::get('newsletters', [NewsletterController::class, 'index'])->name('newsletters.index');
     Route::get('newsletters/create', [NewsletterController::class, 'create'])->name('newsletters.create');
+    Route::post('newsletters', [NewsletterController::class, 'store'])->name('newsletters.store');
     Route::post('newsletters/contacts/preview', [NewsletterController::class, 'previewContacts'])
         ->withoutMiddleware(EnforceAccessLevel::class)
         ->middleware(EnforceReadAccess::class)
@@ -371,6 +408,7 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'verified', EnforceAccessL
         ->name('sequences.steps.test-mail');
 
     Route::get('contact-mails/{contactMail}', [ContactMailController::class, 'show'])
+        ->whereNumber('contactMail')
         ->name('contact-mails.show');
 
     Route::get('contact-imports/{contactImport}/status', ContactImportStatusController::class)
@@ -386,8 +424,8 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'verified', EnforceAccessL
 Route::middleware([EnsureUserIsOwner::class])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', fn () => redirect('/admin/users'))->name('index');
     Route::get('users', [AdminUserController::class, 'index'])->name('users.index');
-    Route::post('users/{user}/deactivation', [UserDeactivationController::class, 'store'])->name('users.deactivation.store');
-    Route::delete('users/{user}/deactivation', [UserDeactivationController::class, 'destroy'])->name('users.deactivation.destroy');
+    Route::post('users/{user}/deactivation', [UserDeactivationController::class, 'store'])->whereNumber('user')->name('users.deactivation.store');
+    Route::delete('users/{user}/deactivation', [UserDeactivationController::class, 'destroy'])->whereNumber('user')->name('users.deactivation.destroy');
     Route::get('settings', [AdminSettingsController::class, 'edit'])->name('settings.edit');
     Route::put('settings', [AdminSettingsController::class, 'update'])->name('settings.update');
 });

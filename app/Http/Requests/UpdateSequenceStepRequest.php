@@ -4,7 +4,8 @@ namespace App\Http\Requests;
 
 use App\Enums\DelayUnit;
 use App\Http\Requests\Concerns\ValidatesClientTemplate;
-use App\Rules\SafeHtml;
+use App\Models\SequenceStep;
+use App\Rules\ContentFieldRules;
 use App\Support\ContentSlot;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
@@ -31,13 +32,14 @@ class UpdateSequenceStepRequest extends FormRequest
     public function rules(): array
     {
         $clientId = $this->user()?->client_id ?? 0;
+        $stored = SequenceStep::query()->ofCurrentClient()->with('message')->find($this->route('sequenceStep'))?->message;
 
         return [
             'delay_type' => ['required', Rule::enum(DelayUnit::class)],
             'delay_days' => ['required', 'integer', 'min:0', 'max:'.DelayUnit::maxDelayFor($this->input('delay_type'))],
-            'subject' => ['nullable', 'string', 'max:255'],
-            'preview_text' => ['nullable', 'string', 'max:255', new SafeHtml],
-            'content' => ['nullable', 'string', 'max:524288', new SafeHtml],
+            'subject' => ['nullable', 'string', 'max:255', ...ContentFieldRules::subject($stored?->subject)],
+            'preview_text' => ['nullable', 'string', 'max:255', ...ContentFieldRules::previewText($stored?->preview_text)],
+            'content' => ['nullable', 'string', 'max:524288', ...ContentFieldRules::htmlBody($stored?->html_content)],
             'email_template_id' => ['nullable', 'integer', $this->clientTemplateExistsRule()],
             'template_slot_content' => ['nullable', 'string'],
             'email_identity_id' => [

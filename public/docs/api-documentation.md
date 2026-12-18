@@ -33,6 +33,16 @@ Authorization: Bearer your-api-token-here
 
 Use `https://byomailer.example/api/v1` as the base URL for all API requests.
 
+### Request Body
+
+Send a request body as JSON with the header `Content-Type: application/json`. If the body is not valid JSON, the API answers `400 Bad Request` and does not run the request:
+
+```json
+{
+  "message": "The request body is not valid JSON. Correct the JSON and send the request again."
+}
+```
+
 ## Contacts
 
 ### GET `/api/v1/contacts`
@@ -59,7 +69,7 @@ Query Parameters
 | topics[]              | int[]     | Filter to contacts subscribed to any of the given topic IDs.     |
 | search                | string    | Partial match on `name` or `email`.                              |
 | include_unsubscribed  | bool      | When `true`, include unsubscribed contacts. Default `false`.     |
-| per_page              | int       | Results per page (default 25, max 100).                          |
+| per_page              | int       | Results per page, from 1 to 100 (default 25).                    |
 | cursor                | string    | Cursor for the next/previous page (see Pagination section). |
 
 **Response – 200**
@@ -784,10 +794,11 @@ Each filter object has the following fields:
 
 ### Pagination
 
-All list endpoints use **cursor pagination** (no offset, no total page count). They accept a `per_page` query parameter and a `cursor` for the next/previous page.
+The list endpoints use **cursor pagination** (no offset, no total page count). They accept a `per_page` query parameter and a `cursor` for the next/previous page. The tag, topic and block lists are not paginated. They return all records.
 
-- `per_page` defaults to `25` and is capped at `100`.
+- `per_page` defaults to `25`. It must be an integer from `1` to `100`. Another value gets `422` with an error on `per_page`.
 - The response includes `meta.next_cursor` and `meta.prev_cursor`. Pass either as `?cursor=<value>` to fetch the next/previous page. Cursor is `null` at the end.
+- A `cursor` that the API did not return gets `422` with an error on `cursor`.
 - Cursor pagination is faster than offset pagination at scale and avoids drift when rows are inserted between requests, but it cannot jump to an arbitrary page or report the total row count.
 
 **Example envelope**
@@ -830,7 +841,7 @@ Return newsletters for the authenticated client. Paginated.
 | `status` | string | Filter by persisted status. One of `draft`, `scheduled`, `queued`, `ab_testing`, `sent`, `failed`. |
 | `search` | string | Match newsletter title or message subject (substring, case-insensitive on most engines). |
 | `project` | integer | Only newsletters assigned to the given project ID (see Projects section). |
-| `per_page` | integer | Items per page. Defaults to `25`, capped at `100`. |
+| `per_page` | integer | Items per page, from `1` to `100`. Defaults to `25`. |
 | `cursor` | string | Cursor for the next/previous page (see Pagination section). |
 
 **Response – 200**
@@ -965,9 +976,9 @@ When `status` is `"live"`, the response has `meta.warnings`: a list of complianc
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `title` | string | No | Newsletter title. Defaults to `"Untitled newsletter"`. |
-| `subject` | string | required\_if `status=live` | Email subject. May contain `{{ variables }}`. |
-| `preview_text` | string | No | Optional inbox preheader (max 255 chars). Shown next to the subject in clients like Gmail and Apple Mail. May contain `{{ variables }}`. |
-| `html_content` | string | required\_if `status=live` and no `markdown_content` | HTML body. Validated against the `SafeHtml` rule. Stored as sent. |
+| `subject` | string | required\_if `status=live` | Email subject. Supports Liquid, for example `{{ name }}`. |
+| `preview_text` | string | No | Optional inbox preheader (max 255 chars). Shown next to the subject in clients like Gmail and Apple Mail. Supports Liquid, for example `{{ name }}`. |
+| `html_content` | string | required\_if `status=live` and no `markdown_content` | HTML body. Validated against the `SafeHtml` rule. Stored as sent. Supports Liquid and conditional sections. Only a `{% %}` tag that is not valid, or a condition that is not valid, returns 422. See "Liquid and conditional sections" below. |
 | `markdown_content` | string | No | Body as GitHub-flavored Markdown, in place of `html_content`. Do not send both. See "Markdown body" below. |
 | `status` | string | No | `"draft"` (default) or `"live"`. |
 | `scheduled_at` | string | required\_if `status=live` | ISO 8601 datetime in **UTC**. Required when `status` is `"live"`; prohibited otherwise. Must be at-or-after the current time (60s clock-skew tolerance). |
@@ -976,7 +987,7 @@ When `status` is `"live"`, the response has `meta.warnings`: a list of complianc
 | `ab_test_enabled` | boolean | No | When `true`, `subject_b` and `html_content_b` are required. |
 | `subject_b` | string | required\_if `ab_test_enabled=true` | Subject for the B variant. |
 | `preview_text_b` | string | No | Optional preheader for the B variant (max 255). |
-| `html_content_b` | string | required\_if `ab_test_enabled=true` and no `markdown_content_b` | HTML body for the B variant. |
+| `html_content_b` | string | required\_if `ab_test_enabled=true` and no `markdown_content_b` | HTML body for the B variant. The same Liquid and condition rules as `html_content`. |
 | `markdown_content_b` | string | No | Markdown body for the B variant, in place of `html_content_b`. Do not send both. |
 | `content_variables` | object | No | Map of `{{ variable }}` defaults: `{ "first_name": "Friend" }`. |
 | `filters` | array | No | Audience filters. See the Filters reference. Max 20. |
@@ -987,11 +998,35 @@ When `status` is `"live"`, the response has `meta.warnings`: a list of complianc
 Send `markdown_content` to write the body in Markdown. The server converts it to HTML and adds the default inline styles of the dashboard editor to `p`, `h1`, `h2`, `h3`, `ul`, `ol`, `blockquote` and `a`. You do not write inline styles. The server stores only the HTML, so the response and the dashboard show `html_content`.
 
 - A request that sends `markdown_content` and `html_content` together returns **422**: `The markdown content field prohibits html content from being present.`
-- `{{ variable }}` placeholders stay as they are, also in a link: `[Unsubscribe]({{ unsubscribe_url }})`.
+- `{{ variable }}` placeholders and `{% %}` tags stay as they are, also in a link: `[Unsubscribe]({{ unsubscribe_url }})`.
 - Raw HTML in the Markdown stays. The converted HTML must pass the `SafeHtml` rule. A `<script>` tag becomes text. A link with an unsafe scheme, for example `javascript:`, loses its `href`.
 - The Markdown and the converted HTML have the same limit as `html_content`: 524288 characters.
 - With an `email_template_id`, the converted HTML goes into the `{{ content }}` slot of the template.
 - `html_content` that you send is stored as it is. The server adds no styles to it.
+
+**Liquid and conditional sections**
+
+The subject, the preview text and the body of each variant support Liquid: `{{ name }}` placeholders, filters, and tags such as `{% if %}` and `{% for %}`. Each `{{ }}` output in the body is HTML-escaped.
+
+To show a part of the body only to some contacts, put it in a `div` with a `data-bm-condition` attribute. The value is a JSON list of audience filters with the categories `attributes`, `tags`, `lists` and `topics`, or `{"segment_id": n}` for one segment. Put the value in single quotes. In double quotes, write each `"` as `&quot;`.
+
+```html
+<div data-bm-condition='[{"category":"tags","mode":"any","values":["vip"]}]'>
+  <p>Thanks for being a VIP.</p>
+</div>
+<div data-bm-condition='{"segment_id": 4}'>
+  <p>Your early access code is below.</p>
+</div>
+```
+
+- Only a `{% %}` tag that is not valid, or a condition that is not valid, returns **422**. Other text saves and sends the old way. Content that uses only `{{ variable }}` placeholders sends the same as before.
+- A condition that refers to a tag, list, topic or segment that does not exist in the account returns **422**. Tag names match without regard to case.
+- Limits: 10 different conditions in one email, 3 levels of nested sections, 10 filters in one condition, 100 values in one filter, 4096 bytes in one value, and 200 references to tags, lists, topics and segments in one email.
+- Blocks and email templates cannot have a conditional section.
+- If a tag, list or topic is deleted after the save, a condition in mode any skips it, and the other values still count. If no value is left, the section is hidden. In mode all or none, the deleted value hides the section. If the segment is deleted or archived, the section is hidden.
+- If BYOMailer cannot read the structure of a section, that email fails and the other emails still go out.
+- A newsletter with Liquid or a conditional section sends one email for each contact. It sends more slowly than a plain newsletter.
+- The `render`, `include`, `echo`, `liquid`, `cycle` and `ifchanged` tags are not available.
 
 Body (Markdown)
 
@@ -1142,7 +1177,7 @@ Body (minimal draft — title auto-generated)
 
 ### PATCH `/api/v1/newsletters/{newsletterId}`
 
-Update an existing draft or scheduled newsletter. Queued, ab\_testing, sent, or failed newsletters return **422** with a `status` validation error (not 404). A request with only `title` and `project_ids` changes these labels in any status. A change to a scheduled newsletter must keep a subject and a body, or it returns **422**. Sending `filters` removes a saved segment from the newsletter. All fields are optional but at least one must be provided. When setting `status` to `"live"`, the newsletter must have `subject`, `html_content`, and a verified `email_identity_id` — either provided in this request or already saved on the newsletter. To replace the body with Markdown, send `markdown_content` (or `markdown_content_b`) in place of `html_content` (or `html_content_b`). The rules are the same as in "Markdown body" of the create endpoint. `scheduled_at` is rejected unless `status` is `"live"`. Setting `status` to `"draft"`, or `scheduled_at` to `null` with no `status`, returns a scheduled newsletter to draft and clears `scheduled_at`. If the send started first, a `"draft"` or `"live"` request returns **422** with a `status` validation error and nothing changes. A `"live"` request returns `meta.warnings`, the same as create. Disabling A/B (`ab_test_enabled=false`) deletes the variant-B message.
+Update an existing draft or scheduled newsletter. Queued, ab\_testing, sent, or failed newsletters return **422** with a `status` validation error (not 404). A request with only `title` and `project_ids` changes these labels in any status. A change to a scheduled newsletter must keep a subject and a body, or it returns **422**. Sending `filters` removes a saved segment from the newsletter. All fields are optional but at least one must be provided. When setting `status` to `"live"`, the newsletter must have `subject`, `html_content`, and a verified `email_identity_id` — either provided in this request or already saved on the newsletter. To replace the body with Markdown, send `markdown_content` (or `markdown_content_b`) in place of `html_content` (or `html_content_b`). The rules are the same as in "Markdown body" and "Liquid and conditional sections" of the create endpoint. `scheduled_at` is rejected unless `status` is `"live"`. Setting `status` to `"draft"`, or `scheduled_at` to `null` with no `status`, returns a scheduled newsletter to draft and clears `scheduled_at`. If the send started first, a `"draft"` or `"live"` request returns **422** with a `status` validation error and nothing changes. A `"live"` request returns `meta.warnings`, the same as create. Disabling A/B (`ab_test_enabled=false`) deletes the variant-B message.
 
 **Request**
 
@@ -1324,7 +1359,7 @@ Sequences are automated, multi-step email flows. These endpoints are read-only �
 
 List sequences for the authenticated account, cursor-paginated. Live sequences are returned first, then alphabetically by name.
 
-Query parameters: `status` (`draft`, `live`, `paused`. `paused` is the same as `draft`: a paused sequence has the status `draft`), `search` (partial name match), `project` (numeric project ID — only sequences assigned to that project), `per_page` (default 25, max 100), `cursor`.
+Query parameters: `status` (`draft`, `live`, `paused`. `paused` is the same as `draft`: a paused sequence has the status `draft`), `search` (partial name match), `project` (numeric project ID — only sequences assigned to that project), `per_page` (from 1 to 100, default 25), `cursor`.
 
 ```json
 {
@@ -1526,7 +1561,7 @@ Projects are named groupings that organize newsletters, sequences, and automatio
 
 ### GET `/api/v1/projects`
 
-Return all projects for the authenticated client. Cursor-paginated (`per_page` default 25, max 100; `cursor` for next/previous page). Each project includes counts of attached resources.
+Return all projects for the authenticated client. Cursor-paginated (`per_page` from 1 to 100, default 25; `cursor` for next/previous page). Each project includes counts of attached resources.
 
 **Request**
 
@@ -2143,7 +2178,7 @@ Query Parameters
 | status      | string | Filter by status (sent, failed, delivered, etc.)  |
 | operation   | string | Filter by SES operation name                      |
 | recipient   | string | Search by recipient email (partial match)         |
-| per_page    | int    | Results per page (default 25, max 100)            |
+| per_page    | int    | Results per page, from 1 to 100 (default 25)      |
 | cursor      | string | Cursor for the next/previous page (see Pagination section). |
 
 **Response – 200**
