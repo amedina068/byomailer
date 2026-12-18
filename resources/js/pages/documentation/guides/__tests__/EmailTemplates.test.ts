@@ -46,7 +46,7 @@ describe('Email templates guide', () => {
         );
         expect(text).toContain(`<div data-bm-condition='{"segment_id": 4}'>`);
         expect(text).toContain(
-            'a condition in mode any skips it, and the other values still count. In mode all or none, the deleted value hides the section. If the segment is deleted or archived, the section is hidden.',
+            'a condition in mode any skips it, and the other values still count. If no value is left, the section is hidden. In mode all or none, the deleted value hides the section. If the segment is deleted or archived, the section is hidden.',
         );
         expect(text).toContain(
             'If BYOMailer cannot read the structure of a section, that email fails and the other emails still go out.',

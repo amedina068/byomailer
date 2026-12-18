@@ -233,9 +233,9 @@ const { activeSection, sidebarItems } =
                 <li>
                     If a tag, list or topic is deleted after the save, a
                     condition in mode any skips it, and the other values still
-                    count. In mode all or none, the deleted value hides the
-                    section. If the segment is deleted or archived, the section
-                    is hidden.
+                    count. If no value is left, the section is hidden. In mode
+                    all or none, the deleted value hides the section. If the
+                    segment is deleted or archived, the section is hidden.
                 </li>
             </ul>
 
@@ -301,9 +301,9 @@ const { activeSection, sidebarItems } =
                 <li>
                     If a tag, list or topic is deleted after the save, a
                     condition in mode any skips it, and the other values still
-                    count. In mode all or none, the deleted value hides the
-                    section. If the segment is deleted or archived, the section
-                    is hidden.
+                    count. If no value is left, the section is hidden. In mode
+                    all or none, the deleted value hides the section. If the
+                    segment is deleted or archived, the section is hidden.
                 </li>
                 <li>
                     If BYOMailer cannot read the structure of a section, that

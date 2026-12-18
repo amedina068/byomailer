@@ -1012,7 +1012,7 @@ To show a part of the body only to some contacts, put it in a `div` with a `data
 - A condition that refers to a tag, list, topic or segment that does not exist in the account returns **422**. Tag names match without regard to case.
 - Limits: 10 different conditions in one email, 3 levels of nested sections, 10 filters in one condition, 100 values in one filter, 4096 bytes in one value, and 200 references to tags, lists, topics and segments in one email.
 - Blocks and email templates cannot have a conditional section.
-- If a tag, list or topic is deleted after the save, a condition in mode any skips it, and the other values still count. In mode all or none, the deleted value hides the section. If the segment is deleted or archived, the section is hidden.
+- If a tag, list or topic is deleted after the save, a condition in mode any skips it, and the other values still count. If no value is left, the section is hidden. In mode all or none, the deleted value hides the section. If the segment is deleted or archived, the section is hidden.
 - If BYOMailer cannot read the structure of a section, that email fails and the other emails still go out.
 - A newsletter with Liquid or a conditional section sends one email for each contact. It sends more slowly than a plain newsletter.
 - The `render`, `include`, `echo`, `liquid`, `cycle` and `ifchanged` tags are not available.
