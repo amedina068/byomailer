@@ -4,6 +4,7 @@ import { computed } from 'vue';
 
 import PaginatedContactsTable from '@/components/contacts/PaginatedContactsTable.vue';
 import type {
+    ContactRow,
     FilterOption,
     PaginatedContacts,
 } from '@/components/contacts/PaginatedContactsTable.vue';
@@ -26,6 +27,21 @@ interface StatTotals {
     completed: number;
     active: number;
 }
+
+type EnrollmentRow = ContactRow & { enrollment_status?: string | null };
+
+// The Status column shows the enrollment in this automation, not the
+// subscription of the contact.
+const enrollmentLabel = (row: EnrollmentRow): string =>
+    row.enrollment_status === 'completed' ? 'Completed' : 'Active';
+
+const enrollmentBadge = (row: EnrollmentRow) =>
+    row.enrollment_status === 'completed'
+        ? {
+              backgroundColor: 'var(--bm-success-dim)',
+              color: 'var(--bm-success)',
+          }
+        : { backgroundColor: 'var(--bm-info-dim)', color: 'var(--bm-info)' };
 
 const props = defineProps<{
     automation: Automation;
@@ -109,8 +125,29 @@ const statCards = computed(() => [
             :filter-options="filterOptions"
             :stat-cards="statCards"
             :filter-link="filterLink"
-            show-status
         >
+            <template #extra-headers>
+                <th
+                    class="px-4 py-2.5 text-left text-[10px] font-semibold tracking-widest uppercase"
+                    style="color: var(--bm-text-3)"
+                >
+                    Status
+                </th>
+            </template>
+            <template #extra-columns="{ contact }">
+                <td class="px-4 py-3">
+                    <span
+                        class="inline-flex items-center gap-1.5 rounded-[var(--bm-radius-sm)] px-2 py-0.5 font-[family-name:var(--bm-font-mono)] text-[10px] font-medium"
+                        :style="enrollmentBadge(contact as EnrollmentRow)"
+                    >
+                        <span
+                            class="size-1.5 rounded-full"
+                            style="background-color: currentColor"
+                        ></span>
+                        {{ enrollmentLabel(contact as EnrollmentRow) }}
+                    </span>
+                </td>
+            </template>
             <template #header>
                 <div>
                     <p class="text-sm text-muted-foreground">

@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { PhClock } from '@phosphor-icons/vue';
 import type { NodeProps } from '@vue-flow/core';
 import { Handle, Position } from '@vue-flow/core';
-import { Clock, Users } from 'lucide-vue-next';
 import { computed, inject } from 'vue';
 
 import { builderKey } from '../builderContext';
+import NodeCard from '../parts/NodeCard.vue';
+import { clampDelay, delayLimit } from '../workflowRules';
 
 const props = defineProps<
     NodeProps<{
         duration?: number;
         unit?: string;
         contactCount?: number;
+        errors?: string[];
     }>
 >();
 
@@ -19,74 +21,49 @@ const builder = inject(builderKey)!;
 
 const duration = computed(() => props.data.duration ?? 1);
 const unit = computed(() => props.data.unit ?? 'days');
+const max = computed(() => delayLimit(unit.value));
 
+// The input accepts only whole numbers from 1 to the limit of the unit.
+// The field shows the corrected value, also when the stored value does
+// not change (for example 1.4 becomes 1).
 const setDuration = (event: Event) => {
-    const value = Number((event.target as HTMLInputElement).value);
-    builder.updateNodeData(props.id, {
-        duration: Math.max(1, value),
-    });
+    const input = event.target as HTMLInputElement;
+    const value = clampDelay(Number(input.value), unit.value);
+    input.value = String(value);
+    builder.updateNodeData(props.id, { duration: value });
 };
 
 const setUnit = (event: Event) => {
     const value = (event.target as HTMLSelectElement).value;
-    builder.updateNodeData(props.id, { unit: value });
+    builder.updateNodeData(props.id, {
+        unit: value,
+        duration: clampDelay(duration.value, value),
+    });
 };
-
-const contactsUrl = computed(() =>
-    builder.nodeContactsUrl ? builder.nodeContactsUrl(props.id) : null,
-);
-
-const navigateToContacts = () => {
-    if (contactsUrl.value) {
-        router.visit(contactsUrl.value);
-    }
-};
-
-const removeNode = () => builder.confirmRemoveNode(props.id);
 </script>
 
 <template>
-    <div
-        class="w-[280px] rounded-xl border border-purple-500/30 bg-card p-4 text-left shadow-sm dark:border-purple-400/20"
+    <NodeCard
+        :node-id="id"
+        title="Delay"
+        :icon="PhClock"
+        accent="purple"
+        :count="data.contactCount"
+        :errors="data.errors"
+        deletable
     >
-        <Handle
-            type="target"
-            :position="Position.Top"
-            class="!h-3 !w-3 !border-2 !border-purple-500 !bg-background"
-        />
-
-        <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-                <div
-                    class="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-500/10"
-                >
-                    <Clock class="h-4 w-4 text-purple-500" />
-                </div>
-                <p
-                    class="text-xs font-semibold tracking-wider text-purple-500 uppercase"
-                >
-                    Delay
-                </p>
-                <button
-                    v-if="data.contactCount"
-                    type="button"
-                    class="nodrag inline-flex items-center gap-0.5 text-[10px] font-medium text-slate-400 hover:text-primary"
-                    @click="navigateToContacts"
-                >
-                    <Users class="h-3 w-3" />
-                    {{ data.contactCount }}
-                </button>
-            </div>
-            <button
-                v-if="builder.isEditable"
-                type="button"
-                :disabled="!builder.isEditable"
-                class="nodrag text-xs font-medium text-muted-foreground underline-offset-2 hover:underline"
-                @click="removeNode"
-            >
-                Delete
-            </button>
-        </div>
+        <template #handles>
+            <Handle
+                type="target"
+                :position="Position.Top"
+                class="!h-3 !w-3 !border-2 !border-purple-500 !bg-background"
+            />
+            <Handle
+                type="source"
+                :position="Position.Bottom"
+                class="!h-3 !w-3 !border-2 !border-purple-500 !bg-background"
+            />
+        </template>
 
         <div class="mt-3 flex items-center gap-2">
             <label
@@ -98,16 +75,20 @@ const removeNode = () => builder.confirmRemoveNode(props.id);
             <input
                 :id="`delay-duration-${id}`"
                 type="number"
+                inputmode="numeric"
                 min="1"
+                step="1"
+                :max="max"
                 :disabled="!builder.isEditable"
-                class="nodrag w-16 rounded-lg border border-border bg-background px-2 py-1.5 text-sm"
+                :aria-describedby="`delay-limit-${id}`"
+                class="nodrag w-24 rounded-md border border-border bg-background px-2 py-1.5 font-[family-name:var(--bm-font-mono)] text-sm tabular-nums"
                 :value="duration"
                 @change="setDuration"
             />
             <select
                 aria-label="Delay unit"
                 :disabled="!builder.isEditable"
-                class="nodrag rounded-lg border border-border bg-background px-2 py-1.5 text-sm"
+                class="nodrag min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
                 :value="unit"
                 @change="setUnit"
             >
@@ -116,11 +97,11 @@ const removeNode = () => builder.confirmRemoveNode(props.id);
                 <option value="days">Days</option>
             </select>
         </div>
-
-        <Handle
-            type="source"
-            :position="Position.Bottom"
-            class="!h-3 !w-3 !border-2 !border-purple-500 !bg-background"
-        />
-    </div>
+        <p :id="`delay-limit-${id}`" class="mt-2 text-xs text-muted-foreground">
+            A whole number from 1 to
+            <span class="font-[family-name:var(--bm-font-mono)] tabular-nums">{{
+                max
+            }}</span>.
+        </p>
+    </NodeCard>
 </template>

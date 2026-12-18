@@ -284,7 +284,10 @@ class VisualAutomationProjectTest extends TestCase
     public function test_status_endpoint_ignores_project_ids_payload(): void
     {
         $user = User::factory()->create();
-        $automation = VisualAutomation::factory()->create(['user_id' => $user->id]);
+        $automation = VisualAutomation::factory()->create([
+            'user_id' => $user->id,
+            'workflow' => $this->validWorkflow(MailList::factory()->for($user)->create()->id, Tag::factory()->for($user)->create()->id),
+        ]);
         $project = Project::factory()->create(['user_id' => $user->id]);
         $otherProject = Project::factory()->create(['user_id' => $user->id]);
         $automation->syncProjects([$project->id]);

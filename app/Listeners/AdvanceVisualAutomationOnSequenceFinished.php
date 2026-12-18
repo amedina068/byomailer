@@ -4,6 +4,7 @@ namespace App\Listeners;
 
 use App\Events\ContactSequenceFinished;
 use App\Services\VisualAutomationEngine;
+use App\Support\Tenant;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
 class AdvanceVisualAutomationOnSequenceFinished implements ShouldQueue
@@ -15,8 +16,15 @@ class AdvanceVisualAutomationOnSequenceFinished implements ShouldQueue
         return 'automations';
     }
 
+    /**
+     * The queued job has a tenant only when the dispatcher had one, so the
+     * listener sets the client of the contact itself.
+     */
     public function handle(ContactSequenceFinished $event): void
     {
-        $this->engine->advanceWaitingSequenceSteps($event->contact, $event->sequence);
+        Tenant::run(
+            $event->contact->client_id,
+            fn () => $this->engine->advanceWaitingSequenceSteps($event->contact, $event->sequence),
+        );
     }
 }

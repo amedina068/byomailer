@@ -11,6 +11,12 @@ class VisualAutomationContactStep extends Model
 
     const STATUS_WAITING = 'waiting';
 
+    /**
+     * A worker claimed the pending step and runs it now. A second worker
+     * cannot claim it, so the step runs one time only.
+     */
+    const STATUS_PROCESSING = 'processing';
+
     const STATUS_COMPLETED = 'completed';
 
     const STATUS_SKIPPED = 'skipped';
@@ -27,6 +33,7 @@ class VisualAutomationContactStep extends Model
     {
         return [
             'wait_until' => 'datetime',
+            'next_check_at' => 'datetime',
             'processed_at' => 'datetime',
         ];
     }

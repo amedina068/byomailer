@@ -7,7 +7,6 @@ use App\Mcp\Concerns\ConfirmsLiveEdits;
 use App\Models\Automation;
 use App\Models\Tag;
 use App\Models\VisualAutomation;
-use App\Support\TagUsage;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -15,7 +14,7 @@ use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 
-#[Description('Delete a tag and remove it from each contact. The removal runs the live automations that start when a contact loses the tag, and it can change the audience of live sequences. The first call saves nothing. It returns a preview with the contacts that have the tag and the live automations that the removal starts. Show the preview to the user, and after the user confirms, call the tool again with the same arguments and confirm_live set to true. Never set confirm_live without that confirmation. If a saved filter of a newsletter that can still send, a sequence, a sequence step or a segment uses the tag, the delete is refused, as in the dashboard. Find tag ids with list-tags.')]
+#[Description('Delete a tag and remove it from each contact. The removal runs the live automations that start when a contact loses the tag, and it can change the audience of live sequences. The first call saves nothing. It returns a preview with the contacts that have the tag and the live automations that the removal starts. Show the preview to the user, and after the user confirms, call the tool again with the same arguments and confirm_live set to true. Never set confirm_live without that confirmation. If a saved filter of a newsletter that can still send, a sequence, a sequence step or a segment uses the tag, the delete is refused, as in the dashboard. If the trigger, a condition or an action of an automation or a visual automation uses the tag, the delete is refused too. Find tag ids with list-tags.')]
 class DeleteTagTool extends Tool
 {
     use ConfirmsLiveEdits;
@@ -35,8 +34,8 @@ class DeleteTagTool extends Tool
             return Response::error("No tag found with id {$validated['tag_id']}.");
         }
 
-        if (($uses = TagUsage::filtersOf($tag)) !== []) {
-            return Response::error("Tag #{$tag->id} cannot be deleted. Saved filters use this tag: ".implode(', ', $uses).'. Remove the tag from these filters first.');
+        if (($refusal = DeleteTag::refusal($tag)) !== null) {
+            return Response::error("Tag #{$tag->id} cannot be deleted. {$refusal}");
         }
 
         if (! $this->confirmsLive($validated)) {

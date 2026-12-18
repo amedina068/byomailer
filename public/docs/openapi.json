@@ -1867,7 +1867,7 @@
             },
             "delete": {
                 "operationId": "v1.tags.destroy",
-                "description": "Deletes the tag and removes it from each contact. The removal runs the\nlive tag automations of your client. When a saved filter uses the tag,\nthe response is 422, as for a rename.",
+                "description": "Deletes the tag and removes it from each contact. The removal runs the\nlive tag automations of your client. When a saved filter uses the tag,\nthe response is 422, as for a rename. When the trigger, a condition or\nan action of an automation or a visual automation uses the tag, the\nresponse is 422 too.",
                 "summary": "Delete a tag",
                 "tags": [
                     "Tags"

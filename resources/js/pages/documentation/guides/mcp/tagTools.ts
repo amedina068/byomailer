@@ -98,7 +98,7 @@ export const tagTools: McpTool[] = [
         id: 'tool-delete-tag',
         name: 'delete-tag',
         description:
-            'Delete a tag and remove it from each contact. The removal runs the live automations that start when a contact loses the tag. The first call saves nothing and returns a preview with the contacts that have the tag and these automations. Call it again with confirm_live set to true after the user confirms. If a saved filter uses the tag, the delete is refused, as in the dashboard.',
+            'Delete a tag and remove it from each contact. The removal runs the live automations that start when a contact loses the tag. The first call saves nothing and returns a preview with the contacts that have the tag and these automations. Call it again with confirm_live set to true after the user confirms. If a saved filter, an automation or a visual automation uses the tag, the delete is refused.',
         arguments: [
             {
                 name: 'tag_id',
