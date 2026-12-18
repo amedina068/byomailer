@@ -104,6 +104,17 @@ class VisualAutomationWorkflowValidator
      */
     public const RESERVED_ATTRIBUTE_KEYS = ['name', 'email'];
 
+    /**
+     * The attribute fields have one field rule for every node type. It
+     * allows the longest value of all types: the value of an attribute
+     * condition. The node checks add the rules of each type: the
+     * set_attribute action (validateAttribute) and the attribute condition
+     * (VisualAutomationConditionRules).
+     */
+    public const MAX_ATTRIBUTE_KEY_LENGTH = 255;
+
+    public const MAX_SET_ATTRIBUTE_VALUE_LENGTH = 255;
+
     public const MAX_URL_LENGTH = 2048;
 
     public const SELF_START_MESSAGE = 'An automation cannot start itself. Select another automation.';
@@ -133,8 +144,8 @@ class VisualAutomationWorkflowValidator
             'workflow.nodes.*.data.duration' => ['nullable', 'integer', 'min:1'],
             'workflow.nodes.*.data.unit' => ['nullable', 'string', Rule::in(array_keys(self::MAX_DELAY))],
             'workflow.nodes.*.data.url' => ['nullable', 'string', 'max:'.self::MAX_URL_LENGTH],
-            'workflow.nodes.*.data.attribute_key' => ['nullable', 'string', 'max:255'],
-            'workflow.nodes.*.data.attribute_value' => ['nullable', 'string', 'max:255'],
+            'workflow.nodes.*.data.attribute_key' => ['nullable', 'string', 'max:'.self::MAX_ATTRIBUTE_KEY_LENGTH],
+            'workflow.nodes.*.data.attribute_value' => ['nullable', 'string', 'max:'.VisualAutomationConditionRules::MAX_ATTRIBUTE_VALUE],
             'workflow.edges' => ['present', 'array', 'max:'.self::MAX_EDGES],
             'workflow.edges.*.id' => ['required', 'string', 'max:255', 'distinct'],
             'workflow.edges.*.source' => ['required', 'string', 'max:255'],
@@ -419,7 +430,7 @@ class VisualAutomationWorkflowValidator
 
     /**
      * The same name and value rules as the custom attributes of a contact.
-     * The field rules check the type and the length.
+     * The field rules check the type and the length of the name.
      */
     private function validateAttribute(Validator $validator, string $prefix, mixed $key, mixed $value): void
     {
@@ -433,6 +444,8 @@ class VisualAutomationWorkflowValidator
 
         if ($value === null || $value === '') {
             $validator->errors()->add("{$prefix}.attribute_value", 'Enter the value of the attribute.');
+        } elseif (is_string($value) && mb_strlen($value) > self::MAX_SET_ATTRIBUTE_VALUE_LENGTH) {
+            $validator->errors()->add("{$prefix}.attribute_value", 'Enter a value of at most '.self::MAX_SET_ATTRIBUTE_VALUE_LENGTH.' characters.');
         }
     }
 
