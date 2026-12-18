@@ -12,7 +12,12 @@ export type ActionType =
     | 'add_list'
     | 'remove_list'
     | 'add_sequence'
-    | 'unsubscribe_contact';
+    | 'unsubscribe_contact'
+    | 'webhook'
+    | 'set_attribute'
+    | 'remove_from_sequence'
+    | 'exit_automation'
+    | 'start_automation';
 
 export type ConditionBranchType =
     | 'has_tag'
@@ -58,6 +63,11 @@ export const ACTION_LABELS: Record<ActionType, string> = {
     remove_list: 'Remove from list',
     add_sequence: 'Add to sequence',
     unsubscribe_contact: 'Unsubscribe contact',
+    webhook: 'Send webhook',
+    set_attribute: 'Set attribute',
+    remove_from_sequence: 'Remove from sequence',
+    exit_automation: 'Exit automation',
+    start_automation: 'Start another automation',
 };
 
 export const CONDITION_LABELS: Record<ConditionBranchType, string> = {
