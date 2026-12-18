@@ -59,6 +59,10 @@
         {
             "name": "Webhooks",
             "description": "A webhook endpoint receives a signed `POST` request when an event occurs. Only an admin can manage webhook endpoints. Each delivery has the headers `X-Byomailer-Event`, `X-Byomailer-Delivery`, `X-Byomailer-Timestamp` and `X-Byomailer-Signature`. The signature is `sha256=` and the HMAC-SHA256 hex digest of the timestamp, a dot and the raw body, with the endpoint secret as the key."
+        },
+        {
+            "name": "Visual automations",
+            "description": "A visual automation is a workflow of triggers, actions, delays and conditions. A trigger starts the workflow for a contact. A workflow can have 1 to 5 triggers."
         }
     ],
     "security": [
@@ -6561,6 +6565,206 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/visual-automations/{visualAutomationId}/trigger": {
+            "post": {
+                "operationId": "v1.visual-automations.trigger",
+                "description": "Starts the automation for one contact through the API trigger of the\nworkflow. Send the id of the contact in `contact_id` or the exact email\nin `email`. The contact starts at the steps after the API trigger. If\nthe workflow has more than one API trigger, the first one starts.\nA contact enrolls in an automation one time. If the contact is already\nenrolled, the response is 200 and `enrolled` is false. The automation\nmust be live and must have an API trigger, or the response is 422.\nThe limit is 60 requests each minute for each user.",
+                "summary": "Start a visual automation for a contact",
+                "tags": [
+                    "Visual automations"
+                ],
+                "parameters": [
+                    {
+                        "name": "visualAutomationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "contact_id": {
+                                        "type": "integer",
+                                        "description": "The id of the contact. Send `contact_id` or `email`, not both."
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "description": "The exact email of the contact. Send `contact_id` or `email`, not both.",
+                                        "maxLength": 255
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The contact was enrolled before. Nothing changed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "enrolled": {
+                                                    "type": "boolean"
+                                                },
+                                                "enrollment_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "contact_id": {
+                                                    "type": "integer"
+                                                },
+                                                "visual_automation_id": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "enrolled",
+                                                "enrollment_id",
+                                                "contact_id",
+                                                "visual_automation_id"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "description": "The number of seconds to wait before you send the request again.",
+                                "schema": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "The automation is not live or has no API trigger (`visual_automation`). No contact of your account has this id or email, or the contact is unsubscribed (`contact_id`, `email`).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "type": "object",
+                                            "properties": {
+                                                "visual_automation": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "contact_id": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "email": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "errors"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "201": {
+                        "description": "The contact is enrolled now.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "enrolled": {
+                                                    "type": "boolean"
+                                                },
+                                                "enrollment_id": {
+                                                    "type": "integer"
+                                                },
+                                                "contact_id": {
+                                                    "type": "integer"
+                                                },
+                                                "visual_automation_id": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "enrolled",
+                                                "enrollment_id",
+                                                "contact_id",
+                                                "visual_automation_id"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
                     }
                 }
             }
