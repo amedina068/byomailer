@@ -1,0 +1,1 @@
+- A dashboard URL with an id that is not a number, for example `/lists/abc`, now shows the 404 page. Before, some pages showed a 500 error.
