@@ -4,6 +4,7 @@
  * and does not change its arguments.
  */
 import type { WorkflowEdge, WorkflowNode } from './layoutWorkflow';
+import { MAX_TRIGGERS } from './workflowRules';
 
 export interface Workflow {
     nodes: WorkflowNode[];
@@ -104,15 +105,38 @@ export function descendantIds(edges: WorkflowEdge[], nodeId: string): string[] {
     return found;
 }
 
-/** The node ids that a delete of `nodeId` removes, `nodeId` first. */
+/** The number of trigger nodes. Each trigger is an entry point. */
+export const triggerCount = (workflow: Workflow): number =>
+    workflow.nodes.filter((n) => n.type === 'trigger').length;
+
+/**
+ * Adds a trigger with no next step, as a new entry point. Returns null when
+ * the workflow has the most triggers already.
+ */
+export function addTrigger(
+    workflow: Workflow,
+    trigger: WorkflowNode,
+): Workflow | null {
+    if (triggerCount(workflow) >= MAX_TRIGGERS) {
+        return null;
+    }
+
+    return { nodes: [...workflow.nodes, trigger], edges: workflow.edges };
+}
+
+/**
+ * The node ids that a delete of `nodeId` removes, `nodeId` first. A
+ * trigger can go only when another trigger stays. It takes its whole path
+ * with it, because no other step can start that path.
+ */
 export function idsRemovedWith(workflow: Workflow, nodeId: string): string[] {
     const node = workflow.nodes.find((n) => n.id === nodeId);
 
-    if (!node || node.type === 'trigger') {
+    if (!node || (node.type === 'trigger' && triggerCount(workflow) < 2)) {
         return [];
     }
 
-    return node.type === 'condition'
+    return node.type === 'condition' || node.type === 'trigger'
         ? [nodeId, ...descendantIds(workflow.edges, nodeId)]
         : [nodeId];
 }
@@ -195,6 +219,10 @@ export function describeDelete(impact: DeleteImpact): {
     const isCondition = impact.type === 'condition';
     const lines: string[] = [];
 
+    if (impact.type === 'trigger') {
+        return describeTriggerDelete(impact);
+    }
+
     if (isCondition && impact.stepsBelow > 0) {
         lines.push(
             `This also deletes the ${plural(impact.stepsBelow, 'step', 'steps')} under it, in the Yes and No branches.`,
@@ -214,6 +242,33 @@ export function describeDelete(impact: DeleteImpact): {
 
     return {
         title: isCondition ? 'Delete this condition?' : 'Delete this step?',
+        description: lines.join(' '),
+    };
+}
+
+/** The confirm text for the delete of one of several entry points. */
+function describeTriggerDelete(impact: DeleteImpact): {
+    title: string;
+    description: string;
+} {
+    const lines = ['New contacts cannot enter through this trigger.'];
+
+    if (impact.stepsBelow > 0) {
+        lines.push(
+            `This also deletes the ${plural(impact.stepsBelow, 'step', 'steps')} after it.`,
+        );
+    }
+
+    if (impact.contacts > 0) {
+        lines.push(
+            `${plural(impact.contacts, 'contact is', 'contacts are')} at these steps now.`,
+        );
+    }
+
+    lines.push('The automation changes only when you save it.');
+
+    return {
+        title: 'Delete this entry point?',
         description: lines.join(' '),
     };
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { PhPlus } from '@phosphor-icons/vue';
 import type { Edge, Node, NodeTypesObject } from '@vue-flow/core';
 import { computed, provide, ref, watchEffect } from 'vue';
 
@@ -45,22 +46,26 @@ import {
     newEdgeId,
 } from '@/components/visual-automations/workflowDefaults';
 import {
+    addTrigger,
     appendNode,
     deleteImpact,
     describeDelete,
     insertNodeOnEdge,
     removeNode,
+    triggerCount,
     type Workflow,
 } from '@/components/visual-automations/workflowGraph';
 import {
     clientWorkflowErrors,
     mapWorkflowErrors,
+    MAX_TRIGGERS,
     repairConditionHandles,
 } from '@/components/visual-automations/workflowRules';
 import { useStatusToggle } from '@/composables/useStatusToggle';
 import { toast } from '@/composables/useToast';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { trigger as apiTriggerRoute } from '@/routes/api/v1/visual-automations';
 import {
     index as indexRoute,
     store as storeRoute,
@@ -291,6 +296,23 @@ const addNode = (type: WorkflowNodeType, context: AddStepContext) => {
     }
 };
 
+// --- entry points: each trigger starts its own path ---
+
+const entryPointCount = computed(() => triggerCount(currentWorkflow()));
+
+const addEntryPoint = () => {
+    if (!isEditable.value) return;
+
+    const next = addTrigger(
+        currentWorkflow(),
+        createNode('trigger', catalogs()),
+    );
+
+    if (next) {
+        setWorkflow(next);
+    }
+};
+
 const updateNodeData = (nodeId: string, updates: Record<string, unknown>) => {
     if (!isEditable.value) return;
     workflowNodes.value = workflowNodes.value.map((node) => {
@@ -408,6 +430,16 @@ provide<BuilderContext>(builderKey, {
     },
     get attributes() {
         return props.attributes ?? [];
+    },
+    get triggerCount() {
+        return entryPointCount.value;
+    },
+    // The server render has no window, so it shows the path only.
+    get apiTriggerUrl() {
+        if (!props.automation) return null;
+        const origin =
+            typeof window === 'undefined' ? '' : window.location.origin;
+        return `${origin}${apiTriggerRoute.url(props.automation.id)}`;
     },
     get isEditable() {
         return isEditable.value;
@@ -657,6 +689,29 @@ const submit = () => {
                 This automation is live, so you cannot edit it. Pause the
                 automation to edit it.
             </p>
+
+            <div
+                v-if="isEditable"
+                class="flex flex-wrap items-center justify-between gap-3"
+            >
+                <p class="text-sm text-muted-foreground">
+                    Each trigger is an entry point with its own path.
+                    <span class="font-[family-name:var(--bm-font-mono)]">
+                        {{ entryPointCount }}/{{ MAX_TRIGGERS }}
+                    </span>
+                    entry points.
+                </p>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    :disabled="entryPointCount >= MAX_TRIGGERS"
+                    @click="addEntryPoint"
+                >
+                    <PhPlus :size="16" />
+                    Add entry point
+                </Button>
+            </div>
 
             <BuilderCanvas
                 ref="canvas"
