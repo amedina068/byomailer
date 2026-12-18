@@ -37,6 +37,7 @@ class ViewVisualAutomationOptionsTool extends Tool
         'A trigger with no value starts for each record of its kind, for example each list.',
         'A delay waits "duration" times "unit". It can be at most 365 days, 8760 hours or 525600 minutes.',
         'A draft can be saved with draft sequences. To go live, each trigger needs a next step, and each "add_sequence" sequence must be live.',
+        'A send_email action sends one email to the contact. Write the email with save-visual-automation-email and the node id of the step, then put the returned id in "value". The email must belong to the same automation and step. To go live, it needs a subject, content and a verified sender.',
         'The "reentry" setting of the automation (not of a step) decides if a contact can enter again: "never" (the default) or "after_exit", with "reentry_wait_days" from 0 to 365.',
     ];
 
@@ -65,6 +66,7 @@ class ViewVisualAutomationOptionsTool extends Tool
             $record = VisualAutomationWorkflowCatalog::recordOf($kind);
             $value = match (true) {
                 $record === null => null,
+                $record === 'email' => 'The email id from save-visual-automation-email. A draft can leave it out. The automation needs it to go live.',
                 $type === 'trigger' => "Optional {$record} id. Leave it out to start for each {$record}.",
                 default => "Required {$record} id.",
             };

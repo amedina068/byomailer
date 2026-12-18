@@ -248,7 +248,7 @@ class OpenApiSpecTest extends TestCase
             }
         }
 
-        $this->assertCount(71, $operations);
+        $this->assertCount(73, $operations);
 
         return $operations;
     }

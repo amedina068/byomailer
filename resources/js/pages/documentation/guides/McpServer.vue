@@ -179,7 +179,9 @@ const formatJson = (value: Record<string, unknown>): string =>
                 list-visual-automations, visual-automation-details,
                 view-visual-automation-options, create-visual-automation,
                 update-visual-automation and set-visual-automation-status build
-                and run visual automations. view-account-profile and
+                and run visual automations. save-visual-automation-email writes
+                the email of a send_email step, and visual-automation-emails
+                reads the emails and their numbers. view-account-profile and
                 update-account-profile read and change the postal address, the
                 timezone and the sunset rule of the account. list-tags,
                 rename-tag and delete-tag manage tags. list-contact-attributes

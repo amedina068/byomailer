@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\SequenceVariablesController;
 use App\Http\Controllers\Api\TagController;
 use App\Http\Controllers\Api\TopicController;
 use App\Http\Controllers\Api\VisualAutomationController;
+use App\Http\Controllers\Api\VisualAutomationEmailController;
 use App\Http\Controllers\Api\VisualAutomationStatusController;
 use App\Http\Controllers\Api\VisualAutomationTriggerController;
 use App\Http\Controllers\Api\WebhookEndpointController;
@@ -148,6 +149,10 @@ Route::middleware(['auth:sanctum', EnforceAccessLevel::class, 'throttle:api'])
         Route::patch('visual-automations/{visualAutomationId}', [VisualAutomationController::class, 'update'])->name('visual-automations.update');
         Route::delete('visual-automations/{visualAutomationId}', [VisualAutomationController::class, 'destroy'])->name('visual-automations.destroy');
         Route::patch('visual-automations/{visualAutomationId}/status', VisualAutomationStatusController::class)->name('visual-automations.status');
+        Route::get('visual-automations/{visualAutomationId}/emails', [VisualAutomationEmailController::class, 'index'])->name('visual-automations.emails.index');
+        Route::put('visual-automations/{visualAutomationId}/emails/{nodeId}', [VisualAutomationEmailController::class, 'update'])
+            ->where('nodeId', '[A-Za-z0-9_.:-]+')
+            ->name('visual-automations.emails.update');
     });
 
 // Laravel 13.40 added QUERY to `Route::any()`. Wayfinder has no type for

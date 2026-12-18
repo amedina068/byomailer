@@ -2300,6 +2300,7 @@ The `workflow` object has two lists:
 - `nodes`: each step has an `id`, a `type` (`trigger`, `action`, `condition` or `delay`), a `position` (`x`, `y` on the canvas) and `data`.
   - A trigger has `trigger_type` and an optional `value` (the list, tag or sequence id). With no value, each record starts the automation. The `attribute_changed` trigger has an optional `attribute_key`. The `contact_subscribed`, `contact_resubscribed` and `api` triggers have no value.
   - An action has `action_type` and a `value` (the tag, list, sequence or automation id). `unsubscribe_contact`, `exit_automation`, `webhook` (`url`) and `set_attribute` (`attribute_key`, `attribute_value`) have no value.
+  - A `send_email` action has the id of its email in `value`. Write the email first with `PUT /api/v1/visual-automations/{visualAutomationId}/emails/{nodeId}`. A draft can have a `send_email` step with no value.
   - A condition has `condition_type` and a `value` (the tag, list, topic, sequence or segment id). `opened_email` and `clicked_email` need `days`, and their sequence is optional. `attribute` needs `attribute_key`, `operator` and, for most operators, `attribute_value`. `random_split` needs `percent` and has no value.
   - A delay has `duration` and `unit` (`minutes`, `hours` or `days`). The maximum is one year.
 - `edges`: each connection has an `id`, a `source` and a `target` node id. A connection from a condition has `sourceHandle` set to `yes` or `no`.
@@ -2518,3 +2519,59 @@ The contact is in the automation now, or the re-entry setting does not let it en
 **Validation Error – 422**
 
 The automation is not live or has no `api` trigger (`visual_automation`). No contact of your account has this id or email, or the contact is unsubscribed (`contact_id` or `email`).
+
+### GET `/api/v1/visual-automations/{visualAutomationId}/emails`
+
+Return the email of each `send_email` step, with its content, its sender and its numbers. Each number counts distinct contacts. A contact that entered the automation again counts one time. `failed` counts the contacts that did not get the email, for example a suppressed address.
+
+**Response – 200**
+
+```json
+{
+  "data": [
+    {
+      "id": 7,
+      "node_id": "action-2",
+      "subject": "Welcome, {{ name }}",
+      "preview_text": null,
+      "html_content": "<p>Hello</p><p><a href=\"{{ unsubscribe_url }}\">Unsubscribe</a></p>",
+      "template_slot_content": null,
+      "email_identity_id": 3,
+      "email_template_id": null,
+      "sender": { "email": "hello@example.com", "name": "Example", "verified": true },
+      "stats": { "sent": 120, "delivered": 118, "opened": 64, "clicked": 21, "bounced": 2, "unsubscribed": 1, "failed": 3 }
+    }
+  ]
+}
+```
+
+### PUT `/api/v1/visual-automations/{visualAutomationId}/emails/{nodeId}`
+
+Create or change the email of the `send_email` step `nodeId`. The step does not have to be in the saved workflow yet. A field that you do not send keeps its value. Send `html_content` or `markdown_content`, not both. Then put the returned `id` in the `value` of the step and save the workflow with `PATCH /api/v1/visual-automations/{visualAutomationId}`.
+
+Before the automation goes live, the email needs a subject, content and a verified sender. Put `{{ unsubscribe_url }}` in the content.
+
+**Body**
+
+```json
+{
+  "subject": "Welcome, {{ name }}",
+  "markdown_content": "Hello\n\n[Unsubscribe]({{ unsubscribe_url }})",
+  "email_identity_id": 3
+}
+```
+
+**Response – 201 or 200**
+
+201 for a new email, 200 for a changed email. The body has the same fields as one item of the list.
+
+**Live automation – 422**
+
+```json
+{
+  "message": "This automation is live. Pause it before you change it.",
+  "errors": {
+    "email": ["This automation is live. Pause it before you change it."]
+  }
+}
+```
