@@ -168,7 +168,9 @@ describe('row actions on touch', () => {
         expect(editName).toContain('touch-hit-area');
         expect(editName).toContain('sm:pointer-fine:opacity-0');
         expect(editName).not.toMatch(/class="[^"]*(?<!:)opacity-0/);
-        expect(page).toMatch(/class="touch-target[^"]*"[^>]*>\s*View more/);
+        expect(page).toMatch(
+            /class="[^"]*\btouch-target\b[^"]*"[^>]*>\s*View more/,
+        );
     });
 
     it('gives the edit title button of a newsletter a touch hit area', () => {
