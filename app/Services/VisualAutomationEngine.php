@@ -13,6 +13,7 @@ use App\Models\VisualAutomation;
 use App\Models\VisualAutomationContactStep;
 use App\Models\VisualAutomationEnrollment;
 use App\Support\Tenant;
+use App\Support\VisualAutomationReentry;
 use App\Support\VisualAutomationWorkflowValidator;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -87,6 +88,8 @@ class VisualAutomationEngine
     /**
      * Enroll a contact into a visual automation and start at the trigger's first child node.
      * The automation must be live, and the contact must be a subscribed contact of the same client.
+     * The re-entry setting of the automation decides if an earlier enrollment stops this one.
+     * The unique index on the active enrollments stops a second enroll that runs at the same time.
      */
     public function enroll(VisualAutomation $automation, Contact $contact): ?VisualAutomationEnrollment
     {
@@ -94,7 +97,7 @@ class VisualAutomationEngine
             return null;
         }
 
-        if ($automation->enrollments()->where('contact_id', $contact->id)->exists()) {
+        if ((new VisualAutomationReentry)->blocksEnrollment($automation, $contact)) {
             return null;
         }
 

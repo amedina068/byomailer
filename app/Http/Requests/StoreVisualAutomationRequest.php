@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Http\Requests\Concerns\ValidatesProjectIds;
+use App\Support\VisualAutomationReentry;
 use App\Support\VisualAutomationWorkflowValidator;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
@@ -35,6 +36,7 @@ class StoreVisualAutomationRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             ...VisualAutomationWorkflowValidator::rules(),
+            ...VisualAutomationReentry::rules(),
             ...$this->projectIdRules(),
         ];
     }
@@ -44,7 +46,10 @@ class StoreVisualAutomationRequest extends FormRequest
      */
     public function messages(): array
     {
-        return VisualAutomationWorkflowValidator::messages();
+        return [
+            ...VisualAutomationWorkflowValidator::messages(),
+            ...VisualAutomationReentry::messages(),
+        ];
     }
 
     public function withValidator(Validator $validator): void
