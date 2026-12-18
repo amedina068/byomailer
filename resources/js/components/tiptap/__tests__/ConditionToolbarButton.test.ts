@@ -1,6 +1,14 @@
 import type { Editor } from '@tiptap/core';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    afterEach,
+    beforeAll,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 import { ref } from 'vue';
 
 import TiptapEditor from '@/components/TiptapEditor.vue';
@@ -33,6 +41,14 @@ vi.mock('@/composables/useConditionOptions', () => ({
         refresh: () => Promise.resolve(),
     }),
 }));
+
+/*
+ * The toolbar loads the dialog through a dynamic import on the first open.
+ * Load the dialog one time when the file loads. The first transform of the
+ * dialog and its imports is slow, and under load it took longer than the
+ * vi.waitFor limit of the first test.
+ */
+await import('../ConditionDialog.vue');
 
 const LABEL = 'Show only to…';
 const BLOCKED =
@@ -107,6 +123,27 @@ const applyVip = async (): Promise<void> => {
 };
 
 describe('ConditionToolbarButton', () => {
+    /*
+     * The first mount of the editor and the first open of the dialog in a
+     * worker are slow. Under CPU load, the first test took longer than its
+     * 5 s timeout. Do these steps one time here, with a longer timeout.
+     */
+    beforeAll(async () => {
+        const editor = await mountEditor('<p>Warm up</p>');
+        editor.commands.setTextSelection(2);
+        await settle();
+        toolbarButton()!.click();
+        await vi.waitFor(
+            () =>
+                expect(
+                    document.querySelector('[role="dialog"] select'),
+                ).not.toBeNull(),
+            { timeout: 20_000 },
+        );
+        wrapper.unmount();
+        document.body.innerHTML = '';
+    }, 30_000);
+
     beforeEach(() => {
         html = '';
     });

@@ -25,6 +25,13 @@ vi.mock('@/routes', () => ({
     conditionOptions: () => ({ url: '/condition-options' }),
 }));
 
+/*
+ * Load the composable one time when the file loads. The first transform is
+ * slow, and the test timeout does not include this step. Each test then
+ * imports a fresh copy from the transform cache.
+ */
+await import('../useConditionOptions');
+
 /** The composable caches in module scope, so each test imports a fresh copy. */
 const freshComposable = async () => {
     vi.resetModules();

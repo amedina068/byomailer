@@ -1,0 +1,1 @@
+- Five tests no longer fail under CPU load or in parallel runs. The admin MCP log test uses its own log folder, the parser speed test compares CPU times, and four Vitest files load slow code before the test timeout starts.
