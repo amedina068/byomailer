@@ -36,7 +36,10 @@ initializeTheme();
 router.on('finish', (event) => {
     const flash = usePage<AppPageProps>().props.flash;
 
-    for (const { variant, message } of flashToasts(event.detail.visit, flash)) {
-        toast[variant](message);
+    for (const { variant, message, duration } of flashToasts(
+        event.detail.visit,
+        flash,
+    )) {
+        toast[variant](message, duration);
     }
 });
