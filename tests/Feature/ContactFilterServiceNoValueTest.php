@@ -141,6 +141,38 @@ class ContactFilterServiceNoValueTest extends TestCase
         $this->assertNoContactMatches(['category' => 'date', 'operator' => $operator, 'values' => $values]);
     }
 
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function nonScalarValues(): array
+    {
+        return [
+            'tags with an array tag' => [['category' => 'tags', 'mode' => 'any', 'values' => [['vip']]]],
+            'tags with a string instead of a list' => [['category' => 'tags', 'mode' => 'any', 'values' => 'vip']],
+            'lists with an array id' => [['category' => 'lists', 'mode' => 'any', 'values' => [[1]]]],
+            'topics with an array id' => [['category' => 'topics', 'mode' => 'any', 'values' => [[1]]]],
+            'attributes with an array value' => [['category' => 'attributes', 'mode' => 'all', 'values' => [['key' => 'plan', 'operator' => 'equals', 'value' => ['pro']]]]],
+            'attributes with an array key' => [['category' => 'attributes', 'mode' => 'all', 'values' => [['key' => ['plan'], 'operator' => 'is_set']]]],
+            'location with an array country' => [['category' => 'location', 'field' => 'country', 'mode' => 'any', 'values' => [['US']]]],
+            'location with a string instead of a list' => [['category' => 'location', 'field' => 'country', 'mode' => 'any', 'values' => 'US']],
+            'date with a string instead of a map' => [['category' => 'date', 'operator' => 'in_last', 'values' => '30']],
+            'date with an array date' => [['category' => 'date', 'operator' => 'before', 'values' => ['date' => ['2099-01-01']]]],
+            'engagement with a string instead of a map' => [['category' => 'engagement', 'operator' => 'not_opened', 'values' => 'ever']],
+            'engagement with an array newsletter id' => [['category' => 'engagement', 'operator' => 'not_opened', 'values' => ['newsletter_id' => [1]]]],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $filter
+     */
+    #[DataProvider('nonScalarValues')]
+    public function test_a_filter_with_a_value_of_the_wrong_type_matches_no_contact(array $filter): void
+    {
+        Tag::factory()->for($this->user)->create(['name' => 'vip']);
+
+        $this->assertNoContactMatches($filter);
+    }
+
     public function test_a_date_filter_with_readable_dates_keeps_its_audience(): void
     {
         $contact = Contact::factory()->for($this->user)->create();
@@ -271,15 +303,17 @@ class ContactFilterServiceNoValueTest extends TestCase
     }
 
     /**
-     * Two contacts exist. The filter must match neither of them, through
-     * the recipients query, a segment and the single contact check.
+     * Two contacts exist with the country US, the attribute plan "pro" and
+     * every tag of the client. The filter must match neither of them,
+     * through the recipients query, a segment and the single contact check.
      *
      * @param  array<string, mixed>  $filter
      */
     private function assertNoContactMatches(array $filter): void
     {
-        $contact = Contact::factory()->for($this->user)->inCountry('US')->create(['extra_attributes' => ['plan' => 'pro']]);
-        Contact::factory()->for($this->user)->create();
+        $contacts = Contact::factory()->for($this->user)->inCountry('US')->count(2)->create(['extra_attributes' => ['plan' => 'pro']]);
+        $contacts->each(fn (Contact $contact) => $contact->tags()->attach(Tag::withoutGlobalScopes()->where('client_id', $this->user->client_id)->pluck('id')));
+        $contact = $contacts->first();
         $this->actingAsTenant($this->user->client_id);
         $service = app(ContactFilterService::class);
         $filters = [['connector' => 'and', ...$filter]];
