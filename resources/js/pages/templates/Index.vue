@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { Head, InfiniteScroll, Link, router } from '@inertiajs/vue3';
-import { PhArchive, PhArrowCounterClockwise, PhFileText, PhStar } from '@phosphor-icons/vue';
-import { computed, ref } from 'vue';
+import {
+    PhArchive,
+    PhArrowCounterClockwise,
+    PhFileText,
+    PhStar,
+} from '@phosphor-icons/vue';
+import { computed } from 'vue';
 
 import DuplicateEmailTemplateController from '@/actions/App/Http/Controllers/DuplicateEmailTemplateController';
 import EmailTemplateArchiveController from '@/actions/App/Http/Controllers/EmailTemplateArchiveController';
@@ -53,7 +58,9 @@ const archiveTemplate = (template: EmailTemplate) => {
         {
             preserveScroll: true,
             onError: (errors) => {
-                const message = (errors as Record<string, string>).template ?? 'Failed to archive template.';
+                const message =
+                    (errors as Record<string, string>).template ??
+                    'Failed to archive template.';
                 toast.error(message);
             },
         },
@@ -61,10 +68,9 @@ const archiveTemplate = (template: EmailTemplate) => {
 };
 
 const unarchiveTemplate = (template: EmailTemplate) => {
-    router.delete(
-        EmailTemplateArchiveController.destroy(template.id).url,
-        { preserveScroll: true },
-    );
+    router.delete(EmailTemplateArchiveController.destroy(template.id).url, {
+        preserveScroll: true,
+    });
 };
 
 const duplicateTemplate = (template: EmailTemplate) => {
@@ -76,14 +82,20 @@ const setDefault = (template: EmailTemplate) => {
         return;
     }
 
-    router.patch(EmailTemplateController.setDefault(template.id).url, {}, {
-        preserveScroll: true,
-    });
+    router.patch(
+        EmailTemplateController.setDefault(template.id).url,
+        {},
+        {
+            preserveScroll: true,
+        },
+    );
 };
 
 const toggleArchivedView = () => {
     router.visit(
-        EmailTemplateController.index({ query: { archived: !props.showingArchived ? '1' : null } }).url,
+        EmailTemplateController.index({
+            query: { archived: !props.showingArchived ? '1' : null },
+        }).url,
         { preserveScroll: true },
     );
 };
@@ -91,7 +103,9 @@ const toggleArchivedView = () => {
 
 <template>
     <AppLayout :breadcrumbs="breadcrumbs">
-        <Head :title="props.showingArchived ? 'Archived templates' : 'Templates'" />
+        <Head
+            :title="props.showingArchived ? 'Archived templates' : 'Templates'"
+        />
 
         <section class="space-y-6">
             <div
@@ -122,7 +136,11 @@ const toggleArchivedView = () => {
                 <div class="flex items-center justify-between">
                     <div>
                         <h1 class="text-xl font-semibold text-foreground">
-                            {{ props.showingArchived ? 'Archived templates' : 'My Templates' }}
+                            {{
+                                props.showingArchived
+                                    ? 'Archived templates'
+                                    : 'My Templates'
+                            }}
                         </h1>
                         <p class="text-sm text-muted-foreground">
                             {{
@@ -135,7 +153,7 @@ const toggleArchivedView = () => {
                     <button
                         v-if="props.showingArchived || props.archivedCount > 0"
                         type="button"
-                        class="text-sm font-medium text-primary transition hover:underline"
+                        class="inline-flex touch-target items-center justify-center text-sm font-medium text-primary transition hover:underline"
                         @click="toggleArchivedView"
                     >
                         {{
@@ -159,18 +177,34 @@ const toggleArchivedView = () => {
                                 <button
                                     v-if="!props.showingArchived"
                                     type="button"
-                                    class="absolute right-2 top-2 z-10 rounded-[var(--bm-radius-md)] p-1.5 transition hover:bg-background/80"
-                                    :title="template.is_default ? 'Default template' : 'Set as default'"
+                                    class="absolute top-2 right-2 z-10 inline-flex touch-target items-center justify-center rounded-[var(--bm-radius-md)] p-1.5 transition hover:bg-background/80"
+                                    :title="
+                                        template.is_default
+                                            ? 'Default template'
+                                            : 'Set as default'
+                                    "
                                     @click="setDefault(template)"
                                 >
                                     <PhStar
                                         class="h-5 w-5"
-                                        :class="template.is_default ? 'text-yellow-500' : 'text-muted-foreground'"
-                                        :weight="template.is_default ? 'fill' : 'regular'"
+                                        :class="
+                                            template.is_default
+                                                ? 'text-yellow-500'
+                                                : 'text-muted-foreground'
+                                        "
+                                        :weight="
+                                            template.is_default
+                                                ? 'fill'
+                                                : 'regular'
+                                        "
                                     />
                                 </button>
-                                <div class="aspect-video overflow-hidden bg-muted">
-                                    <HtmlPreview :html="template.html_content" />
+                                <div
+                                    class="aspect-video overflow-hidden bg-muted"
+                                >
+                                    <HtmlPreview
+                                        :html="template.html_content"
+                                    />
                                 </div>
                                 <div class="p-3">
                                     <h3
@@ -178,38 +212,56 @@ const toggleArchivedView = () => {
                                     >
                                         {{ template.name }}
                                     </h3>
-                                    <p class="mt-0.5 font-mono text-xs text-muted-foreground">
-                                        Updated {{ formatDate(template.updated_at) }}
+                                    <p
+                                        class="mt-0.5 font-mono text-xs text-muted-foreground"
+                                    >
+                                        Updated
+                                        {{ formatDate(template.updated_at) }}
                                     </p>
-                                    <div class="mt-3 flex items-center gap-3">
+                                    <div
+                                        class="mt-3 flex items-center gap-3 touch:gap-4"
+                                    >
                                         <Link
                                             v-if="!props.showingArchived"
-                                            class="text-sm font-medium text-primary transition hover:underline"
-                                            :href="EmailTemplateController.edit(template.id).url"
+                                            class="inline-flex touch-target items-center justify-center text-sm font-medium text-primary transition hover:underline"
+                                            :href="
+                                                EmailTemplateController.edit(
+                                                    template.id,
+                                                ).url
+                                            "
                                         >
                                             Edit
                                         </Link>
                                         <button
                                             v-if="!props.showingArchived"
-                                            class="text-sm font-medium text-muted-foreground transition hover:underline"
+                                            class="inline-flex touch-target items-center justify-center text-sm font-medium text-muted-foreground transition hover:underline"
                                             @click="duplicateTemplate(template)"
                                         >
                                             Duplicate
                                         </button>
                                         <button
-                                            v-if="!props.showingArchived && !template.is_default"
-                                            class="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground transition hover:underline"
+                                            v-if="
+                                                !props.showingArchived &&
+                                                !template.is_default
+                                            "
+                                            class="inline-flex touch-target items-center justify-center gap-1 text-sm font-medium text-muted-foreground transition hover:underline"
                                             @click="archiveTemplate(template)"
                                         >
-                                            <PhArchive weight="regular" class="h-4 w-4" />
+                                            <PhArchive
+                                                weight="regular"
+                                                class="h-4 w-4"
+                                            />
                                             Archive
                                         </button>
                                         <button
                                             v-if="props.showingArchived"
-                                            class="inline-flex items-center gap-1 text-sm font-medium text-primary transition hover:underline"
+                                            class="inline-flex touch-target items-center justify-center gap-1 text-sm font-medium text-primary transition hover:underline"
                                             @click="unarchiveTemplate(template)"
                                         >
-                                            <PhArrowCounterClockwise weight="regular" class="h-4 w-4" />
+                                            <PhArrowCounterClockwise
+                                                weight="regular"
+                                                class="h-4 w-4"
+                                            />
                                             Restore
                                         </button>
                                     </div>
@@ -226,11 +278,18 @@ const toggleArchivedView = () => {
                     <div
                         class="flex h-12 w-12 items-center justify-center rounded-full bg-muted"
                     >
-                        <PhFileText class="h-6 w-6 text-muted-foreground" weight="regular" />
+                        <PhFileText
+                            class="h-6 w-6 text-muted-foreground"
+                            weight="regular"
+                        />
                     </div>
                     <div>
                         <p class="text-sm font-medium">
-                            {{ props.showingArchived ? 'No archived templates' : 'No templates yet' }}
+                            {{
+                                props.showingArchived
+                                    ? 'No archived templates'
+                                    : 'No templates yet'
+                            }}
                         </p>
                         <p class="mt-1 text-xs text-muted-foreground">
                             {{

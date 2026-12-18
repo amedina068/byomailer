@@ -241,10 +241,15 @@ function downloadPostman() {
                     <div
                         v-for="token in tokens"
                         :key="token.id"
-                        class="flex items-center justify-between rounded-lg border p-4"
+                        class="flex items-center justify-between gap-4 rounded-lg border p-4"
                     >
-                        <div>
-                            <p class="font-medium">{{ token.name }}</p>
+                        <div class="min-w-0 flex-1">
+                            <p
+                                class="font-medium wrap-break-word"
+                                data-test="token-name"
+                            >
+                                {{ token.name }}
+                            </p>
                             <p class="text-sm text-muted-foreground">
                                 {{ accessLabels[token.access] }}
                                 &middot;

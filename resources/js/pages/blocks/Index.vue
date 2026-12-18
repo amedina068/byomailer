@@ -124,11 +124,14 @@ const deleteBlock = () => {
                                 class="bg-card/50"
                             >
                                 <td class="px-4 py-3 font-medium">
-                                    {{ block.name }}
+                                    <span
+                                        class="block max-w-48 wrap-break-word sm:max-w-xs"
+                                        >{{ block.name }}</span
+                                    >
                                 </td>
                                 <td class="px-4 py-3">
                                     <code
-                                        class="text-xs text-muted-foreground"
+                                        class="block max-w-48 text-xs wrap-break-word text-muted-foreground sm:max-w-xs"
                                         v-text="
                                             '{{ block.' + block.name + ' }}'
                                         "
@@ -139,17 +142,17 @@ const deleteBlock = () => {
                                 </td>
                                 <td class="px-4 py-3 text-right">
                                     <div
-                                        class="flex items-center justify-end gap-3"
+                                        class="flex items-center justify-end gap-3 touch:gap-4"
                                     >
                                         <Link
-                                            class="text-sm font-medium text-primary transition hover:underline"
+                                            class="inline-flex touch-target items-center justify-center text-sm font-medium text-primary transition hover:underline"
                                             :href="`/blocks/${block.id}/edit`"
                                         >
                                             Edit
                                         </Link>
                                         <button
                                             type="button"
-                                            class="text-sm font-medium text-destructive transition hover:underline"
+                                            class="inline-flex touch-target items-center justify-center text-sm font-medium text-destructive transition hover:underline"
                                             @click="blockToDelete = block"
                                         >
                                             Delete
