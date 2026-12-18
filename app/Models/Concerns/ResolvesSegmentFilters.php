@@ -37,6 +37,8 @@ trait ResolvesSegmentFilters
      * client — only reachable in a no-auth background path where ClientScope
      * is a no-op — is rejected to `[]` as defence in depth.
      *
+     * For display only (the editor and the API). A send or count path uses audienceFilters().
+     *
      * @return array<int, AudienceFilter>
      */
     public function effectiveFilters(): array
@@ -52,5 +54,33 @@ trait ResolvesSegmentFilters
         }
 
         return $segment->filters ?? [];
+    }
+
+    /**
+     * The filters that choose who gets a mail. A segment that does not
+     * exist, or that belongs to another client, gives a filter that matches
+     * no contact. The audience cannot be read, so it must not grow to every
+     * contact. An archived segment still applies its filters.
+     *
+     * @return array<int, AudienceFilter>
+     */
+    public function audienceFilters(): array
+    {
+        return $this->segmentIsMissing() ? FilterSchema::NO_CONTACT_FILTERS : $this->effectiveFilters();
+    }
+
+    /**
+     * Whether the model points to a segment that does not exist or that
+     * belongs to another client.
+     */
+    public function segmentIsMissing(): bool
+    {
+        if ($this->segment_id === null) {
+            return false;
+        }
+
+        $segment = $this->segment;
+
+        return $segment === null || $segment->client_id !== $this->client_id;
     }
 }

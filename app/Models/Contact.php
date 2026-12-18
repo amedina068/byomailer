@@ -360,7 +360,7 @@ class Contact extends Model
                 ->with(['segment' => fn ($q) => $q->withoutGlobalScopes()])
                 ->get()
                 ->filter(function (Sequence $sequence) use ($filterService): bool {
-                    $filters = $sequence->effectiveFilters();
+                    $filters = $sequence->audienceFilters();
 
                     return empty($filters) || $filterService->contactMatchesFilters($this, $filters);
                 })
