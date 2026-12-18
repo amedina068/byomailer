@@ -48,6 +48,13 @@ class VisualAutomationEngine
     public const STALE_PROCESSING_MINUTES = 15;
 
     /**
+     * A start_automation step does not enroll a contact in a target that the
+     * contact entered in this time. Re-entry lets a contact enter again at
+     * once, so this guard stops two automations that start each other.
+     */
+    public const START_AUTOMATION_GUARD_MINUTES = 10;
+
+    /**
      * The number of enrollment ids that the engine reads in one query.
      */
     private const ENROLLMENT_ID_CHUNK = 1000;
@@ -565,11 +572,11 @@ class VisualAutomationEngine
     }
 
     /**
-     * Enroll the contact in another live automation of the same client. An
-     * enrollment is unique for each automation and contact, so a contact
-     * enters each automation one time only. A contact that is already in the
-     * target, or was in it before, stays out. Two automations that start
-     * each other therefore cannot loop.
+     * Enroll the contact in another live automation of the same client. The
+     * re-entry setting of the target decides if an earlier enrollment stops
+     * this one. If the contact entered the target in the last
+     * START_AUTOMATION_GUARD_MINUTES minutes, the step is skipped. This stops
+     * a loop of automations that start each other.
      *
      * @param  array<string, mixed>  $node
      */
@@ -588,6 +595,7 @@ class VisualAutomationEngine
         $problem = match (true) {
             $target === null || $target->is($automation) => 'A visual automation cannot start itself or a missing automation.',
             $target->status !== VisualAutomation::STATUS_LIVE => 'A visual automation did not start another automation that is not live.',
+            $this->enteredRecently($target, $contact) => 'A visual automation did not start an automation that the contact entered in the last '.self::START_AUTOMATION_GUARD_MINUTES.' minutes.',
             default => null,
         };
 
@@ -599,6 +607,15 @@ class VisualAutomationEngine
 
         $this->enroll($target, $contact);
         $this->completeAndAdvance($step, $enrollment, $automation);
+    }
+
+    private function enteredRecently(VisualAutomation $target, Contact $contact): bool
+    {
+        return VisualAutomationEnrollment::query()
+            ->where('visual_automation_id', $target->id)
+            ->where('contact_id', $contact->id)
+            ->where('enrolled_at', '>=', now()->subMinutes(self::START_AUTOMATION_GUARD_MINUTES))
+            ->exists();
     }
 
     /**
