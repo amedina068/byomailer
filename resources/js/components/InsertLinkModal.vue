@@ -11,6 +11,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { useCloseOnBack } from '@/composables/useCloseOnBack';
 
 const props = defineProps<{
     isOpen: boolean;
@@ -21,6 +22,12 @@ const emit = defineEmits<{
     'update:isOpen': [value: boolean];
     confirm: [url: string];
 }>();
+
+// The browser Back button closes the dialog and keeps the page.
+useCloseOnBack(
+    () => props.isOpen,
+    () => emit('update:isOpen', false),
+);
 
 const linkUrl = ref('');
 
