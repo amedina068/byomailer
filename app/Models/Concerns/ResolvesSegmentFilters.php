@@ -37,7 +37,7 @@ trait ResolvesSegmentFilters
      * client — only reachable in a no-auth background path where ClientScope
      * is a no-op — is rejected to `[]` as defence in depth.
      *
-     * Use this for the editor and the API. A send path uses audienceFilters().
+     * For display only (the editor and the API). A send or count path uses audienceFilters().
      *
      * @return array<int, AudienceFilter>
      */
