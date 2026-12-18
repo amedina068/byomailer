@@ -75,7 +75,7 @@ class VisualAutomationEngine
     /**
      * The model of the target of each action type that has a target.
      *
-     * @var array<string, class-string<Tag|MailList|Sequence>>
+     * @var array<string, class-string<Tag|MailList|Sequence|VisualAutomation>>
      */
     private const ACTION_TARGETS = [
         'add_tag' => Tag::class,
@@ -83,7 +83,11 @@ class VisualAutomationEngine
         'add_list' => MailList::class,
         'remove_list' => MailList::class,
         'add_sequence' => Sequence::class,
+        'remove_from_sequence' => Sequence::class,
+        'start_automation' => VisualAutomation::class,
     ];
+
+    public function __construct(private readonly VisualAutomationActions $actions) {}
 
     /**
      * Enroll a contact into a visual automation and start at the trigger's first child node.
@@ -470,6 +474,10 @@ class VisualAutomationEngine
             return;
         }
 
+        if ($this->runAddedAction($step, $enrollment, $automation, $contact, $node)) {
+            return;
+        }
+
         if ($value !== null) {
             match ($actionType) {
                 'add_tag' => $contact->syncTags([$value], true),
@@ -484,12 +492,7 @@ class VisualAutomationEngine
         if ($actionType === 'unsubscribe_contact') {
             $contact->update(['unsubscribed_at' => now()]);
 
-            $step->update([
-                'status' => VisualAutomationContactStep::STATUS_COMPLETED,
-                'processed_at' => now(),
-            ]);
-
-            $this->cancelEnrollment($enrollment);
+            $this->completeStepAndEndEnrollment($step, $enrollment);
 
             return;
         }
@@ -518,6 +521,84 @@ class VisualAutomationEngine
         ]);
 
         $this->advanceToNextNodes($step, $enrollment, $automation, $node['id']);
+    }
+
+    /**
+     * Run a start_automation, exit_automation, webhook, set_attribute or
+     * remove_from_sequence action. Returns true when this method finished
+     * the step, and false for the other action types.
+     *
+     * @param  array<string, mixed>  $node
+     */
+    private function runAddedAction(
+        VisualAutomationContactStep $step,
+        VisualAutomationEnrollment $enrollment,
+        VisualAutomation $automation,
+        Contact $contact,
+        array $node,
+    ): bool {
+        $actionType = $node['data']['action_type'] ?? '';
+
+        if ($actionType === 'start_automation') {
+            $this->startAutomation($step, $enrollment, $automation, $contact, $node);
+
+            return true;
+        }
+
+        if ($actionType === 'exit_automation') {
+            $this->completeStepAndEndEnrollment($step, $enrollment);
+
+            return true;
+        }
+
+        if (! in_array($actionType, VisualAutomationActions::TYPES, true)) {
+            return false;
+        }
+
+        if ($this->actions->run($actionType, $automation, $contact, $node)) {
+            $this->completeAndAdvance($step, $enrollment, $automation);
+        } else {
+            $this->skipActionWithWarning($step, $enrollment, $automation, $node, 'A visual automation action has incomplete settings.');
+        }
+
+        return true;
+    }
+
+    /**
+     * Enroll the contact in another live automation of the same client. An
+     * enrollment is unique for each automation and contact, so a contact
+     * enters each automation one time only. A contact that is already in the
+     * target, or was in it before, stays out. Two automations that start
+     * each other therefore cannot loop.
+     *
+     * @param  array<string, mixed>  $node
+     */
+    private function startAutomation(
+        VisualAutomationContactStep $step,
+        VisualAutomationEnrollment $enrollment,
+        VisualAutomation $automation,
+        Contact $contact,
+        array $node,
+    ): void {
+        $targetId = (int) ($node['data']['value'] ?? 0);
+        $target = VisualAutomation::withoutGlobalScopes()
+            ->where('client_id', $automation->client_id)
+            ->find($targetId);
+
+        $problem = match (true) {
+            $target === null || $target->is($automation) => 'A visual automation cannot start itself or a missing automation.',
+            $target->status !== VisualAutomation::STATUS_LIVE => 'A visual automation did not start another automation that is not live.',
+            default => null,
+        };
+
+        if ($problem !== null) {
+            $this->skipActionWithWarning($step, $enrollment, $automation, $node, $problem, ['target_visual_automation_id' => $targetId]);
+
+            return;
+        }
+
+        $this->enroll($target, $contact);
+        $this->completeAndAdvance($step, $enrollment, $automation);
     }
 
     /**
@@ -550,12 +631,31 @@ class VisualAutomationEngine
         VisualAutomation $automation,
         array $node,
     ): void {
-        Log::warning('A visual automation action skipped a missing target.', [
+        $this->skipActionWithWarning($step, $enrollment, $automation, $node, 'A visual automation action skipped a missing target.', [
+            'value' => $node['data']['value'] ?? null,
+        ]);
+    }
+
+    /**
+     * Log why the action did not run, skip the step and continue the workflow.
+     *
+     * @param  array<string, mixed>  $node
+     * @param  array<string, mixed>  $context
+     */
+    private function skipActionWithWarning(
+        VisualAutomationContactStep $step,
+        VisualAutomationEnrollment $enrollment,
+        VisualAutomation $automation,
+        array $node,
+        string $message,
+        array $context = [],
+    ): void {
+        Log::warning($message, [
             'visual_automation_id' => $automation->id,
             'enrollment_id' => $enrollment->id,
             'node_id' => $node['id'],
             'action_type' => $node['data']['action_type'] ?? null,
-            'value' => $node['data']['value'] ?? null,
+            ...$context,
         ]);
 
         $step->update([
@@ -796,6 +896,19 @@ class VisualAutomationEngine
                 'completed_at' => now(),
             ]);
         }
+    }
+
+    /**
+     * Complete the step, then end the enrollment at once.
+     */
+    private function completeStepAndEndEnrollment(VisualAutomationContactStep $step, VisualAutomationEnrollment $enrollment): void
+    {
+        $step->update([
+            'status' => VisualAutomationContactStep::STATUS_COMPLETED,
+            'processed_at' => now(),
+        ]);
+
+        $this->cancelEnrollment($enrollment);
     }
 
     /**
