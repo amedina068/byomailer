@@ -137,10 +137,8 @@ class SendNewsletterChunkJob implements ShouldQueue
                 $contactMail->forceFill([
                     'template_data' => $this->templateData($contacts[$contactMail->contact_id], $contactMail, $contentVariableDefaults, $globalAttributeDefaults, $results),
                 ])->save();
-            } elseif ($results !== null && ($contactMail->template_data[Liquid::CONDITION_VARIABLE_PREFIX] ?? null) != $results) {
-                // A retry sends an unsent row with the results of now. MySQL
-                // changes the key order of a JSON object, so the compare
-                // ignores the key order.
+            } elseif ($results !== null && ! self::sameResults($contactMail->template_data[Liquid::CONDITION_VARIABLE_PREFIX] ?? null, $results)) {
+                // A retry sends an unsent row with the results of now.
                 $contactMail->forceFill([
                     'template_data' => [...$contactMail->template_data, Liquid::CONDITION_VARIABLE_PREFIX => $results],
                 ])->save();
@@ -148,6 +146,25 @@ class SendNewsletterChunkJob implements ShouldQueue
         }
 
         $this->sendOrRelease($transport, $contacts->only($contactMails->pluck('contact_id')->all())->values(), $contactMails, $contentVariableDefaults);
+    }
+
+    /**
+     * MySQL changes the key order of a JSON object, so the compare sorts
+     * the keys first. The compare stays strict, so a stored "0" is not the
+     * result false.
+     *
+     * @param  array<string, bool>  $results
+     */
+    private static function sameResults(mixed $stored, array $results): bool
+    {
+        if (! is_array($stored)) {
+            return false;
+        }
+
+        ksort($stored);
+        ksort($results);
+
+        return $stored === $results;
     }
 
     /**

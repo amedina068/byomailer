@@ -583,6 +583,31 @@ class SendNewsletterChunkJobTest extends TestCase
         $this->assertCount(0, $updates);
     }
 
+    /**
+     * The compare is strict. A hand-edited "0" for a hidden section is not
+     * the stored false, so a retry writes the result of now.
+     */
+    public function test_a_retry_rewrites_a_stored_result_that_is_not_a_boolean(): void
+    {
+        config(['mail.use_ses_api' => false]);
+        [, $contacts, $newsletter] = $this->chunkJobForNewContacts(1);
+        $newsletter->message->update(['html_content' => '<p>Hi</p>'.self::section('vip'), 'text_content' => null]);
+        $key = (string) ContentConditions::parse(self::section('vip'))['sections'][0]['key'];
+        $job = $this->chunkJobFor($newsletter, $contacts);
+
+        $transport = Mockery::mock(NewsletterTransport::class);
+        $transport->shouldReceive('sendBatch')->twice();
+        $job->handle($transport);
+
+        $row = ContactMail::query()->sole();
+        $this->assertFalse($row->template_data['bm_condition'][$key]);
+        $row->forceFill(['template_data' => [...$row->template_data, 'bm_condition' => [$key => '0']]])->save();
+
+        $job->handle($transport);
+
+        $this->assertSame([$key => false], ContactMail::query()->sole()->template_data['bm_condition']);
+    }
+
     private static function section(string $tag): string
     {
         $condition = [['connector' => 'and', 'category' => 'tags', 'mode' => 'any', 'values' => [$tag]]];
