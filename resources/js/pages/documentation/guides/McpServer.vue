@@ -73,7 +73,9 @@ const formatJson = (value: Record<string, unknown>): string =>
                 with the same API tokens used by the REST API. Generate a token
                 in your account settings and send it as a bearer token on every
                 request. A read-only token, or a token of a team member with the
-                Viewer role, sees only the tools that read data.
+                Viewer role, sees only the tools that read data. Only a token of
+                an admin sees the tools that create or change a sending
+                identity.
             </p>
             <div class="grid gap-4 sm:grid-cols-2">
                 <Card>

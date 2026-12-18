@@ -7,11 +7,13 @@ use App\Enums\DelayUnit;
 use App\Enums\SequenceStatus;
 use App\Mcp\Concerns\BuildsNewsletterFilters;
 use App\Mcp\Concerns\ConfirmsLiveEdits;
+use App\Mcp\Concerns\DescribesMarkdownContent;
 use App\Models\EmailTemplate;
 use App\Models\SequenceStep;
 use App\Models\User;
 use App\Rules\SafeHtml;
 use App\Support\ContentSlot;
+use App\Support\EmailMarkdown;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -22,18 +24,19 @@ use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 
-#[Description('Update a step of a sequence, of any status. A live step sends to real contacts, so the tool refuses the change until you ask the user to confirm and call it again with confirm_live set to true. Draft and paused steps need no confirmation. The status never changes here: use set-sequence-step-status. Only the fields you pass are changed; omitted fields keep their current values. Pair delay_type and delay_days to reschedule the step. Pass filters to replace the step filters (an empty array clears them). Find step ids with sequence-content-tool and a verified sender with view-newsletter-filters-tool. Returns the step id and status.')]
+#[Description('Update a step of a sequence, of any status. A live step sends to real contacts, so the tool refuses the change until you ask the user to confirm and call it again with confirm_live set to true. Draft and paused steps need no confirmation. The status never changes here: use set-sequence-step-status. Only the fields you pass are changed; omitted fields keep their current values. Pair delay_type and delay_days to reschedule the step. Write a new body as markdown_content (preferred: the server converts it to styled HTML) or as html_content. Pass filters to replace the step filters (an empty array clears them). Find step ids with sequence-content-tool and a verified sender with view-newsletter-filters-tool. Returns the step id and status.')]
 class UpdateSequenceStepTool extends Tool
 {
     use BuildsNewsletterFilters;
     use ConfirmsLiveEdits;
+    use DescribesMarkdownContent;
 
     public function handle(Request $request, UpdateSequenceStep $updateSequenceStep): Response|ResponseFactory
     {
         /** @var User $user */
         $user = $request->user();
 
-        $validated = $request->validate([
+        $validated = EmailMarkdown::resolve($request->validate([
             'sequence_step_id' => ['required', 'integer'],
             'delay_type' => ['sometimes', 'required_with:delay_days', Rule::enum(DelayUnit::class)],
             'delay_days' => ['sometimes', 'required_with:delay_type', 'integer', 'min:0', 'max:'.DelayUnit::maxDelayFor($request->get('delay_type'))],
@@ -48,9 +51,10 @@ class UpdateSequenceStepTool extends Tool
             'subject' => ['sometimes', 'nullable', 'string', 'max:255'],
             'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml],
             'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeHtml],
+            'markdown_content' => EmailMarkdown::rules('markdown_content'),
             ...$this->filterValidationRules(),
             ...$this->confirmLiveValidationRules(),
-        ]);
+        ]));
 
         $step = SequenceStep::query()->ofCurrentClient()->with('message')->find($validated['sequence_step_id']);
 
@@ -142,7 +146,8 @@ class UpdateSequenceStepTool extends Tool
                 ->description('Optional email template id to wrap the content. Pass null to remove the template.'),
             'subject' => $schema->string()->description('Email subject line. Supports {{ variable }} template tags.'),
             'preview_text' => $schema->string()->description('Inbox preview / preheader text.'),
-            'html_content' => $schema->string()->description('HTML body of the step. Plain-text is derived automatically.'),
+            'html_content' => $schema->string()->description('HTML body of the step. Plain-text is derived automatically. Send html_content or markdown_content, not both.'),
+            'markdown_content' => $this->markdownContentSchema($schema),
             ...$this->filtersSchema($schema, 'Step filters. A contact who does not match them skips only this step and moves on to the next step. The sequence filters still apply first. Use view-newsletter-filters-tool to build the array. Pass an empty array to clear the filters.'),
             ...$this->confirmLiveSchema($schema),
         ];

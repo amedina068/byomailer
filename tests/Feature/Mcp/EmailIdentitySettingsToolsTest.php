@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Mcp;
 
+use App\Enums\UserRole;
 use App\Exceptions\CloudflareException;
 use App\Mcp\Servers\ByoMailerServer;
 use App\Mcp\Tools\CheckEmailIdentityLinkDomainTool;
@@ -63,10 +64,10 @@ class EmailIdentitySettingsToolsTest extends TestCase
         $this->assertNull($identity->reply_to_name);
     }
 
-    public function test_update_reply_to_lets_a_teammate_change_the_identity(): void
+    public function test_update_reply_to_lets_an_admin_teammate_change_the_identity(): void
     {
         $owner = User::factory()->create();
-        $teammate = User::factory()->teammateOf($owner)->create();
+        $teammate = User::factory()->teammateOf($owner)->create(['role' => UserRole::Admin->value]);
         $identity = EmailIdentity::factory()->for($owner)->create();
 
         ByoMailerServer::actingAs($teammate)->tool(UpdateEmailIdentityReplyToTool::class, [

@@ -1,3 +1,5 @@
+import defaults from './elementDefaults.json';
+
 export interface ElementDefault {
     fontFamily?: string;
     fontSize?: string;
@@ -8,83 +10,18 @@ export interface ElementDefault {
     textDecoration?: string;
 }
 
-const SERIF = 'Georgia, "Times New Roman", serif';
-const SANS = 'Arial, Helvetica, sans-serif';
-const TEXT = '#1f2937';
-const HEADING = '#111827';
+/*
+ * The values are in elementDefaults.json. The server reads the same file in
+ * app/Support/EmailElementDefaults.php to style the HTML that it makes from
+ * Markdown. If you change inlineElementDefaults(), make the same change in
+ * that PHP class. Both sides run the cases in elementDefaultsParity.json.
+ */
+export const ELEMENT_DEFAULTS: Record<string, ElementDefault> =
+    defaults.elements;
 
-export const ELEMENT_DEFAULTS: Record<string, ElementDefault> = {
-    p: {
-        fontFamily: SANS,
-        fontSize: '16px',
-        color: TEXT,
-        fontWeight: '400',
-        marginTop: '0',
-        marginBottom: '16px',
-    },
-    h1: {
-        fontFamily: SERIF,
-        fontSize: '32px',
-        color: HEADING,
-        fontWeight: '700',
-        marginTop: '24px',
-        marginBottom: '12px',
-    },
-    h2: {
-        fontFamily: SERIF,
-        fontSize: '24px',
-        color: HEADING,
-        fontWeight: '700',
-        marginTop: '20px',
-        marginBottom: '10px',
-    },
-    h3: {
-        fontFamily: SERIF,
-        fontSize: '20px',
-        color: HEADING,
-        fontWeight: '600',
-        marginTop: '16px',
-        marginBottom: '8px',
-    },
-    ul: {
-        fontFamily: SANS,
-        fontSize: '16px',
-        color: TEXT,
-        fontWeight: '400',
-        marginTop: '0',
-        marginBottom: '16px',
-    },
-    ol: {
-        fontFamily: SANS,
-        fontSize: '16px',
-        color: TEXT,
-        fontWeight: '400',
-        marginTop: '0',
-        marginBottom: '16px',
-    },
-    blockquote: {
-        fontFamily: SERIF,
-        fontSize: '16px',
-        color: '#4b5563',
-        fontWeight: '400',
-        marginTop: '16px',
-        marginBottom: '16px',
-    },
-    a: {
-        color: '#2563eb',
-        textDecoration: 'underline',
-    },
-};
-
-const DEFAULTABLE_PROPS: Array<[keyof ElementDefault, string]> = [
-    ['fontFamily', 'font-family'],
-    ['fontSize', 'font-size'],
-    ['color', 'color'],
-    ['fontWeight', 'font-weight'],
-    ['marginTop', 'margin-top'],
-    ['marginBottom', 'margin-bottom'],
-    ['textDecoration', 'text-decoration'],
-];
+const DEFAULTABLE_PROPS = Object.entries(defaults.properties) as Array<
+    [keyof ElementDefault, string]
+>;
 
 export const defaultsToCss = (selectorPrefix: string = ''): string => {
     const prefix = selectorPrefix ? `${selectorPrefix} ` : '';
@@ -106,12 +43,17 @@ const hasStyleProperty = (style: string, property: string): boolean => {
     return pattern.test(style);
 };
 
-const composeStyle = (existing: string, additions: Array<[string, string]>): string => {
+const composeStyle = (
+    existing: string,
+    additions: Array<[string, string]>,
+): string => {
     if (additions.length === 0) {
         return existing;
     }
 
-    const additionStr = additions.map(([prop, val]) => `${prop}: ${val}`).join('; ');
+    const additionStr = additions
+        .map(([prop, val]) => `${prop}: ${val}`)
+        .join('; ');
     const trimmed = existing.trim().replace(/;$/, '');
 
     if (!trimmed) {
@@ -130,7 +72,10 @@ export const inlineElementDefaults = (html: string): string => {
         return html;
     }
 
-    const doc = new DOMParser().parseFromString(`<root>${html}</root>`, 'text/html');
+    const doc = new DOMParser().parseFromString(
+        `<root>${html}</root>`,
+        'text/html',
+    );
     const root = doc.querySelector('root');
     if (!root) {
         return html;

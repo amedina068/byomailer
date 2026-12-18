@@ -80,6 +80,7 @@ use App\Http\Controllers\VisualAutomationStatusController;
 use App\Http\Middleware\EnforceAccessLevel;
 use App\Http\Middleware\EnforceReadAccess;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EnsureUserIsOwner;
 use App\Http\Middleware\SetTenantFromContactMailLink;
 use Illuminate\Support\Facades\Route;
@@ -375,7 +376,7 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'verified', EnforceAccessL
     Route::get('contact-imports/{contactImport}/status', ContactImportStatusController::class)
         ->name('contact-imports.status');
 
-    Route::prefix('onboarding')->name('onboarding.')->group(function () {
+    Route::prefix('onboarding')->name('onboarding.')->middleware(EnsureUserIsAdmin::class)->group(function () {
         Route::get('aws', [AwsOnboardingController::class, 'show'])->name('aws');
         Route::post('aws/credentials', [AwsOnboardingController::class, 'storeCredentials'])->name('aws.credentials');
     });

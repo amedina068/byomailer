@@ -46,7 +46,7 @@ class OptInMail extends Mailable
         ]);
 
         return new Content(
-            html: 'emails.opt-in',
+            html: 'emails.newsletter',
             text: 'emails.opt-in_plain',
             with: [
                 'htmlContent' => $resolved['htmlContent'],

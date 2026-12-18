@@ -8,6 +8,7 @@ import TiptapEditor from '@/components/TiptapEditor.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
+import { useIsAdmin } from '@/composables/useIsAdmin';
 import type { EmailTemplateSummary } from '@/composables/useTemplateApply';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { hasContentPlaceholder, hydrateTemplate } from '@/lib/template-slot';
@@ -43,6 +44,8 @@ const props = defineProps<{
     list: MailList;
     emailIdentities: EmailIdentity[];
 }>();
+
+const isAdmin = useIsAdmin();
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -202,13 +205,21 @@ const handleTemplateSelect = (template: EmailTemplateSummary) => {
                                         class="text-xs text-muted-foreground"
                                     >
                                         No email identities yet.
-                                        <Link
-                                            :href="emailIdentitiesCreate().url"
-                                            class="font-medium text-primary underline-offset-4 hover:underline"
-                                        >
-                                            Add an email identity
-                                        </Link>
-                                        first.
+                                        <template v-if="isAdmin">
+                                            <Link
+                                                :href="
+                                                    emailIdentitiesCreate().url
+                                                "
+                                                class="font-medium text-primary underline-offset-4 hover:underline"
+                                            >
+                                                Add an email identity
+                                            </Link>
+                                            first.
+                                        </template>
+                                        <template v-else>
+                                            Ask an admin of the account to add
+                                            an email identity.
+                                        </template>
                                     </p>
                                 </div>
 

@@ -9,6 +9,7 @@ use App\Models\Message;
 use App\Models\Newsletter;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class RestrictHostToLinkRoutesTest extends TestCase
@@ -54,6 +55,34 @@ class RestrictHostToLinkRoutesTest extends TestCase
 
         $this->post("http://mail.example.com/one-click-unsubscribe/{$contactMail->uuid}")
             ->assertOk();
+    }
+
+    /**
+     * The link pages load their Vite bundle as module scripts. A module script
+     * from another origin needs CORS, so when ASSET_URL points at the canonical
+     * host the browser blocks the bundle and the page stays blank. The assets
+     * must come from the link domain itself.
+     */
+    public function test_assets_load_from_the_link_domain_itself(): void
+    {
+        URL::useAssetOrigin('https://app.example.com');
+        $this->makeLinkDomain();
+        $contactMail = $this->makeContactMail();
+
+        $this->get("http://mail.example.com/unsubscribe/{$contactMail->uuid}")
+            ->assertOk();
+
+        $this->assertSame('http://mail.example.com/build/app.js', asset('build/app.js'));
+    }
+
+    public function test_assets_keep_the_configured_origin_on_the_canonical_host(): void
+    {
+        URL::useAssetOrigin('https://cdn.example.com');
+        $contactMail = $this->makeContactMail();
+
+        $this->get("/unsubscribe/{$contactMail->uuid}")->assertOk();
+
+        $this->assertSame('https://cdn.example.com/build/app.js', asset('build/app.js'));
     }
 
     public function test_dashboard_blocked_on_link_domain(): void

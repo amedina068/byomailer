@@ -1,0 +1,1 @@
+- Emails now fit phone screens. The email has a width limit of 640 pixels, a line height of 1.5, and images that shrink to the screen width. Dark mode does not change the colors of the email in clients that respect the light color scheme. Opt-in emails use the same layout as newsletters.
