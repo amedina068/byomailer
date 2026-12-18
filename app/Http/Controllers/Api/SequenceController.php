@@ -31,7 +31,7 @@ class SequenceController extends Controller
             'search' => ['sometimes', 'nullable', 'string', 'max:255'],
             'project' => ['sometimes', 'integer'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
-            'cursor' => ['sometimes', 'nullable', 'string', new ValidCursor('name')],
+            'cursor' => ['sometimes', 'nullable', 'string', new ValidCursor('status', 'name', 'id')],
         ]);
 
         $search = trim((string) $request->input('search', ''));
@@ -46,8 +46,11 @@ class SequenceController extends Controller
                 fn ($projectQuery) => $projectQuery->where('projects.id', (int) $request->input('project')),
             ))
             ->when($search !== '', fn ($query) => $query->where('name', 'like', "%{$search}%"))
-            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [SequenceStatus::Live->value])
+            // Live first: "live" sorts after "draft". The cursor holds each sort
+            // column, and the id keeps two sequences with the same name apart.
+            ->orderByDesc('status')
             ->orderBy('name')
+            ->orderBy('id')
             ->cursorPaginate($request->integer('per_page', 25));
 
         return SequenceSummaryResource::collection($sequences);

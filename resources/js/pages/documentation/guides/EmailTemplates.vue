@@ -337,7 +337,7 @@ const { activeSection, sidebarItems } =
             </ul>
         </section>
 
-        <section class="mb-12">
+        <section id="liquid" class="mb-12 scroll-mt-6">
             <h2 class="mb-4 text-2xl font-bold">Liquid tags and filters</h2>
             <p class="mb-4 text-muted-foreground">
                 Subjects, preview texts and bodies use Liquid. You can show text

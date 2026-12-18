@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\SequenceStatus;
 use App\Models\Contact;
 use App\Models\EmailLog;
 use App\Models\Newsletter;
@@ -201,8 +202,9 @@ class ApiInputChecksTest extends TestCase
 
     public function test_the_next_cursor_of_the_sequence_list_still_opens_the_next_page(): void
     {
-        Sequence::factory()->for($this->user)->create(['name' => 'Alpha']);
-        Sequence::factory()->for($this->user)->create(['name' => 'Beta']);
+        // The factory picks a random status, and live sequences sort first.
+        Sequence::factory()->for($this->user)->create(['name' => 'Alpha', 'status' => SequenceStatus::Draft]);
+        Sequence::factory()->for($this->user)->create(['name' => 'Beta', 'status' => SequenceStatus::Draft]);
 
         $first = $this->getJson('/api/v1/sequences?per_page=1')->assertOk();
 
