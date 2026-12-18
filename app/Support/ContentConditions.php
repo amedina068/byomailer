@@ -136,7 +136,7 @@ class ContentConditions
 
         return [
             'sections' => $sections,
-            'balanced' => $balanced && $openDivs === [] && substr_count(strtolower($html), self::ATTRIBUTE) <= $attributesRead,
+            'balanced' => $balanced && $openDivs === [] && substr_count(mb_strtolower($html), self::ATTRIBUTE) <= $attributesRead,
             'stray' => $stray,
             'conditions' => count(array_unique(array_filter(array_column($sections, 'key')))),
             'depth' => $sections === [] ? 0 : max(array_column($sections, 'depth')),

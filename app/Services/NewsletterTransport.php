@@ -9,6 +9,7 @@ use App\Models\Message;
 use App\Models\Newsletter;
 use App\Models\User;
 use App\Support\Liquid\LiquidException;
+use App\Support\SesRecipientRejection;
 use App\Support\SesThrottle;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -154,9 +155,10 @@ class NewsletterTransport
      * its row failed, so bad contact data or one bad address does not stop
      * the chunk. report() runs one time for each exception class.
      *
-     * An SES throttle stops the chunk at once. Three failures in a row that
-     * are not Liquid failures are an outage, so the chunk stops too. In both
-     * cases this mail and the next mails stay pending.
+     * An SES throttle stops the chunk at once. Three transport or account
+     * failures in a row are an outage, so the chunk stops too. In both
+     * cases this mail and the next mails stay pending. A Liquid failure or
+     * a refused address is not an outage.
      *
      * @param  Collection<int, Contact>  $contacts
      * @param  Collection<int, ContactMail>  $contactMails
@@ -175,7 +177,8 @@ class NewsletterTransport
                     ->to($contact->email)
                     ->send(new NewsletterMail($contactMail));
             } catch (Throwable $exception) {
-                $failuresInARow = $exception instanceof LiquidException ? 0 : $failuresInARow + 1;
+                $isOutage = ! $exception instanceof LiquidException && ! SesRecipientRejection::isRecipientRejection($exception);
+                $failuresInARow = $isOutage ? $failuresInARow + 1 : 0;
 
                 if (SesThrottle::isSesThrottle($exception) || $failuresInARow >= self::MAX_FAILURES_IN_A_ROW) {
                     throw $exception;
@@ -209,15 +212,24 @@ class NewsletterTransport
     {
         $contactMail->forceFill([
             'status' => 'failed',
-            'failure_reason' => $exception instanceof LiquidException
-                ? $exception->getMessage()
-                : 'The email could not be sent ('.class_basename($exception).'). See the log.',
+            'failure_reason' => self::failureReason($exception),
         ])->save();
 
         Log::warning('Newsletter mail failed', [
             'contact_mail_id' => $contactMail->id,
             'error' => $exception->getMessage(),
         ]);
+    }
+
+    /**
+     * The fixed text that a failed row stores. A Liquid error has its own
+     * fixed text. Each other error gets the short name of its class.
+     */
+    public static function failureReason(Throwable $exception): string
+    {
+        return $exception instanceof LiquidException
+            ? $exception->getMessage()
+            : 'The email could not be sent ('.class_basename($exception).'). See the log.';
     }
 
     /**

@@ -183,7 +183,9 @@ A `Client` has many users. Each resource model uses the `BelongsToClient` trait,
 - `ContentConditions::compile()` changes each section into `{% if bm_condition.c_<key> %}…{% endif %}`. The key is the SHA-256 hash of the canonical JSON. A section has no else branch. A message with a section always renders with Liquid and sends one email to each contact. The SES bulk path throws an exception for it.
 - `ContentConditionEvaluator::forContacts()` runs one contacts query for each distinct condition, for all the contacts of a chunk. A chunk with K conditions runs K queries, and K is 10 or less. A message with no section runs no query.
 - The evaluator fails closed. A missing or foreign segment, a missing value in mode `all` or `none`, a filter with no usable value, or a query error hides the section. Mode `any` ignores a missing value. The send continues.
-- Each send path stores the result in `contact_mails.template_data.bm_condition`. The contact history and `ContactMailExport` read this stored map and evaluate nothing. A row with no map shows each section as hidden. Contact data keys that start with `bm_condition` never reach the map.
+- Each send path stores the result in `contact_mails.template_data.bm_condition`. `ContactMailExport` reads this stored map and evaluates nothing. In the export, a row with no map shows each section as hidden. Contact data keys that start with `bm_condition` never reach the map.
+- The contact history page shows the stored message HTML with every section, and the stored map next to it. It hides no section and evaluates nothing.
+- `ContactMailResource` and the MCP tool `ContactMailDetailsTool` return the stored map in `template_data.bm_condition`.
 
 ## Upgrade notes
 
@@ -213,6 +215,10 @@ The two commands change nothing. There is no migration and no new setting.
 A stored audience filter that BYOMailer cannot read in full now reaches nobody, not every contact. This applies to empty or unusable values, a broken date, and a missing or foreign segment. A newsletter send with a missing or foreign segment stops and is marked failed. Other such filters reach no contact. A live sequence with such a filter exits its contacts.
 
 New saves already refuse these filters, so only old stored data changes. Steps 3 and 5 find and fix this data.
+
+#### Rollback
+
+Do this step before you roll back to a release without Liquid and sections. Pause or unschedule each newsletter and sequence that uses sections or Liquid. The older release shows each section to each contact. A pending mail with stored section results also fails to send on the older release.
 
 ## API changes
 

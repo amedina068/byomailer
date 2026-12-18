@@ -14,6 +14,7 @@ use App\Models\MailList;
 use App\Models\Newsletter;
 use App\Models\Tag;
 use App\Models\User;
+use App\Services\ContentConditionEvaluator;
 use App\Services\NewsletterTransport;
 use App\Services\SesBulkEmailService;
 use App\Support\ContentConditions;
@@ -29,6 +30,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Mockery;
@@ -544,6 +546,72 @@ class SendNewsletterChunkJobTest extends TestCase
         $this->assertStringContainsString('VIP text', (string) Mail::mailer('array')->getSymfonyTransport()->messages()->first()?->getOriginalMessage()->getHtmlBody());
     }
 
+    /**
+     * MySQL returns the keys of a JSON object in its own order. A retry
+     * must not write a row again when only the key order of its stored
+     * results is different. SQLite keeps the reversed order, so the test
+     * makes the MySQL case there. MySQL sorts the keys again on write.
+     */
+    public function test_a_retry_writes_no_row_when_only_the_key_order_of_the_stored_results_changed(): void
+    {
+        config(['mail.use_ses_api' => false]);
+        [, $contacts, $newsletter] = $this->chunkJobForNewContacts(3);
+        $newsletter->message->update(['html_content' => '<p>Hi</p>'.self::section('vip').self::section('gold'), 'text_content' => null]);
+        $job = $this->chunkJobFor($newsletter, $contacts);
+
+        $transport = Mockery::mock(NewsletterTransport::class);
+        $transport->shouldReceive('sendBatch');
+        $job->handle($transport);
+
+        ContactMail::query()->each(function (ContactMail $row): void {
+            $templateData = $row->template_data;
+            $templateData['bm_condition'] = array_reverse($templateData['bm_condition'], true);
+            $row->forceFill(['template_data' => $templateData])->save();
+        });
+        $this->assertCount(2, ContactMail::query()->firstOrFail()->template_data['bm_condition']);
+
+        if (DB::getDriverName() === 'sqlite') {
+            $this->assertNotSame(
+                ContactMail::query()->firstOrFail()->template_data['bm_condition'],
+                app(ContentConditionEvaluator::class)->forContacts($newsletter->message, $contacts)[$contacts->first()->id],
+            );
+        }
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $job->handle($transport);
+        $updates = collect(DB::getQueryLog())->pluck('query')
+            ->filter(fn (string $query): bool => preg_match('/^update [`"]contact_mails[`"]/i', $query) === 1);
+        DB::disableQueryLog();
+
+        $this->assertCount(0, $updates);
+    }
+
+    /**
+     * The compare is strict. A hand-edited "0" for a hidden section is not
+     * the stored false, so a retry writes the result of now.
+     */
+    public function test_a_retry_rewrites_a_stored_result_that_is_not_a_boolean(): void
+    {
+        config(['mail.use_ses_api' => false]);
+        [, $contacts, $newsletter] = $this->chunkJobForNewContacts(1);
+        $newsletter->message->update(['html_content' => '<p>Hi</p>'.self::section('vip'), 'text_content' => null]);
+        $key = (string) ContentConditions::parse(self::section('vip'))['sections'][0]['key'];
+        $job = $this->chunkJobFor($newsletter, $contacts);
+
+        $transport = Mockery::mock(NewsletterTransport::class);
+        $transport->shouldReceive('sendBatch');
+        $job->handle($transport);
+
+        $row = ContactMail::query()->sole();
+        $this->assertFalse($row->template_data['bm_condition'][$key]);
+        $row->forceFill(['template_data' => [...$row->template_data, 'bm_condition' => [$key => '0']]])->save();
+
+        $job->handle($transport);
+
+        $this->assertSame([$key => false], ContactMail::query()->sole()->template_data['bm_condition']);
+    }
+
     private static function section(string $tag): string
     {
         $condition = [['connector' => 'and', 'category' => 'tags', 'mode' => 'any', 'values' => [$tag]]];
@@ -777,11 +845,13 @@ class SendNewsletterChunkJobTest extends TestCase
 
     /**
      * A limiter release is not a failure. A real exception still fails the
-     * chunk at once, and `failed()` marks its mails `failed`.
+     * chunk at once, and `failed()` marks its mails `failed`. The rows get
+     * a fixed text, and only the log keeps the text of the exception.
      */
     public function test_a_chunk_that_throws_after_limiter_releases_fails_and_marks_its_mails_failed(): void
     {
-        [$job, $contacts] = $this->chunkJobForNewContacts(2);
+        Log::spy();
+        [$job, $contacts, $newsletter] = $this->chunkJobForNewContacts(2);
 
         $transport = Mockery::mock(NewsletterTransport::class);
         $transport->shouldReceive('sendBatch')->once()->andThrow(new RuntimeException('SES is down'));
@@ -800,8 +870,13 @@ class SendNewsletterChunkJobTest extends TestCase
         $this->assertSame(2, ContactMail::query()
             ->whereIn('contact_id', $contacts->modelKeys())
             ->where('status', 'failed')
-            ->where('failure_reason', 'SES is down')
+            ->where('failure_reason', 'The email could not be sent (RuntimeException). See the log.')
             ->count());
+        Log::shouldHaveReceived('error')->with('SendNewsletterChunkJob failed', Mockery::on(
+            fn (array $context): bool => $context['newsletter_id'] === $newsletter->id
+                && $context['contact_ids'] === $contacts->modelKeys()
+                && $context['error'] === 'SES is down',
+        ));
     }
 
     public function test_ses_sending_rate_limiter_is_registered(): void

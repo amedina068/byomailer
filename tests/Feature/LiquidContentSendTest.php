@@ -14,6 +14,10 @@ use App\Services\NewsletterTransport;
 use App\Services\SesBulkEmailService;
 use App\Services\SesClientManager;
 use App\Services\UserMailerFactory;
+use Aws\Command;
+use Aws\Exception\AwsException;
+use Aws\MockHandler;
+use Aws\Result;
 use Illuminate\Contracts\Mail\Mailer as MailerContract;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\PendingMail;
@@ -22,6 +26,7 @@ use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Mail;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mime\Email;
@@ -71,6 +76,34 @@ class LiquidContentSendTest extends TestCase
         $this->assertStringContainsString('<p>Hi Ann &lt;b&gt;!</p><ul><li>email</li><li>sms</li></ul>', $html);
         $this->assertStringContainsString('<p>friend · 1 Main St, Springfield</p>', $html);
         $this->assertStringContainsString('<p>Thanks, VIP</p>', $html);
+    }
+
+    /**
+     * The subject prints contact values with no escaping. A value with CR
+     * and LF must not add a header or break the Subject line.
+     */
+    public function test_a_contact_value_with_a_line_break_cannot_add_a_header_through_the_subject(): void
+    {
+        $newsletter = $this->newsletter(subject: 'News for {{ name }} {{ city }}', html: '<p>{% if name %}Hi{% endif %}</p>');
+        $contact = $this->contact([
+            'name' => "Ann\r\nBcc: attacker@example.com",
+            'extra_attributes' => ['city' => "Paris\nX-Injected: yes\r\n\r\n<p>body</p>"],
+        ]);
+
+        $this->runChunk($newsletter, [$contact]);
+
+        $email = $this->sentEmails()->sole();
+        $headers = $email->getHeaders();
+        $raw = $email->toString();
+        [$rawHeaders] = explode("\r\n\r\n", $raw, 2);
+
+        $this->assertStringContainsString('attacker@example.com', (string) $email->getSubject());
+        $this->assertCount(1, iterator_to_array($headers->all('subject'), false));
+        $this->assertFalse($headers->has('bcc'));
+        $this->assertFalse($headers->has('x-injected'));
+        $this->assertSame([], $email->getBcc());
+        $this->assertSame(1, preg_match_all('/^Subject:/mi', $rawHeaders));
+        $this->assertSame(0, preg_match('/^(Bcc|X-Injected):/mi', $rawHeaders));
     }
 
     public function test_a_liquid_newsletter_sends_one_email_per_contact_through_the_ses_api(): void
@@ -203,6 +236,72 @@ class LiquidContentSendTest extends TestCase
     }
 
     /**
+     * An invalid address, an address that SES refuses and an address that
+     * SES calls not valid refuse one mail each. Three in a row are not an
+     * outage, so the chunk sends the next mails.
+     */
+    public function test_three_refused_addresses_in_a_row_fail_only_their_rows_and_the_chunk_continues(): void
+    {
+        $mailer = $this->sesMailer([
+            new AwsException('Address blacklisted.', new Command('SendRawEmail'), ['code' => 'MessageRejected', 'message' => 'Address blacklisted.']),
+            new AwsException('Missing final @domain', new Command('SendRawEmail'), ['code' => 'InvalidParameterValue', 'message' => "Missing final '@domain'"]),
+            new Result(['MessageId' => 'ses-1']),
+            new Result(['MessageId' => 'ses-2']),
+        ]);
+        $this->mailerSends(fn (): PendingMail => new PendingMail($mailer));
+
+        $newsletter = $this->newsletter(subject: 'Hi', html: '<p>{% if name %}Hi {{ name }}{% endif %}</p>');
+        $contacts = [
+            $this->contact(['email' => 'not-an-address@@example.com']),
+            $this->contact(), $this->contact(), $this->contact(), $this->contact(),
+        ];
+
+        $this->runChunk($newsletter, $contacts);
+
+        $rows = collect($contacts)->map(fn (Contact $contact): ContactMail => ContactMail::query()->where('contact_id', $contact->id)->sole());
+        $this->assertSame(['failed', 'failed', 'failed', 'sent', 'sent'], $rows->pluck('status')->all());
+        $this->assertSame('The email could not be sent (RfcComplianceException). See the log.', $rows[0]->failure_reason);
+        $this->assertSame('The email could not be sent (TransportException). See the log.', $rows[1]->failure_reason);
+    }
+
+    /**
+     * An account or identity error stops each mail, so three in a row stop
+     * the chunk and the next rows stay pending.
+     */
+    #[DataProvider('accountLevelErrors')]
+    public function test_three_account_errors_in_a_row_stop_the_chunk(string $code, string $message): void
+    {
+        $error = fn (): AwsException => new AwsException($message, new Command('SendRawEmail'), ['code' => $code, 'message' => $message]);
+        $mailer = $this->sesMailer([$error(), $error(), $error()]);
+        $this->mailerSends(fn (): PendingMail => new PendingMail($mailer));
+
+        $newsletter = $this->newsletter(subject: 'Hi', html: '<p>{% if name %}Hi {{ name }}{% endif %}</p>');
+        $contacts = [$this->contact(), $this->contact(), $this->contact(), $this->contact()];
+
+        try {
+            $this->runChunk($newsletter, $contacts);
+            $this->fail('The third account error in a row must stop the chunk.');
+        } catch (TransportException) {
+        }
+
+        $rows = collect($contacts)->map(fn (Contact $contact): ContactMail => ContactMail::query()->where('contact_id', $contact->id)->sole());
+        $this->assertSame(['failed', 'failed', 'pending', 'pending'], $rows->pluck('status')->all());
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function accountLevelErrors(): array
+    {
+        return [
+            'sending paused' => ['AccountSendingPausedException', 'Sending is paused for this account.'],
+            'mail from not verified' => ['MailFromDomainNotVerifiedException', 'The MAIL FROM domain is not verified.'],
+            'identity not verified' => ['MessageRejected', 'Email address is not verified. The following identities failed the check in region US-EAST-1: sender@example.com'],
+            'sending suspended' => ['MessageRejected', 'Sending suspended for this account.'],
+        ];
+    }
+
+    /**
      * Five isolated failures of one class give one report for the chunk.
      */
     public function test_a_failing_exception_class_is_reported_once_for_each_chunk(): void
@@ -280,6 +379,23 @@ class LiquidContentSendTest extends TestCase
         $factory = Mockery::mock(UserMailerFactory::class);
         $factory->shouldReceive('mailerFor')->andReturnUsing($pendingMail);
         $this->app->instance(UserMailerFactory::class, $factory);
+    }
+
+    /**
+     * A real SES mailer whose AWS client answers from a queue, so each
+     * error reaches the chunk the same way as from SES.
+     *
+     * @param  list<Result|AwsException>  $responses
+     */
+    private function sesMailer(array $responses): MailerContract
+    {
+        return app('mail.manager')->build([
+            'transport' => 'ses',
+            'key' => 'AKIAEXAMPLEEXAMPLE00',
+            'secret' => 'example-secret-key',
+            'region' => 'us-east-1',
+            'handler' => new MockHandler($responses),
+        ]);
     }
 
     /**

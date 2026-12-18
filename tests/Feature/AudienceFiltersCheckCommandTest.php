@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\NewsletterStatus;
+use App\Models\MailList;
 use App\Models\Newsletter;
 use App\Models\Segment;
 use App\Models\Sequence;
@@ -80,6 +81,29 @@ class AudienceFiltersCheckCommandTest extends TestCase
         foreach ($segmentLoads as [$segment, $tenant]) {
             $this->assertSame($segment->client_id, $tenant, 'A segment loaded outside its own tenant.');
         }
+    }
+
+    /**
+     * Mode none with one unusable value reaches no contact, so the check
+     * lists it. Mode any keeps its usable values, so the check does not.
+     */
+    public function test_it_lists_mode_none_with_an_unusable_value_and_not_mode_any_with_a_usable_value(): void
+    {
+        $user = User::factory()->create();
+        $list = MailList::factory()->for($user)->create();
+
+        $noneWithUnusable = Newsletter::factory()->for($user)->create([
+            'filters' => [['connector' => 'and', 'category' => 'lists', 'mode' => 'none', 'values' => ['abc']]],
+        ]);
+        Newsletter::factory()->for($user)->create([
+            'filters' => [['connector' => 'and', 'category' => 'lists', 'mode' => 'any', 'values' => [$list->id, 'abc']]],
+        ]);
+
+        Artisan::call('audience-filters:check');
+
+        $this->assertSame([
+            "Client {$user->client_id}, Newsletter {$noneWithUnusable->id}: filter 1 (lists) cannot be read and reaches no contact. Open the record and fix the filter.",
+        ], array_values(array_filter(explode("\n", Artisan::output()))));
     }
 
     public function test_it_says_that_no_action_is_needed_when_each_stored_audience_can_be_read(): void

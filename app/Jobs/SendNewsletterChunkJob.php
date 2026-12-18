@@ -137,7 +137,7 @@ class SendNewsletterChunkJob implements ShouldQueue
                 $contactMail->forceFill([
                     'template_data' => $this->templateData($contacts[$contactMail->contact_id], $contactMail, $contentVariableDefaults, $globalAttributeDefaults, $results),
                 ])->save();
-            } elseif ($results !== null && ($contactMail->template_data[Liquid::CONDITION_VARIABLE_PREFIX] ?? null) !== $results) {
+            } elseif ($results !== null && ! self::sameResults($contactMail->template_data[Liquid::CONDITION_VARIABLE_PREFIX] ?? null, $results)) {
                 // A retry sends an unsent row with the results of now.
                 $contactMail->forceFill([
                     'template_data' => [...$contactMail->template_data, Liquid::CONDITION_VARIABLE_PREFIX => $results],
@@ -146,6 +146,25 @@ class SendNewsletterChunkJob implements ShouldQueue
         }
 
         $this->sendOrRelease($transport, $contacts->only($contactMails->pluck('contact_id')->all())->values(), $contactMails, $contentVariableDefaults);
+    }
+
+    /**
+     * MySQL changes the key order of a JSON object, so the compare sorts
+     * the keys first. The compare stays strict, so a stored "0" is not the
+     * result false.
+     *
+     * @param  array<string, bool>  $results
+     */
+    private static function sameResults(mixed $stored, array $results): bool
+    {
+        if (! is_array($stored)) {
+            return false;
+        }
+
+        ksort($stored);
+        ksort($results);
+
+        return $stored === $results;
     }
 
     /**
@@ -184,11 +203,16 @@ class SendNewsletterChunkJob implements ShouldQueue
         return User::query()->whereKey($this->user->id)->whereNotNull('deactivated_at')->exists();
     }
 
+    /**
+     * The exception text can quote contact data or transport data, so the
+     * rows get a fixed text. The log keeps the full text with the ids.
+     */
     public function failed(?Throwable $exception): void
     {
         Log::error('SendNewsletterChunkJob failed', [
             'newsletter_id' => $this->newsletter->id,
             'contact_ids' => $this->contactIds,
+            'exception' => $exception ? $exception::class : null,
             'error' => $exception?->getMessage(),
         ]);
 
@@ -199,7 +223,7 @@ class SendNewsletterChunkJob implements ShouldQueue
             ->where('status', 'pending')
             ->update([
                 'status' => 'failed',
-                'failure_reason' => $exception?->getMessage() ?? 'Chunk job failed',
+                'failure_reason' => $exception ? NewsletterTransport::failureReason($exception) : 'Chunk job failed',
             ]);
     }
 
