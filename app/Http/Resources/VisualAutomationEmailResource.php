@@ -32,7 +32,7 @@ class VisualAutomationEmailResource extends JsonResource
     }
 
     /**
-     * @return array{id: int, node_id: string, subject: string|null, preview_text: string|null, html_content: string|null, template_slot_content: string|null, email_identity_id: int|null, email_template_id: int|null, sender: array{email: string, name: string|null, verified: bool}|null, stats: array{sent: int, delivered: int, opened: int, clicked: int, bounced: int, unsubscribed: int, failed: int}}
+     * @return array{id: int, node_id: string, subject: string|null, preview_text: string|null, html_content: string|null, template_slot_content: string|null, email_identity_id: int|null, email_template_id: int|null, email_template: array{id: int, name: string, html_content: string, is_default: bool}|null, sender: array{email: string, name: string|null, verified: bool}|null, stats: array{sent: int, delivered: int, opened: int, clicked: int, bounced: int, unsubscribed: int, failed: int}}
      */
     public function toArray(Request $request): array
     {
@@ -48,12 +48,30 @@ class VisualAutomationEmailResource extends JsonResource
             'template_slot_content' => $message?->template_slot_content,
             'email_identity_id' => $message?->email_identity_id,
             'email_template_id' => $message?->email_template_id,
+            'email_template' => $this->template(),
             'sender' => $identity === null ? null : [
                 'email' => $identity->email,
                 'name' => $identity->name,
                 'verified' => $identity->isVerified(),
             ],
             'stats' => $this->nodeStats(),
+        ];
+    }
+
+    /**
+     * The template around the content slot, for the editor of the builder.
+     *
+     * @return array{id: int, name: string, html_content: string, is_default: bool}|null
+     */
+    private function template(): ?array
+    {
+        $template = $this->message?->email_template_id === null ? null : $this->message->template;
+
+        return $template === null ? null : [
+            'id' => $template->id,
+            'name' => (string) $template->name,
+            'html_content' => (string) $template->html_content,
+            'is_default' => (bool) $template->is_default,
         ];
     }
 

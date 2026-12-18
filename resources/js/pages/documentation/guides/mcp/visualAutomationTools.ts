@@ -395,9 +395,14 @@ export const visualAutomationTools: McpTool[] = [
                 name: 'node_id',
                 type: 'string',
                 required: true,
-                description: 'The id of the send_email step, for example "action-2".',
+                description:
+                    'The id of the send_email step, for example "action-2".',
             },
-            { name: 'subject', type: 'string', description: 'The subject line.' },
+            {
+                name: 'subject',
+                type: 'string',
+                description: 'The subject line.',
+            },
             {
                 name: 'preview_text',
                 type: 'string',
@@ -422,7 +427,11 @@ export const visualAutomationTools: McpTool[] = [
             },
         ],
         returns: [
-            { name: 'id', type: 'integer', description: 'The id of the email.' },
+            {
+                name: 'id',
+                type: 'integer',
+                description: 'The id of the email.',
+            },
             {
                 name: 'node_id',
                 type: 'string',

@@ -9,6 +9,7 @@ import { builderKey } from '../builderContext';
 import AttributeFields from '../parts/AttributeFields.vue';
 import NodeCard from '../parts/NodeCard.vue';
 import NodeTargetField from '../parts/NodeTargetField.vue';
+import SendEmailFields from '../parts/SendEmailFields.vue';
 import WebhookFields from '../parts/WebhookFields.vue';
 import { ACTION_LABELS, type ActionType, type SelectOption } from '../types';
 import { firstValueFor } from '../workflowDefaults';
@@ -155,6 +156,11 @@ const setSettings = (updates: Record<string, unknown>) =>
             :node-id="id"
             :url="data.url"
             @change="(url) => setSettings({ url })"
+        />
+        <SendEmailFields
+            v-if="actionType === 'send_email'"
+            :node-id="id"
+            :value="data.value"
         />
         <AttributeFields
             v-if="actionType === 'set_attribute'"

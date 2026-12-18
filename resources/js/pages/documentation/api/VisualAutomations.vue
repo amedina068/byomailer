@@ -369,11 +369,16 @@ const endpoints: Endpoint[] = [
                 name: 'nodeId',
                 type: 'string',
                 required: true,
-                description: 'The id of the send_email step, for example "action-2".',
+                description:
+                    'The id of the send_email step, for example "action-2".',
             },
         ],
         bodyFields: [
-            { name: 'subject', type: 'string', description: 'The subject line.' },
+            {
+                name: 'subject',
+                type: 'string',
+                description: 'The subject line.',
+            },
             {
                 name: 'preview_text',
                 type: 'string',

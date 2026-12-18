@@ -113,7 +113,7 @@ class VisualAutomationController extends Controller
 
         return [
             'emails' => $automation->emails()
-                ->with('message.emailIdentity')
+                ->with(['message.emailIdentity', 'message.template'])
                 ->orderBy('id')
                 ->get()
                 ->mapWithKeys(fn ($email): array => [$email->node_id => VisualAutomationEmailResource::make($email)->withStats($stats)->resolve($request)])

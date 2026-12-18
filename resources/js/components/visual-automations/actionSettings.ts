@@ -5,12 +5,17 @@
  * that the address resolves to a public IP. The browser cannot check DNS.
  */
 
-/** The actions that point to no tag, list, sequence or automation. */
+/**
+ * The actions that a save accepts with no value. Most of them point to no
+ * tag, list, sequence or automation. A send_email action points to its
+ * email, but a draft can have no email yet. The activation needs it.
+ */
 export const ACTIONS_WITHOUT_VALUE = [
     'unsubscribe_contact',
     'webhook',
     'set_attribute',
     'exit_automation',
+    'send_email',
 ];
 
 /** These names are columns of the contact, not custom attributes. */
