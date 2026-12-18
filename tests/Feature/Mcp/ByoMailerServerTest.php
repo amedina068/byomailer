@@ -1325,7 +1325,9 @@ class ByoMailerServerTest extends TestCase
         $this->assertStringContainsString('<div data-bm-condition=\'[{"connector":"and","category":"tags","mode":"any","values":["vip"]}]\'>', $instructions);
         $this->assertStringContainsString('{"segment_id": n}', $instructions);
         $this->assertStringContainsString('A save refuses only an invalid {% %} tag or an invalid condition.', $instructions);
-        $this->assertStringContainsString('one email to each contact', $instructions);
+        $this->assertStringContainsString('A section has no else branch.', $instructions);
+        $this->assertStringContainsString('that mail fails and the other mails still go out', $instructions);
+        $this->assertStringNotContainsString('sends more slowly', $instructions);
         $this->assertStringContainsString('In mode any, a missing tag, list or topic is skipped. In mode all or none, a missing value hides the section. A missing segment also hides it.', $instructions);
         $this->assertStringNotContainsString('stays hidden', $instructions);
     }
@@ -1349,6 +1351,7 @@ class ByoMailerServerTest extends TestCase
             $this->assertStringContainsString('Liquid', $properties['subject']['description'], "{$name} subject");
             $this->assertStringContainsString('data-bm-condition', $properties['html_content']['description'], "{$name} html_content");
             $this->assertStringContainsString('{% if %}', $properties['html_content']['description'], "{$name} html_content");
+            $this->assertStringContainsString('one email to each contact, so it sends more slowly', $properties['html_content']['description'], "{$name} html_content");
         }
     }
 }
