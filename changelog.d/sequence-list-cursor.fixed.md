@@ -1,0 +1,1 @@
+- The next page of `GET /api/v1/sequences` now returns every sequence. Before, it skipped a draft whose name sorts before the last live sequence, and a second sequence with the same name. A cursor from before this fix returns 422. Request the first page again.
