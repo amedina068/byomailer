@@ -15,6 +15,7 @@ vi.mock('@/components/ui/sidebar/utils', async (importOriginal) => ({
 import { BreadcrumbLink } from '@/components/ui/breadcrumb';
 import { buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import SidebarTrigger from '@/components/ui/sidebar/SidebarTrigger.vue';
 import { sidebarMenuButtonVariants } from '@/components/ui/sidebar';
 import { Switch } from '@/components/ui/switch';
@@ -39,7 +40,7 @@ describe('touch target utilities', () => {
     it('makes a touch target at least 44 x 44 px on touch', () => {
         const utility = css.slice(
             css.indexOf('@utility touch-target'),
-            css.indexOf('@utility touch-hit-area'),
+            css.indexOf('@theme inline'),
         );
 
         expect(utility).toContain('@variant touch');
@@ -47,12 +48,25 @@ describe('touch target utilities', () => {
         expect(utility).toContain('min-height: 2.75rem;');
     });
 
-    it('gives a small control an invisible 44 x 44 px hit area on touch', () => {
-        const utility = css.slice(css.indexOf('@utility touch-hit-area'));
+    // QA S-11b: a tap area outside the element box measures as the small box.
+    it('has no invisible hit area utility', () => {
+        expect(css).not.toContain('touch-hit-area');
+    });
 
-        expect(utility).toContain('@variant touch');
-        expect(utility).toContain('width: max(100%, 2.75rem);');
-        expect(utility).toContain('height: max(100%, 2.75rem);');
+    it('makes each text field and select 44 px high on touch', () => {
+        const rule = css.slice(
+            css.indexOf('A text field or a select'),
+            css.indexOf('@theme inline'),
+        );
+
+        expect(rule).toContain('@layer base');
+        expect(rule).toMatch(/:where\(\s*input:not\(/);
+        expect(rule).toMatch(/select\s*\)/);
+        for (const type of ['checkbox', 'radio', 'hidden', 'file']) {
+            expect(rule).toContain(`[type='${type}']`);
+        }
+        expect(rule).toContain('@variant touch');
+        expect(rule).toContain('min-height: 2.75rem;');
     });
 });
 
@@ -80,21 +94,72 @@ describe('shared controls on touch', () => {
         );
     });
 
-    it('keeps the look of a switch and adds a touch hit area', () => {
-        const classes = mount(Switch).get('[data-slot="switch"]').classes();
+    // QA S-11b: the switch measured 36 x 20 px on a phone.
+    it('makes the switch box 44 x 44 px on touch and keeps the look of the track', () => {
+        const wrapper = mount(Switch);
+        const root = wrapper.get('[role="switch"]');
+        const track = root.get('[data-slot="switch-track"]');
 
-        expect(classes).toEqual(
-            expect.arrayContaining(['touch-hit-area', 'h-5', 'w-9']),
+        expect(root.attributes('data-slot')).toBe('switch');
+        expect(root.classes()).toEqual(
+            expect.arrayContaining([
+                'touch:size-11',
+                'inline-flex',
+                'items-center',
+                'justify-center',
+            ]),
         );
+        expect(root.classes()).not.toContain('h-5');
+        expect(root.classes()).not.toContain('touch-hit-area');
+        expect(track.classes()).toEqual(
+            expect.arrayContaining([
+                'h-5',
+                'w-9',
+                'rounded-full',
+                'group-data-[state=checked]/switch:bg-primary',
+                'group-focus-visible/switch:ring-2',
+            ]),
+        );
+        expect(track.find('[data-state]').exists()).toBe(true);
     });
 
-    it('keeps the look of a checkbox and adds a touch hit area', () => {
-        const classes = mount(Checkbox)
-            .get('[data-slot="checkbox"]')
-            .classes();
+    // QA S-11b: the contact checkboxes measured 16 x 16 px on a phone.
+    it('makes the checkbox box 44 x 44 px on touch and keeps the 16 px look', async () => {
+        const wrapper = mount(Checkbox, { props: { modelValue: true } });
+        const root = wrapper.get('[role="checkbox"]');
+        const box = root.get('[data-slot="checkbox-box"]');
 
-        expect(classes).toEqual(
-            expect.arrayContaining(['touch-hit-area', 'size-4']),
+        expect(root.attributes('data-slot')).toBe('checkbox');
+        expect(root.classes()).toEqual(
+            expect.arrayContaining([
+                'touch:size-11',
+                'inline-flex',
+                'items-center',
+                'justify-center',
+            ]),
+        );
+        expect(root.classes()).not.toContain('size-4');
+        expect(root.classes()).not.toContain('touch-hit-area');
+        expect(box.classes()).toEqual(
+            expect.arrayContaining([
+                'size-4',
+                'border',
+                'group-data-[state=checked]/checkbox:bg-primary',
+                'group-focus-visible/checkbox:ring-[3px]',
+            ]),
+        );
+        expect(
+            box.find('[data-slot="checkbox-indicator"]').exists(),
+        ).toBe(true);
+    });
+
+    // QA S-11b: the search and form fields measured 32 to 38 px high.
+    it('leaves the touch height of a text field to the base rule', () => {
+        const input = mount(Input).get('input');
+
+        expect(input.attributes('data-slot')).toBe('input');
+        expect(input.classes().filter((name) => name.includes('min-h'))).toEqual(
+            [],
         );
     });
 
@@ -120,6 +185,15 @@ describe('editor toolbar on touch', () => {
         expect(classes).toHaveLength(19);
         classes.forEach((value) => expect(value).toContain('touch-target'));
         expect(toolbar).toContain('gap-1 border-b border-border p-2 touch:gap-2');
+    });
+
+    // QA S-11b: "Show only to…" measured 111 x 24 px on a phone.
+    it('makes the Show only to button a touch target', () => {
+        const [button] = buttonClasses(
+            source('components/tiptap/ConditionToolbarButton.vue'),
+        );
+
+        expect(button.split(' ')).toContain('touch-target');
     });
 
     it.each(['BlockTypeMenu', 'FontFamilyMenu', 'FontSizeMenu', 'ColorMenu'])(

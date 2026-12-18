@@ -184,7 +184,7 @@ const filteredNewsletters = computed(() => {
                         v-for="tab in statusTabs"
                         :key="tab.value"
                         type="button"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium transition"
+                        class="inline-flex touch-target items-center gap-1.5 px-2.5 py-1 text-xs font-medium transition"
                         :aria-pressed="statusFilter === tab.value"
                         :style="{
                             backgroundColor:

@@ -56,7 +56,12 @@ vi.mock('@/components/sequences/ConfirmDeleteStepModal.vue', () => ({
     default: stub,
 }));
 
+import { listenForBack } from '@/composables/useCloseOnBack';
+
 import Show from '../sequences/steps/Show.vue';
+
+// app.ts adds the Back listener before Inertia starts.
+listenForBack();
 
 const metrics = {
     total: 0,
@@ -124,7 +129,11 @@ const linkVisit = (path: string): boolean =>
         }),
     );
 
-/** Stands in for the popstate listener of Inertia, which swaps the page. */
+/**
+ * Stands in for the popstate listener of Inertia, which swaps the page.
+ * It captures too, so it runs in the order that it was added, as all
+ * `window` listeners do in Chromium.
+ */
 const inertiaPopstate = vi.fn();
 
 const dialogText = (): string | null => {
@@ -143,14 +152,18 @@ describe('Sequence step editor leave guard', () => {
             '',
             '/sequences/12/steps/34',
         );
-        window.addEventListener('popstate', inertiaPopstate);
+        window.addEventListener('popstate', inertiaPopstate, {
+            capture: true,
+        });
         wrapper = mountStep();
     });
 
     afterEach(() => {
         wrapper?.unmount();
         wrapper = null;
-        window.removeEventListener('popstate', inertiaPopstate);
+        window.removeEventListener('popstate', inertiaPopstate, {
+            capture: true,
+        });
     });
 
     it('lets a link or Back leave a step with no unsaved changes', async () => {

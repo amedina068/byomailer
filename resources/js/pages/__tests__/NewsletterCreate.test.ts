@@ -62,7 +62,12 @@ vi.mock('@/components/projects/ProjectMultiSelect.vue', () => ({
     default: stub,
 }));
 
+import { listenForBack } from '@/composables/useCloseOnBack';
+
 import Create from '../newsletters/Create.vue';
+
+// app.ts adds the Back listener before Inertia starts.
+listenForBack();
 
 let mounted: { unmount: () => void } | null = null;
 
@@ -120,7 +125,11 @@ const linkVisit = (path: string): boolean =>
         }),
     );
 
-/** Stands in for the popstate listener of Inertia, which swaps the page. */
+/**
+ * Stands in for the popstate listener of Inertia, which swaps the page.
+ * It captures too, so it runs in the order that it was added, as all
+ * `window` listeners do in Chromium.
+ */
 const inertiaPopstate = vi.fn();
 
 describe('Newsletter wizard', () => {
@@ -133,14 +142,18 @@ describe('Newsletter wizard', () => {
             '',
             '/newsletters/5/content',
         );
-        window.addEventListener('popstate', inertiaPopstate);
+        window.addEventListener('popstate', inertiaPopstate, {
+            capture: true,
+        });
     });
 
     afterEach(() => {
         mounted?.unmount();
         mounted = null;
         auth.user.role = 'editor';
-        window.removeEventListener('popstate', inertiaPopstate);
+        window.removeEventListener('popstate', inertiaPopstate, {
+            capture: true,
+        });
     });
 
     it('disables the content save and fields for a viewer', () => {

@@ -38,6 +38,20 @@ const expectWrappedName = (classes: string[]): void => {
     );
 };
 
+/** The box itself grows to 44 x 44 px on touch, and the icon stays in the middle. */
+const expectCenteredTouchTarget = (tag: string): void => {
+    for (const name of [
+        'touch-target',
+        'inline-flex',
+        'items-center',
+        'justify-center',
+    ]) {
+        expect(tag).toMatch(new RegExp(`class="[^"]*(?<![\\w:-])${name}\\b`));
+    }
+
+    expect(tag).not.toContain('touch-hit-area');
+};
+
 const textButton = (
     wrapper: ReturnType<typeof mount>,
     selector: string,
@@ -160,14 +174,15 @@ describe('row actions on touch', () => {
         expect(edit.element.parentElement!.classList).toContain('touch:gap-4');
     });
 
-    it('shows the edit name button on touch and gives it a touch hit area', () => {
+    // QA S-11b: a tap area that the element box does not include measures 16 x 16 px.
+    it('shows the edit name button on touch and makes its box a touch target', () => {
         const page = readFileSync(
             'resources/js/pages/sequences/Show.vue',
             'utf8',
         );
         const [editName] = page.match(/<button[^>]*title="Edit name"/)!;
 
-        expect(editName).toContain('touch-hit-area');
+        expectCenteredTouchTarget(editName);
         expect(editName).toContain('sm:pointer-fine:opacity-0');
         expect(editName).not.toMatch(/class="[^"]*(?<!:)opacity-0/);
         expect(page).toMatch(
@@ -175,13 +190,43 @@ describe('row actions on touch', () => {
         );
     });
 
-    it('gives the edit title button of a newsletter a touch hit area', () => {
+    it('makes the box of the edit title button of a newsletter a touch target', () => {
         const page = readFileSync(
             'resources/js/pages/newsletters/Show.vue',
             'utf8',
         );
         const [editTitle] = page.match(/<button[^>]*title="Edit title"/)!;
 
-        expect(editTitle).toContain('touch-hit-area');
+        expectCenteredTouchTarget(editTitle);
+    });
+});
+
+describe('more tap targets on touch (QA S-11b)', () => {
+    it.each(['newsletters/Index.vue', 'sequences/Index.vue'])(
+        'makes each status filter pill on %s a touch target',
+        (page) => {
+            const [pill] = readFileSync(
+                `resources/js/pages/${page}`,
+                'utf8',
+            ).match(/<button\s+v-for="tab in statusTabs"[^>]*>/)!;
+
+            expect(pill).toMatch(/class="[^"]*\btouch-target\b/);
+        },
+    );
+
+    it('makes Use template and Remove template on the newsletter content step touch targets', () => {
+        const page = readFileSync(
+            'resources/js/pages/newsletters/Create.vue',
+            'utf8',
+        );
+
+        for (const handler of ['openTemplatePicker\\(\\)', 'removeTemplate']) {
+            const [button] = page.match(
+                new RegExp(`<button[^>]*@click="${handler}"`),
+            )!;
+
+            expect(button).toMatch(/class="[^"]*\btouch-target\b/);
+            expect(button).toMatch(/class="[^"]*\binline-flex\b/);
+        }
     });
 });

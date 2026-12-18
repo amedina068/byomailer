@@ -65,7 +65,10 @@ const columnCount = computed(() => (props.selectable ? 3 : 2));
         <table class="min-w-full divide-y divide-border text-sm">
             <thead class="bm-table-head">
                 <tr>
-                    <th v-if="selectable" class="w-10 px-4 py-2.5">
+                    <th
+                        v-if="selectable"
+                        class="w-10 px-4 py-2.5 touch:px-2 touch:py-0"
+                    >
                         <Checkbox
                             :model-value="allSelected"
                             aria-label="Select all contacts on this page"
@@ -86,7 +89,11 @@ const columnCount = computed(() => (props.selectable ? 3 : 2));
                     }"
                     @click="navigateToContact(contact.id)"
                 >
-                    <td v-if="selectable" class="px-4 py-3" @click.stop>
+                    <td
+                        v-if="selectable"
+                        class="px-4 py-3 touch:px-2 touch:py-0"
+                        @click.stop
+                    >
                         <Checkbox
                             :model-value="isSelected(contact.id)"
                             :aria-label="`Select ${contact.email}`"
