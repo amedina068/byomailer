@@ -44,7 +44,7 @@ The tokens are CSS variables on `:root` in `resources/css/app.css`. Use them thr
 | `--bm-sidebar` | `#111114` | Sidebar background |
 | `--bm-sidebar-surface` | `#1A1A1E` | Surfaces in the sidebar |
 | `--bm-sidebar-border` | `#2A2A30` | Sidebar borders |
-| `--bm-sidebar-text-1` / `-2` / `-3` | `#ECECEC` / `#888888` / `#555555` | Sidebar text levels |
+| `--bm-sidebar-text-1` / `-2` / `-3` | `#ECECEC` / `#888888` / `#828282` | Sidebar text levels. Each keeps 4.5:1 on the sidebar background |
 
 Each semantic color also has a `-dim` token with a low alpha, for example `--bm-error-dim`.
 

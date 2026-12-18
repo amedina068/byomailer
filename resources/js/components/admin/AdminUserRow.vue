@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 
 import { Button } from '@/components/ui/button';
+import { useDateFormat } from '@/composables/useDateFormat';
 
 export interface AdminUser {
     id: number;
@@ -27,8 +28,7 @@ const emit = defineEmits<{
 
 const isDeactivated = computed(() => props.user.deactivated_at !== null);
 
-const formatDate = (value: string | null): string =>
-    value ? new Date(value).toISOString().slice(0, 10) : '';
+const { formatDate, formatDateTime } = useDateFormat();
 </script>
 
 <template>
@@ -74,7 +74,11 @@ const formatDate = (value: string | null): string =>
                 Team {{ user.role_label.toLowerCase() }}
             </div>
         </td>
-        <td class="px-4 py-3 font-mono text-xs" style="color: var(--bm-text-2)">
+        <td
+            class="px-4 py-3 font-mono text-xs"
+            style="color: var(--bm-text-2)"
+            :title="formatDateTime(user.created_at)"
+        >
             {{ formatDate(user.created_at) }}
         </td>
         <td class="px-4 py-3">

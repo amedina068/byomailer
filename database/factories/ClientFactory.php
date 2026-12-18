@@ -26,7 +26,7 @@ class ClientFactory extends Factory
             'name' => $name,
             'slug' => Str::slug($name).'-'.Str::random(4),
             'email' => fake()->unique()->safeEmail(),
-            'timezone' => fake()->timezone(),
+            'timezone' => 'UTC',
             'postal_address' => fake()->address(),
         ];
     }

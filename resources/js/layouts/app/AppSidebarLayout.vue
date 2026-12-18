@@ -5,6 +5,7 @@ import AppSidebar from '@/components/AppSidebar.vue';
 import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
 import ReadOnlyBanner from '@/components/ReadOnlyBanner.vue';
 import SesAccountBanner from '@/components/SesAccountBanner.vue';
+import SkipLink from '@/components/SkipLink.vue';
 import type { BreadcrumbItemType } from '@/types';
 
 interface Props {
@@ -18,8 +19,14 @@ withDefaults(defineProps<Props>(), {
 
 <template>
     <AppShell variant="sidebar">
+        <SkipLink />
         <AppSidebar />
-        <AppContent variant="sidebar" class="overflow-x-hidden">
+        <AppContent
+            id="main-content"
+            tabindex="-1"
+            variant="sidebar"
+            class="overflow-x-hidden focus:outline-none"
+        >
             <SesAccountBanner />
             <ReadOnlyBanner />
             <AppSidebarHeader :breadcrumbs="breadcrumbs" />

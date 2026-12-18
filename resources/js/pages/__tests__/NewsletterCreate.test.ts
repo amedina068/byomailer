@@ -280,6 +280,13 @@ describe('Newsletter wizard', () => {
         expect(wrapper.find('[data-test="dialog"]').exists()).toBe(false);
     });
 
+    it('names the time zone of the schedule one time', () => {
+        const wrapper = mountWizard('schedule');
+
+        expect(wrapper.text()).toContain('Times are in UTC.');
+        expect(wrapper.text()).not.toContain('UTC-00:00');
+    });
+
     it('asks for a confirmation before it schedules a send', async () => {
         const wrapper = mountWizard('schedule');
 
@@ -294,6 +301,6 @@ describe('Newsletter wizard', () => {
         expect(dialog.text()).toContain('Schedule this newsletter?');
         expect(dialog.text()).toContain('42');
         expect(dialog.text()).toContain('from Ana <ana@example.com>');
-        expect(dialog.text()).toMatch(/2026-12-01 09:30 \(UTC.00:00 UTC\)/);
+        expect(dialog.text()).toContain('2026-12-01 09:30 UTC.');
     });
 });

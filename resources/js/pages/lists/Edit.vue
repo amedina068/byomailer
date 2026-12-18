@@ -2,6 +2,7 @@
 import { Form, Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+import ContentError from '@/components/ContentError.vue';
 import InputError from '@/components/InputError.vue';
 import TemplatePickerModal from '@/components/templates/TemplatePickerModal.vue';
 import TiptapEditor from '@/components/TiptapEditor.vue';
@@ -11,6 +12,7 @@ import { Switch } from '@/components/ui/switch';
 import { useAccessLevel } from '@/composables/useAccessLevel';
 import type { EmailTemplateSummary } from '@/composables/useTemplateApply';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { scrollToFirstError } from '@/lib/saveErrors';
 import { hasContentPlaceholder, hydrateTemplate } from '@/lib/template-slot';
 import { create as emailIdentitiesCreate } from '@/routes/identities';
 import {
@@ -115,6 +117,7 @@ const handleTemplateSelect = (template: EmailTemplateSummary) => {
                     <Form
                         v-bind="listsUpdate.form(list.id)"
                         class="space-y-6"
+                        @error="scrollToFirstError"
                         #default="{ errors, processing, recentlySuccessful }"
                     >
                         <div class="grid gap-2">
@@ -232,7 +235,7 @@ const handleTemplateSelect = (template: EmailTemplateSummary) => {
                                         required
                                         class="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                     />
-                                    <InputError
+                                    <ContentError
                                         :message="errors.opt_in_subject"
                                     />
                                     <p class="text-xs text-muted-foreground">
@@ -291,7 +294,7 @@ const handleTemplateSelect = (template: EmailTemplateSummary) => {
                                         name="opt_in_html_content"
                                         :value="optInContent"
                                     />
-                                    <InputError
+                                    <ContentError
                                         :message="errors.opt_in_html_content"
                                     />
                                 </div>
