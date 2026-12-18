@@ -29,11 +29,12 @@ class EmailLogController extends Controller
     {
         $request->validate([
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
-            'cursor' => ['sometimes', 'nullable', 'string', new ValidCursor('logged_at')],
+            'cursor' => ['sometimes', 'nullable', 'string', new ValidCursor('logged_at', 'id')],
         ]);
 
         $query = EmailLog::query()
-            ->latest('logged_at');
+            ->latest('logged_at')
+            ->latest('id');
 
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
