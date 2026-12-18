@@ -1,0 +1,1 @@
+- A visual automation condition can check engagement, a custom attribute or a saved segment. An engagement condition checks for an open or a click in the last N days, in all mails or in one sequence. A random split sends a percent of the contacts to the Yes branch.
