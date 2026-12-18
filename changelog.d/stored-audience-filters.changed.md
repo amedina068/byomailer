@@ -1,0 +1,1 @@
+- A stored audience filter with no usable value, a date that is not YYYY-MM-DD, or a missing or foreign segment now reaches nobody, not every contact. A newsletter send with such a filter stops and is marked failed, and a live sequence with such a filter exits its contacts.
