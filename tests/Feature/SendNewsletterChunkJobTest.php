@@ -14,6 +14,7 @@ use App\Models\MailList;
 use App\Models\Newsletter;
 use App\Models\Tag;
 use App\Models\User;
+use App\Services\ContentConditionEvaluator;
 use App\Services\NewsletterTransport;
 use App\Services\SesBulkEmailService;
 use App\Support\ContentConditions;
@@ -542,6 +543,43 @@ class SendNewsletterChunkJobTest extends TestCase
         $this->assertSame(array_slice($contacts->modelKeys(), 3), $rows->slice(3)->pluck('contact_id')->values()->all());
         $this->assertCount(2, Mail::mailer('array')->getSymfonyTransport()->messages());
         $this->assertStringContainsString('VIP text', (string) Mail::mailer('array')->getSymfonyTransport()->messages()->first()?->getOriginalMessage()->getHtmlBody());
+    }
+
+    /**
+     * MySQL returns the keys of a JSON object in its own order. A retry
+     * must not write a row again when only the key order of its stored
+     * results is different.
+     */
+    public function test_a_retry_writes_no_row_when_only_the_key_order_of_the_stored_results_changed(): void
+    {
+        config(['mail.use_ses_api' => false]);
+        [, $contacts, $newsletter] = $this->chunkJobForNewContacts(3);
+        $newsletter->message->update(['html_content' => '<p>Hi</p>'.self::section('vip').self::section('gold'), 'text_content' => null]);
+        $job = $this->chunkJobFor($newsletter, $contacts);
+
+        $transport = Mockery::mock(NewsletterTransport::class);
+        $transport->shouldReceive('sendBatch')->twice();
+        $job->handle($transport);
+
+        ContactMail::query()->each(function (ContactMail $row): void {
+            $templateData = $row->template_data;
+            $templateData['bm_condition'] = array_reverse($templateData['bm_condition'], true);
+            $row->forceFill(['template_data' => $templateData])->save();
+        });
+        $this->assertCount(2, ContactMail::query()->firstOrFail()->template_data['bm_condition']);
+        $this->assertNotSame(
+            ContactMail::query()->firstOrFail()->template_data['bm_condition'],
+            app(ContentConditionEvaluator::class)->forContacts($newsletter->message, $contacts)[$contacts->first()->id],
+        );
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $job->handle($transport);
+        $updates = collect(DB::getQueryLog())->pluck('query')
+            ->filter(fn (string $query): bool => str_starts_with(strtolower($query), 'update "contact_mails"'));
+        DB::disableQueryLog();
+
+        $this->assertCount(0, $updates);
     }
 
     private static function section(string $tag): string

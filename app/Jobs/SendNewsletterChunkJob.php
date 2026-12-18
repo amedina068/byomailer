@@ -137,8 +137,10 @@ class SendNewsletterChunkJob implements ShouldQueue
                 $contactMail->forceFill([
                     'template_data' => $this->templateData($contacts[$contactMail->contact_id], $contactMail, $contentVariableDefaults, $globalAttributeDefaults, $results),
                 ])->save();
-            } elseif ($results !== null && ($contactMail->template_data[Liquid::CONDITION_VARIABLE_PREFIX] ?? null) !== $results) {
-                // A retry sends an unsent row with the results of now.
+            } elseif ($results !== null && ($contactMail->template_data[Liquid::CONDITION_VARIABLE_PREFIX] ?? null) != $results) {
+                // A retry sends an unsent row with the results of now. MySQL
+                // changes the key order of a JSON object, so the compare
+                // ignores the key order.
                 $contactMail->forceFill([
                     'template_data' => [...$contactMail->template_data, Liquid::CONDITION_VARIABLE_PREFIX => $results],
                 ])->save();
