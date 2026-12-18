@@ -133,34 +133,24 @@ class VisualAutomationTest extends TestCase
         $response->assertSessionHasErrors('workflow.nodes');
     }
 
-    public function test_store_rejects_workflow_with_two_triggers(): void
+    public function test_store_rejects_workflow_with_six_triggers(): void
     {
         $user = User::factory()->create();
+        $triggers = array_map(fn (int $i): array => [
+            'id' => "trigger-{$i}",
+            'type' => 'trigger',
+            'position' => ['x' => $i * 100, 'y' => 0],
+            'data' => ['trigger_type' => 'api'],
+        ], range(1, 6));
 
         $response = $this->actingAs($user)
             ->from(route('visual-automations.create'))
             ->post(route('visual-automations.store'), [
-                'name' => 'Two Triggers',
-                'workflow' => [
-                    'nodes' => [
-                        [
-                            'id' => 'trigger-1',
-                            'type' => 'trigger',
-                            'position' => ['x' => 0, 'y' => 0],
-                            'data' => [],
-                        ],
-                        [
-                            'id' => 'trigger-2',
-                            'type' => 'trigger',
-                            'position' => ['x' => 100, 'y' => 0],
-                            'data' => [],
-                        ],
-                    ],
-                    'edges' => [],
-                ],
+                'name' => 'Six Triggers',
+                'workflow' => ['nodes' => $triggers, 'edges' => []],
             ]);
 
-        $response->assertSessionHasErrors('workflow.nodes');
+        $response->assertSessionHasErrors(['workflow.nodes' => 'A workflow must have 1 to 5 triggers.']);
     }
 
     public function test_show_page_renders_with_automation_data(): void

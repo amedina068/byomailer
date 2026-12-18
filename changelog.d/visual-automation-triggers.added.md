@@ -1,0 +1,1 @@
+- A visual automation can start when a custom attribute changes, when a new contact subscribes, when an unsubscribed contact subscribes again, or when an API call names a contact. A workflow can have 1 to 5 triggers. Each trigger starts its own path. `POST /api/v1/visual-automations/{id}/trigger` starts a live automation for one contact.
