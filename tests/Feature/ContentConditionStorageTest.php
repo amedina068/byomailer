@@ -23,8 +23,10 @@ use App\Services\NewsletterTransport;
 use App\Services\UserMailerFactory;
 use App\Support\ContentConditions;
 use App\Support\Liquid\LiquidException;
+use App\Support\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\PendingMail;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Mail;
@@ -77,6 +79,36 @@ class ContentConditionStorageTest extends TestCase
         [$toVera, $toBob] = $this->sentEmails();
         $this->assertStringContainsString('VIP code', (string) $toVera->getHtmlBody());
         $this->assertStringNotContainsString('VIP code', (string) $toBob->getHtmlBody());
+    }
+
+    /**
+     * A queued job carries no tenant from a request. The chunk job and the
+     * opt-in job set the tenant of the message themselves.
+     */
+    public function test_the_chunk_job_and_the_opt_in_job_store_the_results_with_no_tenant_set(): void
+    {
+        $key = self::key(self::tags('vip'));
+        $newsletter = $this->newsletter('<p>Hi</p>'.self::section(self::tags('vip'), 'VIP code'));
+        $list = $this->optInList();
+        [$vera, $bob] = [$this->contact('Vera', vip: true), $this->contact('Bob')];
+        $message = $newsletter->message;
+
+        Context::forgetHidden(Tenant::CONTEXT_KEY);
+        $this->assertNull(Tenant::id());
+
+        $this->runChunk($newsletter, $message, $vera, $bob);
+
+        foreach ([$vera, $bob] as $contact) {
+            (new SendOptInEmailJob($contact, $list))->handle(app(UserMailerFactory::class), app(EmailSendingGate::class));
+        }
+
+        $this->assertNull(Tenant::id());
+        $this->actingAsTenant($this->user->client_id);
+        $results = fn (Contact $contact, string $type): mixed => ContactMail::query()->where('contact_id', $contact->id)->where('mailable_type', $type)->sole()->template_data['bm_condition'] ?? null;
+        $this->assertSame([$key => true], $results($vera, Newsletter::class));
+        $this->assertSame([$key => false], $results($bob, Newsletter::class));
+        $this->assertSame([$key => true], $results($vera, MailList::class));
+        $this->assertSame([$key => false], $results($bob, MailList::class));
     }
 
     public function test_a_message_with_no_section_stores_no_condition_key(): void
@@ -196,16 +228,7 @@ class ContentConditionStorageTest extends TestCase
 
     public function test_the_opt_in_job_stores_the_results_and_a_vip_sees_the_section(): void
     {
-        $list = MailList::factory()->for($this->user)->create(['opt_in_enabled' => true]);
-        $list->message()->create([
-            'user_id' => $this->user->id,
-            'client_id' => $this->user->client_id,
-            'email_identity_id' => $this->identity->id,
-            'subject' => 'Please confirm',
-            'from_email' => $this->identity->email,
-            'html_content' => '<p><a href="{{ opt_in_url }}">Confirm</a></p>'.self::section(self::tags('vip'), 'VIP welcome'),
-            'markdown_content' => '',
-        ]);
+        $list = $this->optInList();
         $vera = $this->contact('Vera', vip: true);
         $bob = $this->contact('Bob');
 
@@ -289,6 +312,22 @@ class ContentConditionStorageTest extends TestCase
             $this->assertStringNotContainsString('VIP code', $body, (string) json_encode($templateData));
             $mail->delete();
         }
+    }
+
+    private function optInList(): MailList
+    {
+        $list = MailList::factory()->for($this->user)->create(['opt_in_enabled' => true]);
+        $list->message()->create([
+            'user_id' => $this->user->id,
+            'client_id' => $this->user->client_id,
+            'email_identity_id' => $this->identity->id,
+            'subject' => 'Please confirm',
+            'from_email' => $this->identity->email,
+            'html_content' => '<p><a href="{{ opt_in_url }}">Confirm</a></p>'.self::section(self::tags('vip'), 'VIP welcome'),
+            'markdown_content' => '',
+        ]);
+
+        return $list;
     }
 
     /**
