@@ -27,22 +27,24 @@ body {
 }
 
 /*
- * The control keeps its look, and an invisible 44 x 44 px area around it
- * takes the tap. Use it on a small control that must not grow, for example
- * a switch. Do not use it on a control with `absolute` or `fixed` position.
+ * A text field or a select is 44 px high on touch. This rule covers the
+ * plain `<input>` and `<select>` elements too. It is in the base layer, so a
+ * `min-h-*` class on a field still wins.
  */
-@utility touch-hit-area {
-    @variant touch {
-        position: relative;
-
-        &::after {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            width: max(100%, 2.75rem);
-            height: max(100%, 2.75rem);
-            transform: translate(-50%, -50%);
+@layer base {
+    :where(
+        input:not(
+                [type='checkbox'],
+                [type='radio'],
+                [type='hidden'],
+                [type='range'],
+                [type='color'],
+                [type='file']
+            ),
+        select
+    ) {
+        @variant touch {
+            min-height: 2.75rem;
         }
     }
 }

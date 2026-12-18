@@ -1036,7 +1036,7 @@ watch(
                             >
                                 <button
                                     type="button"
-                                    class="transition hover:underline"
+                                    class="inline-flex touch-target items-center transition hover:underline"
                                     style="color: var(--bm-accent)"
                                     @click="openTemplatePicker()"
                                 >
@@ -1049,7 +1049,7 @@ watch(
                                 <button
                                     v-if="appliedTemplate"
                                     type="button"
-                                    class="transition hover:underline"
+                                    class="inline-flex touch-target items-center transition hover:underline"
                                     style="color: var(--bm-error)"
                                     @click="removeTemplate"
                                 >

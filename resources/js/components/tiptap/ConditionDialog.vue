@@ -201,8 +201,14 @@ const apply = (): void => {
         :open="open"
         @update:open="(next: boolean) => emit('update:open', next)"
     >
-        <DialogContent class="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-            <DialogHeader>
+        <!--
+            A flex column: the header and the footer keep their size, and only
+            the body scrolls. Apply stays at the bottom of the dialog box.
+        -->
+        <DialogContent
+            class="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+        >
+            <DialogHeader class="shrink-0 px-6 pt-6 pb-4">
                 <DialogTitle>Who sees this section?</DialogTitle>
                 <DialogDescription>
                     Only the contacts that match see this section. The other
@@ -210,237 +216,254 @@ const apply = (): void => {
                 </DialogDescription>
             </DialogHeader>
 
-            <div v-if="!ready && error" class="space-y-2">
-                <p role="alert" class="text-sm text-destructive">
-                    {{ error }}
-                </p>
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    @click="loadAndStart"
-                >
-                    Try again
-                </Button>
-            </div>
-
-            <p
-                v-else-if="!ready"
-                role="status"
-                class="text-sm text-muted-foreground"
+            <div
+                data-slot="condition-dialog-body"
+                class="min-h-0 flex-1 overflow-y-auto px-6 pb-6"
             >
-                Loading the options…
-            </p>
-
-            <div v-else class="space-y-4">
-                <fieldset class="grid gap-2">
-                    <legend class="mb-1 text-sm font-medium">
-                        Show this section to
-                    </legend>
-                    <label class="flex items-center gap-2 text-sm">
-                        <input
-                            v-model="mode"
-                            type="radio"
-                            name="condition-who"
-                            value="filters"
-                        />
-                        Contacts that match filters
-                    </label>
-                    <label class="flex items-center gap-2 text-sm">
-                        <input
-                            v-model="mode"
-                            type="radio"
-                            name="condition-who"
-                            value="segment"
-                            :disabled="!canPickSegment"
-                        />
-                        Contacts in a segment{{
-                            canPickSegment ? '' : ' (none yet)'
-                        }}
-                    </label>
-                </fieldset>
-
-                <div v-if="mode === 'filters'" class="space-y-3">
-                    <fieldset
-                        v-for="(filter, index) in filters"
-                        :id="`condition-filter-${index}`"
-                        :key="rowKeys[index]"
-                        class="space-y-3 rounded-md border border-border p-4"
-                    >
-                        <legend class="float-left w-full text-sm font-medium">
-                            Filter {{ index + 1 }}
-                        </legend>
-                        <div
-                            class="clear-both grid gap-3 md:grid-cols-3 md:items-end"
-                        >
-                            <div v-if="index > 0" class="grid gap-1">
-                                <label
-                                    class="text-sm font-medium"
-                                    :for="`condition-connector-${index}`"
-                                    >Connector</label
-                                >
-                                <select
-                                    :id="`condition-connector-${index}`"
-                                    :value="filter.connector"
-                                    :class="FIELD_CLASS"
-                                    @change="
-                                        changeField(index, {
-                                            connector: (
-                                                $event.target as HTMLSelectElement
-                                            ).value as FilterConnector,
-                                        })
-                                    "
-                                >
-                                    <option
-                                        v-for="option in CONNECTOR_OPTIONS"
-                                        :key="option.value"
-                                        :value="option.value"
-                                    >
-                                        {{ option.label }}
-                                    </option>
-                                </select>
-                            </div>
-                            <div class="grid gap-1">
-                                <label
-                                    class="text-sm font-medium"
-                                    :for="`condition-category-${index}`"
-                                    >Category</label
-                                >
-                                <select
-                                    :id="`condition-category-${index}`"
-                                    :value="filter.category"
-                                    :class="FIELD_CLASS"
-                                    @change="
-                                        changeCategory(
-                                            index,
-                                            ($event.target as HTMLSelectElement)
-                                                .value as ConditionCategory,
-                                        )
-                                    "
-                                >
-                                    <option
-                                        v-for="category in CATEGORIES"
-                                        :key="category.value"
-                                        :value="category.value"
-                                        :disabled="!hasOptions(category.key)"
-                                    >
-                                        {{ category.label
-                                        }}{{
-                                            hasOptions(category.key)
-                                                ? ''
-                                                : ' (none yet)'
-                                        }}
-                                    </option>
-                                </select>
-                            </div>
-                            <div class="grid gap-1">
-                                <label
-                                    class="text-sm font-medium"
-                                    :for="`condition-mode-${index}`"
-                                    >Match mode</label
-                                >
-                                <select
-                                    :id="`condition-mode-${index}`"
-                                    :value="filter.mode"
-                                    :class="FIELD_CLASS"
-                                    @change="
-                                        changeField(index, {
-                                            mode: (
-                                                $event.target as HTMLSelectElement
-                                            ).value as FilterMode,
-                                        })
-                                    "
-                                >
-                                    <option
-                                        v-for="option in MODE_OPTIONS"
-                                        :key="option.value"
-                                        :value="option.value"
-                                    >
-                                        {{ option.label }}
-                                    </option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <AttributeFilterEditor
-                            v-if="filter.category === 'attributes'"
-                            :filter="filter"
-                            :index="index"
-                            :attribute-keys="options?.attribute_keys ?? []"
-                            :processing="false"
-                            @update:filter="(next) => (filters[index] = next)"
-                        />
-                        <ValueListFilterEditor
-                            v-else
-                            :filter="filter"
-                            :index="index"
-                            :processing="false"
-                            :tags="tagOptions"
-                            :lists="options?.lists ?? []"
-                            :topics="topicOptions"
-                            @update:filter="(next) => (filters[index] = next)"
-                        />
-
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            :aria-label="`Remove filter ${index + 1}`"
-                            @click="removeFilter(index)"
-                        >
-                            Remove filter
-                        </Button>
-                    </fieldset>
-
+                <div v-if="!ready && error" class="space-y-2">
+                    <p role="alert" class="text-sm text-destructive">
+                        {{ error }}
+                    </p>
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        id="condition-add-filter"
-                        :disabled="available.length === 0"
-                        @click="addFilter"
+                        @click="loadAndStart"
                     >
-                        Add filter
+                        Try again
                     </Button>
                 </div>
 
-                <div v-else class="grid gap-1">
-                    <label class="text-sm font-medium" for="condition-segment"
-                        >Segment</label
-                    >
-                    <select
-                        id="condition-segment"
-                        v-model.number="segmentId"
-                        :class="FIELD_CLASS"
-                    >
-                        <option :value="0" disabled>Select a segment</option>
-                        <option
-                            v-for="segment in options?.segments ?? []"
-                            :key="segment.id"
-                            :value="segment.id"
-                            :disabled="segment.archived"
-                        >
-                            {{ segment.name
-                            }}{{ segment.archived ? ' (archived)' : '' }}
-                        </option>
-                    </select>
-                </div>
+                <p
+                    v-else-if="!ready"
+                    role="status"
+                    class="text-sm text-muted-foreground"
+                >
+                    Loading the options…
+                </p>
 
-                <ConditionEmptyStates
-                    v-if="options"
-                    :options="options"
-                    :show-categories="mode === 'filters'"
-                />
+                <div v-else class="space-y-4">
+                    <fieldset class="grid gap-2">
+                        <legend class="mb-1 text-sm font-medium">
+                            Show this section to
+                        </legend>
+                        <label class="flex items-center gap-2 text-sm">
+                            <input
+                                v-model="mode"
+                                type="radio"
+                                name="condition-who"
+                                value="filters"
+                            />
+                            Contacts that match filters
+                        </label>
+                        <label class="flex items-center gap-2 text-sm">
+                            <input
+                                v-model="mode"
+                                type="radio"
+                                name="condition-who"
+                                value="segment"
+                                :disabled="!canPickSegment"
+                            />
+                            Contacts in a segment{{
+                                canPickSegment ? '' : ' (none yet)'
+                            }}
+                        </label>
+                    </fieldset>
+
+                    <div v-if="mode === 'filters'" class="space-y-3">
+                        <fieldset
+                            v-for="(filter, index) in filters"
+                            :id="`condition-filter-${index}`"
+                            :key="rowKeys[index]"
+                            class="space-y-3 rounded-md border border-border p-4"
+                        >
+                            <legend
+                                class="float-left w-full text-sm font-medium"
+                            >
+                                Filter {{ index + 1 }}
+                            </legend>
+                            <div
+                                class="clear-both grid gap-3 md:grid-cols-3 md:items-end"
+                            >
+                                <div v-if="index > 0" class="grid gap-1">
+                                    <label
+                                        class="text-sm font-medium"
+                                        :for="`condition-connector-${index}`"
+                                        >Connector</label
+                                    >
+                                    <select
+                                        :id="`condition-connector-${index}`"
+                                        :value="filter.connector"
+                                        :class="FIELD_CLASS"
+                                        @change="
+                                            changeField(index, {
+                                                connector: (
+                                                    $event.target as HTMLSelectElement
+                                                ).value as FilterConnector,
+                                            })
+                                        "
+                                    >
+                                        <option
+                                            v-for="option in CONNECTOR_OPTIONS"
+                                            :key="option.value"
+                                            :value="option.value"
+                                        >
+                                            {{ option.label }}
+                                        </option>
+                                    </select>
+                                </div>
+                                <div class="grid gap-1">
+                                    <label
+                                        class="text-sm font-medium"
+                                        :for="`condition-category-${index}`"
+                                        >Category</label
+                                    >
+                                    <select
+                                        :id="`condition-category-${index}`"
+                                        :value="filter.category"
+                                        :class="FIELD_CLASS"
+                                        @change="
+                                            changeCategory(
+                                                index,
+                                                (
+                                                    $event.target as HTMLSelectElement
+                                                ).value as ConditionCategory,
+                                            )
+                                        "
+                                    >
+                                        <option
+                                            v-for="category in CATEGORIES"
+                                            :key="category.value"
+                                            :value="category.value"
+                                            :disabled="
+                                                !hasOptions(category.key)
+                                            "
+                                        >
+                                            {{ category.label
+                                            }}{{
+                                                hasOptions(category.key)
+                                                    ? ''
+                                                    : ' (none yet)'
+                                            }}
+                                        </option>
+                                    </select>
+                                </div>
+                                <div class="grid gap-1">
+                                    <label
+                                        class="text-sm font-medium"
+                                        :for="`condition-mode-${index}`"
+                                        >Match mode</label
+                                    >
+                                    <select
+                                        :id="`condition-mode-${index}`"
+                                        :value="filter.mode"
+                                        :class="FIELD_CLASS"
+                                        @change="
+                                            changeField(index, {
+                                                mode: (
+                                                    $event.target as HTMLSelectElement
+                                                ).value as FilterMode,
+                                            })
+                                        "
+                                    >
+                                        <option
+                                            v-for="option in MODE_OPTIONS"
+                                            :key="option.value"
+                                            :value="option.value"
+                                        >
+                                            {{ option.label }}
+                                        </option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <AttributeFilterEditor
+                                v-if="filter.category === 'attributes'"
+                                :filter="filter"
+                                :index="index"
+                                :attribute-keys="options?.attribute_keys ?? []"
+                                :processing="false"
+                                @update:filter="
+                                    (next) => (filters[index] = next)
+                                "
+                            />
+                            <ValueListFilterEditor
+                                v-else
+                                :filter="filter"
+                                :index="index"
+                                :processing="false"
+                                :tags="tagOptions"
+                                :lists="options?.lists ?? []"
+                                :topics="topicOptions"
+                                @update:filter="
+                                    (next) => (filters[index] = next)
+                                "
+                            />
+
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                :aria-label="`Remove filter ${index + 1}`"
+                                @click="removeFilter(index)"
+                            >
+                                Remove filter
+                            </Button>
+                        </fieldset>
+
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            id="condition-add-filter"
+                            :disabled="available.length === 0"
+                            @click="addFilter"
+                        >
+                            Add filter
+                        </Button>
+                    </div>
+
+                    <div v-else class="grid gap-1">
+                        <label
+                            class="text-sm font-medium"
+                            for="condition-segment"
+                            >Segment</label
+                        >
+                        <select
+                            id="condition-segment"
+                            v-model.number="segmentId"
+                            :class="FIELD_CLASS"
+                        >
+                            <option :value="0" disabled>
+                                Select a segment
+                            </option>
+                            <option
+                                v-for="segment in options?.segments ?? []"
+                                :key="segment.id"
+                                :value="segment.id"
+                                :disabled="segment.archived"
+                            >
+                                {{ segment.name
+                                }}{{ segment.archived ? ' (archived)' : '' }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <ConditionEmptyStates
+                        v-if="options"
+                        :options="options"
+                        :show-categories="mode === 'filters'"
+                    />
+                </div>
             </div>
 
-            <!-- The footer stays in view when the content scrolls, so Apply stays reachable. -->
             <DialogFooter
-                class="sticky bottom-0 -mx-6 -mb-6 items-center gap-2 border-t border-border bg-background px-6 py-4"
+                class="shrink-0 flex-row flex-wrap items-center justify-end gap-2 border-t border-border bg-background px-6 py-4"
             >
                 <p
                     v-if="ready && reason"
                     id="condition-dialog-reason"
-                    class="text-sm text-muted-foreground sm:mr-auto"
+                    class="w-full text-sm text-muted-foreground sm:mr-auto sm:w-auto"
                 >
                     {{ reason }}
                 </p>

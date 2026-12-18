@@ -271,24 +271,64 @@ describe('ConditionDialog', () => {
         expect(document.activeElement).toBe(button('Add filter'));
     });
 
-    // QA-mobile-6: at 360 x 440 Apply was below the fold.
-    it('keeps Apply and Cancel in a footer that stays at the bottom', async () => {
+    /*
+     * QA-mobile-6: at 360 x 440 Apply was below the fold. QA S-11b: a sticky
+     * footer floated in the middle of the dialog, with filters below it.
+     */
+    it('keeps Apply and Cancel in a footer at the bottom of the dialog box, and only the body scrolls', async () => {
         await render();
 
-        const footer = body().querySelector<HTMLElement>(
-            '[data-slot="dialog-footer"]',
-        )!;
         const content = body().querySelector<HTMLElement>(
             '[data-slot="dialog-content"]',
         )!;
+        const header = content.querySelector<HTMLElement>(
+            '[data-slot="dialog-header"]',
+        )!;
+        const scroller = content.querySelector<HTMLElement>(
+            '[data-slot="condition-dialog-body"]',
+        )!;
+        const footer = content.querySelector<HTMLElement>(
+            '[data-slot="dialog-footer"]',
+        )!;
+        const classes = (element: HTMLElement): string[] => [
+            ...element.classList,
+        ];
+
+        // A flex column: header, body, footer, in this order.
+        expect(classes(content)).toEqual(
+            expect.arrayContaining([
+                'flex',
+                'flex-col',
+                'max-h-[90dvh]',
+                'overflow-hidden',
+                'p-0',
+            ]),
+        );
+        expect(classes(content)).not.toContain('grid');
+        expect(classes(content)).not.toContain('overflow-y-auto');
+        const sections = [...content.children].filter(
+            (element) => element.getAttribute('data-slot') !== 'dialog-close',
+        );
+        expect(sections).toEqual([header, scroller, footer]);
+
+        // Only the body scrolls. The header and the footer keep their size.
+        expect(classes(scroller)).toEqual(
+            expect.arrayContaining(['min-h-0', 'flex-1', 'overflow-y-auto']),
+        );
+        expect(classes(header)).toContain('shrink-0');
+        expect(classes(footer)).toContain('shrink-0');
+        expect(classes(footer)).not.toContain('sticky');
+        expect(footer.className).not.toMatch(/(^|\s)-m[xb]-/);
+        // Cancel and Apply share one row on a phone too, so the body keeps its space.
+        expect(classes(footer)).toEqual(
+            expect.arrayContaining(['flex-row', 'flex-wrap', 'justify-end']),
+        );
+        expect(classes(footer)).not.toContain('flex-col-reverse');
+        expect(scroller.querySelector('#condition-add-filter')).not.toBeNull();
 
         expect(footer.contains(button('Apply'))).toBe(true);
         expect(footer.contains(button('Cancel'))).toBe(true);
-        expect(footer.className).toContain('sticky');
-        expect(footer.className).toContain('bottom-0');
-        expect(footer.className).toContain('bg-background');
-        expect(content.className).toContain('overflow-y-auto');
-        expect(content.className).toContain('max-h-[90dvh]');
+        expect(classes(footer)).toContain('bg-background');
     });
 
     // QA-a11y-7a: a plain "Remove" read like a remove of the whole condition.
