@@ -2653,7 +2653,7 @@
                         "$ref": "#/components/responses/AuthenticationException"
                     },
                     "422": {
-                        "description": "The newsletter has no sender (`email_identity_id`). Or the content did not render because of a Liquid error, or SES did not accept the email (`send`).",
+                        "description": "The newsletter has no sender (`email_identity_id`). The content did not render because of a Liquid error. SES did not accept the email (`send`).",
                         "content": {
                             "application/json": {
                                 "schema": {
