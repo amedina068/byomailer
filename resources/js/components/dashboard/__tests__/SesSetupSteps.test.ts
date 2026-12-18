@@ -1,12 +1,17 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent } from 'vue';
+
+const page = vi.hoisted(() => ({
+    props: { auth: { user: { role: 'admin' } } },
+}));
 
 vi.mock('@inertiajs/vue3', () => ({
     Link: defineComponent({
         props: ['href'],
         template: '<a :href="href"><slot /></a>',
     }),
+    usePage: () => page,
 }));
 
 import SesSetupSteps from '@/components/dashboard/SesSetupSteps.vue';
@@ -38,6 +43,10 @@ const step = (wrapper: ReturnType<typeof mountSteps>, id: string) =>
     wrapper.get(`[data-step="${id}"]`);
 
 describe('Dashboard SES setup steps', () => {
+    beforeEach(() => {
+        page.props.auth.user = { role: 'admin' };
+    });
+
     it('shows the SES steps in order on a new instance, the event queue first', () => {
         const wrapper = mountSteps();
         const titles = wrapper
@@ -180,5 +189,61 @@ describe('Dashboard SES setup steps', () => {
         });
 
         expect(wrapper.find('[data-step]').exists()).toBe(false);
+    });
+
+    describe.each(['editor', 'viewer'])('for a %s', (role) => {
+        beforeEach(() => {
+            page.props.auth.user = { role };
+        });
+
+        it('tells the user to ask an admin to connect AWS, with no link', () => {
+            const wrapper = mountSteps(queueReady);
+
+            expect(step(wrapper, 'aws').attributes('data-state')).toBe(
+                'current',
+            );
+            expect(step(wrapper, 'aws').find('a').exists()).toBe(false);
+            expect(step(wrapper, 'aws').text()).toContain(
+                'Ask an admin of the account to connect AWS.',
+            );
+        });
+
+        it('tells the user to ask an admin to verify a domain, with no link', () => {
+            const wrapper = mountSteps({
+                ...queueReady,
+                hasCredentials: true,
+            });
+
+            expect(step(wrapper, 'identity').attributes('data-state')).toBe(
+                'current',
+            );
+            expect(step(wrapper, 'identity').find('a').exists()).toBe(false);
+            expect(step(wrapper, 'identity').text()).toContain(
+                'Ask an admin of the account to verify a sending domain.',
+            );
+        });
+
+        it('shows no link to an email identity that waits for DNS', () => {
+            const wrapper = mountSteps({
+                ...queueReady,
+                hasCredentials: true,
+                pendingIdentityId: 42,
+            });
+
+            expect(step(wrapper, 'identity').find('a').exists()).toBe(false);
+        });
+
+        it('still links to the production access guide', () => {
+            const wrapper = mountSteps({
+                ...queueReady,
+                hasCredentials: true,
+                hasVerifiedIdentity: true,
+                sandbox: true,
+            });
+
+            expect(step(wrapper, 'sandbox').get('a').attributes('href')).toBe(
+                '/documentation/guides/request-production-access',
+            );
+        });
     });
 });

@@ -10,11 +10,13 @@ import { computed, ref } from 'vue';
 
 import { Button } from '@/components/ui/button';
 import Progress from '@/components/ui/progress/Progress.vue';
+import { useIsAdmin } from '@/composables/useIsAdmin';
 import { useOnboardingChecklist } from '@/composables/useOnboardingChecklist';
 
 const { checklist, isVisible, hideGuide } = useOnboardingChecklist();
 const isOpen = ref(false);
 const isHiding = ref(false);
+const isAdmin = useIsAdmin();
 
 /** The dashboard card counts "SES steps". This guide counts "setup tasks". */
 const countLabel = computed(() =>
@@ -93,6 +95,7 @@ function hide(): void {
                     <div
                         v-for="(step, index) in checklist.steps"
                         :key="step.key"
+                        :data-step="step.key"
                         class="group relative"
                     >
                         <div
@@ -109,6 +112,25 @@ function hide(): void {
                             </span>
                             <span class="text-muted-foreground line-through">
                                 {{ step.label }}
+                            </span>
+                        </div>
+
+                        <div
+                            v-else-if="step.adminOnly && !isAdmin"
+                            class="flex items-start gap-3 rounded-lg px-3 py-2.5 text-sm"
+                        >
+                            <span
+                                class="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-border font-mono text-xs font-medium text-muted-foreground"
+                            >
+                                {{ index + 1 }}
+                            </span>
+                            <span class="flex flex-col">
+                                <span class="font-medium text-foreground">
+                                    {{ step.label }}
+                                </span>
+                                <span class="text-xs text-muted-foreground">
+                                    Ask an admin of the account to do this step.
+                                </span>
                             </span>
                         </div>
 

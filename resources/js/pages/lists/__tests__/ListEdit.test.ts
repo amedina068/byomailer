@@ -1,9 +1,9 @@
 import { mount } from '@vue/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent } from 'vue';
 
-const { auth } = vi.hoisted(() => ({
-    auth: { user: { role: 'editor' } },
+const page = vi.hoisted(() => ({
+    props: { auth: { user: { role: 'admin' } } },
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -12,7 +12,7 @@ vi.mock('@inertiajs/vue3', () => ({
     }),
     Head: defineComponent({ template: '<span />' }),
     Link: defineComponent({ template: '<a><slot /></a>' }),
-    usePage: () => ({ props: { auth } }),
+    usePage: () => page,
 }));
 vi.mock('@/layouts/AppLayout.vue', () => ({
     default: defineComponent({ template: '<main><slot /></main>' }),
@@ -41,6 +41,32 @@ const mountListEdit = (optInEnabled: boolean) =>
     });
 
 describe('List edit page', () => {
+    beforeEach(() => {
+        page.props.auth.user = { role: 'admin' };
+    });
+
+    it('links an admin with no email identity to the add wizard', () => {
+        const wrapper = mountListEdit(true);
+        const link = wrapper.get('a[href="/settings/identities/create"]');
+
+        expect(link.text()).toBe('Add an email identity');
+    });
+
+    it.each(['editor', 'viewer'])(
+        'tells a %s with no email identity to ask an admin, with no link',
+        (role) => {
+            page.props.auth.user = { role };
+            const wrapper = mountListEdit(true);
+
+            expect(
+                wrapper.find('a[href="/settings/identities/create"]').exists(),
+            ).toBe(false);
+            expect(wrapper.text()).toContain(
+                'Ask an admin of the account to add an email identity.',
+            );
+        },
+    );
+
     it('says that each new member of an opt-in list must confirm', () => {
         const wrapper = mount(ListEdit, {
             props: {
@@ -100,7 +126,7 @@ describe('List edit page', () => {
     });
 
     it('disables the save button for a viewer', () => {
-        auth.user.role = 'viewer';
+        page.props.auth.user = { role: 'viewer' };
 
         expect(
             mountListEdit(true)
@@ -110,14 +136,12 @@ describe('List edit page', () => {
     });
 
     it('keeps the save button enabled for an editor', () => {
+        page.props.auth.user = { role: 'editor' };
+
         expect(
             mountListEdit(true)
                 .get('button[type="submit"]')
                 .attributes('disabled'),
         ).toBeUndefined();
     });
-});
-
-afterEach(() => {
-    auth.user.role = 'editor';
 });

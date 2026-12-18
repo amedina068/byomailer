@@ -37,6 +37,8 @@ export interface OnboardingChecklistStep {
     label: string;
     completed: boolean;
     href: string;
+    /** The page of the step answers 403 to an Editor or a Viewer. */
+    adminOnly: boolean;
 }
 
 export interface OnboardingChecklist {

@@ -4,6 +4,7 @@ import { PhArrowSquareOut, PhCheck } from '@phosphor-icons/vue';
 import { computed } from 'vue';
 
 import { Button } from '@/components/ui/button';
+import { useIsAdmin } from '@/composables/useIsAdmin';
 import {
     gettingStarted,
     requestProductionAccess,
@@ -25,6 +26,8 @@ const props = defineProps<{
     /** Only the owner can set the SQS settings of the instance. */
     canConfigureEvents: boolean;
 }>();
+
+const isAdmin = useIsAdmin();
 
 const SES_EVENTS_DOCS = 'https://byomailer.com/docs/self-hosting/ses-events';
 
@@ -70,40 +73,52 @@ const eventQueueStep = (): Step | null => {
     };
 };
 
+/** The identity pages are admin-only. They answer 403 to an Editor or a Viewer. */
+const identityAction = (): Step['action'] => {
+    if (!isAdmin.value) {
+        return null;
+    }
+
+    return props.pendingIdentityId
+        ? {
+              label: 'Finish the DNS setup',
+              href: identityShow({ emailIdentity: props.pendingIdentityId })
+                  .url,
+              external: false,
+          }
+        : {
+              label: 'Add a domain',
+              href: identityCreate().url,
+              external: false,
+          };
+};
+
 const steps = computed<Step[]>(() => {
     const queue = eventQueueStep();
     const list: Step[] = [
         {
             id: 'aws',
             title: 'Connect your AWS account',
-            description:
-                'An IAM user is an AWS login for an app. Create one with the BYOMailer policy. Then enter its access key and the SES region.',
+            description: isAdmin.value
+                ? 'An IAM user is an AWS login for an app. Create one with the BYOMailer policy. Then enter its access key and the SES region.'
+                : 'Ask an admin of the account to connect AWS.',
             done: props.hasCredentials,
-            action: {
-                label: 'Connect AWS',
-                href: onboardingAws().url,
-                external: false,
-            },
+            action: isAdmin.value
+                ? {
+                      label: 'Connect AWS',
+                      href: onboardingAws().url,
+                      external: false,
+                  }
+                : null,
         },
         {
             id: 'identity',
             title: 'Verify a sending domain',
-            description:
-                'Add the domain that you send from. Then publish the DNS records that BYOMailer shows.',
+            description: isAdmin.value
+                ? 'Add the domain that you send from. Then publish the DNS records that BYOMailer shows.'
+                : 'Ask an admin of the account to verify a sending domain.',
             done: props.hasVerifiedIdentity,
-            action: props.pendingIdentityId
-                ? {
-                      label: 'Finish the DNS setup',
-                      href: identityShow({
-                          emailIdentity: props.pendingIdentityId,
-                      }).url,
-                      external: false,
-                  }
-                : {
-                      label: 'Add a domain',
-                      href: identityCreate().url,
-                      external: false,
-                  },
+            action: identityAction(),
         },
         {
             id: 'sandbox',

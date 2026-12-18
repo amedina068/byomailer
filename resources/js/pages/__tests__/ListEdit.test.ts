@@ -9,7 +9,7 @@ vi.mock('@inertiajs/vue3', () => ({
         template:
             '<form><slot :errors="{}" :processing="false" :recently-successful="false" /></form>',
     }),
-    usePage: () => ({ props: { auth: { user: { role: 'editor' } } } }),
+    usePage: () => ({ props: { auth: { user: { role: 'admin' } } } }),
 }));
 vi.mock('@/layouts/AppLayout.vue', () => ({
     default: defineComponent({ template: '<main><slot /></main>' }),

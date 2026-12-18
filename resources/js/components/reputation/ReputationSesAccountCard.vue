@@ -4,6 +4,7 @@ import { computed } from 'vue';
 
 import { index as credentialsIndex } from '@/actions/App/Http/Controllers/Settings/EmailCredentialController';
 import { useDateFormat } from '@/composables/useDateFormat';
+import { useIsAdmin } from '@/composables/useIsAdmin';
 import { useSesAccountStatus } from '@/composables/useSesAccountStatus';
 
 export type SesCredential = Record<
@@ -16,6 +17,8 @@ export type SesCredential = Record<
 };
 
 const props = defineProps<{ credential: SesCredential | null }>();
+
+const isAdmin = useIsAdmin();
 
 const mono = 'font-(family-name:--bm-font-mono)';
 const link = 'font-medium text-(--bm-text-1) underline underline-offset-4';
@@ -91,8 +94,11 @@ const facts = computed(() => {
         </div>
         <p v-if="!credential" class="p-4">
             Connect your AWS credentials to see your SES account status.
-            <Link :href="credentialsIndex().url" :class="link"
+            <Link v-if="isAdmin" :href="credentialsIndex().url" :class="link"
                 >Go to email credentials</Link
+            >
+            <template v-else
+                >Ask an admin of the account to connect AWS.</template
             >
         </p>
         <div v-else class="flex flex-col gap-4 p-4">
