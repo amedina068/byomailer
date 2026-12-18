@@ -85,6 +85,20 @@ class InstanceAdminToolsTest extends TestCase
         return json_decode($raw['result']['content'][0]['text'], true);
     }
 
+    /**
+     * Point storage_path() to an empty folder of this test only. The parallel
+     * workers all write to storage/logs/laravel.log, so a test that reads the
+     * shared log can see the error lines of another test.
+     */
+    private function useOwnLogFolder(): void
+    {
+        $storage = sys_get_temp_dir().'/byomailer-test-storage-'.Str::uuid();
+        File::ensureDirectoryExists($storage.'/logs');
+        $this->app->useStoragePath($storage);
+
+        $this->beforeApplicationDestroyed(fn () => File::deleteDirectory($storage));
+    }
+
     private function isError(TestResponse $response): bool
     {
         return (fn () => $this->response->toArray())->call($response)['result']['isError'];
@@ -245,16 +259,12 @@ class InstanceAdminToolsTest extends TestCase
 
     public function test_read_recent_errors_redacts_secrets(): void
     {
-        $log = storage_path('logs/laravel.log');
-        $before = File::exists($log) ? File::get($log) : null;
-        File::put($log, '['.now()->format('Y-m-d H:i:s')."] testing.ERROR: SES failed with secret=abc123secret and Bearer 1|abcdefghijklmnopqrstuvwxyz\n");
+        $this->useOwnLogFolder();
+        File::put(storage_path('logs/laravel.log'), '['.now()->format('Y-m-d H:i:s')."] testing.ERROR: SES failed with secret=abc123secret and Bearer 1|abcdefghijklmnopqrstuvwxyz\n");
 
-        try {
-            $data = $this->payload(InstanceAdminServer::tool(ReadRecentErrorsTool::class));
-        } finally {
-            $before === null ? File::delete($log) : File::put($log, $before);
-        }
+        $data = $this->payload(InstanceAdminServer::tool(ReadRecentErrorsTool::class));
 
+        $this->assertSame('laravel.log', $data['file']);
         $this->assertCount(1, $data['entries']);
         $this->assertStringNotContainsString('abc123secret', $data['entries'][0]['message']);
         $this->assertStringNotContainsString('abcdefghijklmnopqrstuvwxyz', $data['entries'][0]['message']);
