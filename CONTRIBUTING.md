@@ -198,6 +198,16 @@ The commands of these steps ship with this release. This release changes who an 
 5. Fix each listed record. For an audience line, open the segment, sequence or newsletter and fix the filter. For a message line, do what the line says.
 6. Start the queue workers and the scheduler.
 
+If you run the one-container image, the queue worker and the scheduler start with the container. Run the checks first in a one-off container of the new image, before you replace the running container. Give it the same `/data` volume and the same `-e` options as the running container. Skip the image entrypoint, so that no worker, scheduler or migration starts:
+
+```bash
+docker pull ghcr.io/amedina068/byomailer
+docker run --rm --entrypoint php -v byomailer:/data ghcr.io/amedina068/byomailer /var/www/html/artisan audience-filters:check
+docker run --rm --entrypoint php -v byomailer:/data ghcr.io/amedina068/byomailer /var/www/html/artisan messages:liquid-check
+```
+
+Fix each listed record. Then replace the running container as the Upgrade section of the README shows.
+
 The two commands change nothing. There is no migration and no new setting.
 
 A stored audience filter that BYOMailer cannot read in full now reaches nobody, not every contact. This applies to empty or unusable values, a broken date, and a missing or foreign segment. A newsletter send with a missing or foreign segment stops and is marked failed. Other such filters reach no contact. A live sequence with such a filter exits its contacts.
