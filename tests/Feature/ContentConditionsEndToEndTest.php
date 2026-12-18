@@ -179,8 +179,8 @@ class ContentConditionsEndToEndTest extends TestCase
     }
 
     /**
-     * The HTML that the editor writes. The Vitest of S16 also drops the
-     * newline at the end of the file.
+     * The HTML that the editor writes. The Vitest test of the editor also
+     * drops the newline at the end of the file.
      */
     private static function fixture(): string
     {
