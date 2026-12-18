@@ -53,7 +53,7 @@ class SequenceStepScheduler
                 return;
             }
 
-            $filters = $sequence->effectiveFilters();
+            $filters = $sequence->audienceFilters();
 
             if (! empty($filters) && ! $this->contactFilterService->contactMatchesFilters($contact, $filters)) {
                 $this->exitSequence($contact, $sequence);
@@ -103,7 +103,7 @@ class SequenceStepScheduler
             return;
         }
 
-        $filters = $currentStep->sequence->effectiveFilters();
+        $filters = $currentStep->sequence->audienceFilters();
 
         if (! empty($filters) && ! $this->contactFilterService->contactMatchesFilters($contact, $filters)) {
             $this->exitSequence($contact, $currentStep->sequence);
