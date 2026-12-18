@@ -50,6 +50,7 @@ For the visual rules of the dashboard, read [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)
 | **TestMail** | A test send of a newsletter or a step to the inbox of a user. |
 | **Automation** | A rule: when a condition occurs, do one or more actions. |
 | **VisualAutomation** | A workflow graph with trigger, action, delay and condition nodes. Each contact in it has a **VisualAutomationEnrollment** and one **VisualAutomationContactStep** for each node. |
+| **VisualAutomationEmail** | The email of one `send_email` node. The subject, the sender and the body are in its **Message** (`messageable`), not in the workflow JSON. |
 | **BlacklistedEmail** | An address that BYOMailer does not send to, for example after a hard bounce or a complaint. |
 | **ContactImport** | A CSV or spreadsheet import into a list, processed in a job batch. |
 | **EmailLog** | A log row of one SES call or one SES event. |
@@ -185,6 +186,7 @@ automations: id, client_id (FK), user_id (FK), name, type, condition (JSON), act
 visual_automations: id, client_id (FK), user_id (FK), name, status, workflow (JSON), reentry, reentry_wait_days
 visual_automation_enrollments: id, visual_automation_id (FK), contact_id (FK), active_contact_id, status, enrolled_at, completed_at
 visual_automation_contact_steps: id, enrollment_id (FK), node_id, status, wait_until, next_check_at, processed_at
+visual_automation_emails: id, client_id (FK), visual_automation_id (FK), node_id (unique for each automation)
 ```
 
 ### Integrations
@@ -288,6 +290,8 @@ An action is a small class with one public method, for example `CreateMailList`,
 | `AutomationRunner`, `AutomationStatusService` | Run the actions of an automation for one contact. Switch automations on and off. |
 | `VisualAutomationEngine` | Enrolls contacts and processes the nodes of a visual automation. |
 | `VisualAutomationActions` | Runs the `webhook`, `set_attribute` and `remove_from_sequence` actions of a visual automation for one contact. |
+| `VisualAutomationEmailSender` | Sends the email of a `send_email` node to one contact, with the sequence send rules and a fixed failure reason. |
+| `VisualAutomationEmailStats` | Counts the sent, delivered, opened, clicked, bounced, unsubscribed and failed contacts of each `send_email` node. |
 | `VisualAutomationConditionEvaluator` | Evaluates the engagement, attribute, segment and random split conditions of a visual automation. |
 | `VisualAutomationStatusService` | Switches visual automations on and off. Before activation, it checks the stored workflow again under a row lock. |
 | `ContactFilterService`, `FilterPreparationService` | Apply the stored audience filters to a contact query. An unknown filter value matches no contact. |
@@ -331,6 +335,7 @@ Laravel finds the listeners in `app/Listeners`. The listeners run the automation
 | `AutomationDefinition` | The validation of the automation conditions and actions. The dashboard and the MCP tools share it. |
 | `VisualAutomationWorkflowValidator` | The graph, value and record rules of a visual automation workflow. The save request and the activation share it. |
 | `VisualAutomationConditionRules` | The field rules of the engagement, attribute and random split conditions. `conditionRules.ts` copies them for the browser check. |
+| `VisualAutomationEmailRules` | The save and activation rules of the `send_email` node. `emailNode.ts` copies the activation rules for a hint on the node card. |
 | `ContentVariables`, `DetectsTemplateVariables`, `ReplacesTemplateVariables`, `ReplacesBlockVariables` | The `{{ variable }}` placeholders and the blocks in email content. |
 | `ContentSlot`, `DefaultTemplateContent` | The `{{ content }}` slot of an email template, and the default template. |
 | `HtmlToText`, `Preheader`, `QueryStringJoiner` | The plain-text part, the preview text and the links that follow a placeholder. |
@@ -484,7 +489,7 @@ A trigger starts on a list, tag or sequence event. Four more trigger types exist
 
 The engine enrolls a contact only in a live automation of the same client, and only when the contact is subscribed. One run processes the pending steps until a delay, a sequence wait, or the end of the workflow stops it. A delay step waits until `wait_until`. An `add_sequence` step waits until the contact finishes the sequence. The `ContactSequenceFinished` listener advances that step at once. As a safety net, the cron polls the step again after `next_check_at`, one hour later plus a random delay of up to 10 minutes. If the node names no sequence, the step advances. If the tag, list, or sequence of an action no longer exists, the engine skips the action and continues the workflow. The engine also limits a delay to one year, because an old workflow can hold a longer delay. Before a worker runs a pending step, it moves the step to `processing` in one UPDATE. Two workers on the same enrollment then cannot run the same step two times. If the step fails, it goes back to `pending`. If a worker dies while a step is in `processing`, the next cron run after 15 minutes sets the step back to `pending`.
 
-A visual automation workflow has 1 to 5 triggers and at most 200 nodes and 200 edges. Each node has at most one incoming edge, and the graph has no cycle, because the engine does not join two paths. An edge from a condition starts at its `yes` or `no` branch. Each action and condition points to a tag, a list, a topic, a sequence, a segment or another visual automation of the account. The `unsubscribe_contact`, `exit_automation`, `webhook` and `set_attribute` actions, the `attribute` condition and the `random_split` condition have no value. For `opened_email` and `clicked_email`, the sequence is optional. A trigger with no value starts for each record. A delay is one year at most. A live visual automation cannot be saved. Pause it first. The activation checks the stored workflow again: the same rules, a first step after each trigger, and live target sequences. A tag, a list or a topic that an automation uses cannot be deleted. A visual automation that another visual automation starts cannot be deleted. The REST API delete answers 422 with that refusal. The dashboard, the REST API (`/api/v1/visual-automations`) and the MCP tools save with the same rules and change the status through `VisualAutomationStatusService`. They also read and write `reentry` and `reentry_wait_days`. A field that a request does not send keeps its stored value. On an update, the id of the automation stops a `start_automation` step that starts its own automation. `enrollments_count` and the MCP `enrolled_count` count distinct contacts, because re-entry gives a contact more than one enrollment.
+A visual automation workflow has 1 to 5 triggers and at most 200 nodes and 200 edges. Each node has at most one incoming edge, and the graph has no cycle, because the engine does not join two paths. An edge from a condition starts at its `yes` or `no` branch. Each action and condition points to a tag, a list, a topic, a sequence, a segment or another visual automation of the account. The `unsubscribe_contact`, `exit_automation`, `webhook` and `set_attribute` actions, the `attribute` condition and the `random_split` condition have no value. A `send_email` action points to its email. A draft can have no email yet, and the activation needs it. For `opened_email` and `clicked_email`, the sequence is optional. A trigger with no value starts for each record. A delay is one year at most. A live visual automation cannot be saved. Pause it first. The activation checks the stored workflow again: the same rules, a first step after each trigger, and live target sequences. A tag, a list or a topic that an automation uses cannot be deleted. A visual automation that another visual automation starts cannot be deleted. The REST API delete answers 422 with that refusal. The dashboard, the REST API (`/api/v1/visual-automations`) and the MCP tools save with the same rules and change the status through `VisualAutomationStatusService`. They also read and write `reentry` and `reentry_wait_days`. A field that a request does not send keeps its stored value. On an update, the id of the automation stops a `start_automation` step that starts its own automation. `enrollments_count` and the MCP `enrolled_count` count distinct contacts, because re-entry gives a contact more than one enrollment.
 
 The actions of a visual automation:
 
@@ -494,6 +499,24 @@ The actions of a visual automation:
 - `exit_automation` ends the enrollment at once. The open steps of the enrollment become `skipped`.
 - `start_automation` enrolls the contact in another visual automation of the same client (`value`). A step cannot start its own automation. If the target is not live, the engine skips the step and logs a warning. The re-entry setting of the target decides if an earlier enrollment stops the new one. If the contact entered the target in the last 10 minutes (`VisualAutomationEngine::START_AUTOMATION_GUARD_MINUTES`), the engine skips the step and logs a warning. Re-entry `after_exit` with no wait lets a contact enter again at once, so this guard stops two automations that start each other. A loop with waits of more than 10 minutes in total repeats at the speed of its waits.
 - `unsubscribe_contact` unsubscribes the contact and ends the enrollment.
+- `send_email` sends one email to the contact. See "The send_email action" below.
+
+### The send_email action
+
+The email of a `send_email` node is a **VisualAutomationEmail** with a **Message**. The node keeps the id of the email in `value`. The email belongs to one client, one automation and one node (`node_id`). A save refuses an email of another client, another automation or another node. A new automation has no id, so its `send_email` nodes cannot have an email until the first save. The dashboard (`PUT /visual-automations/{id}/emails/{nodeId}`), the REST API (`PUT /api/v1/visual-automations/{id}/emails/{nodeId}`) and the MCP tool `save-visual-automation-email` create or change the email through `SaveVisualAutomationEmail`. That action locks the automation row and refuses a live automation, like a save of the workflow. Before the automation goes live, `VisualAutomationEmailRules` needs an email, a subject, content and a verified sender of the client. A live automation keeps its sender: `EmailIdentityUsage` refuses the delete of the identity. The delete of an automation also deletes the messages of its emails.
+
+`VisualAutomationEmailSender` sends the email. The mail row (`contact_mails`) has the contact step as its mailable (`mailable_type` is `VisualAutomationContactStep`) and the message of the email as `message_id`. The unique index on `(contact_id, mailable_type, mailable_id)` allows one mail for each enrollment and node. A step that runs again finds its row and does not send a second email. A contact that enters again gets a new enrollment and new steps, so it gets the email again.
+
+The send uses the rules of a sequence mail. `EmailSendingGate::evaluate()`, the suppression list, the unsubscribe and sunset checks and the SES send permission can stop it. `UserMailerFactory::mailerFor()` sends `NewsletterMail` through the SES account of the owner of the automation. The mailable adds `unsubscribe_url`, `preferences_url` and the one-click `List-Unsubscribe` header on the custom link domain of the sender. A limiter keeps the automation emails of one user under the SES max send rate.
+
+The outcome of the step:
+
+- Sent: the step is complete, and the workflow continues.
+- Failed: the mail row is `failed` with a fixed `failure_reason`, and the enrollment ends. A failed sequence mail also stops the sequence for the contact. The reasons are the gate reasons, `blacklisted`, `unsubscribed`, `sunset`, `ses_permission_missing`, `message_rejected`, `send_interrupted` and `send_failed`. The log has the detail of the error.
+- No email: the node has no email, message or sender. The engine skips the step with a warning, and the workflow continues.
+- Temporary problem: SES throttling, an SES server error, a connection error or the send limiter. The mail row stays `pending`, and the step waits `VisualAutomationEngine::EMAIL_RETRY_MINUTES`. Then the step is pending again and sends.
+
+The sender writes `reserved_at` on the mail row before the SES call. If a worker stops during the call, the row keeps the mark. When the stale step runs again, the sender does not send again, because SES can have accepted the first email. The row then fails with `send_interrupted`. The SES events find the row by `contact_mail_uuid`, like the other mails. `VisualAutomationEmailStats` counts distinct contacts for each node from the timestamp columns of the rows. The builder shows the numbers on the node card, and the report of the automation shows a table of the email steps. `GET /api/v1/visual-automations/{id}/emails` and the MCP tool `visual-automation-emails` return them too.
 
 A condition sends each contact to its `yes` or its `no` branch. The membership conditions check a tag, a list, a topic or a sequence. `VisualAutomationConditionEvaluator` evaluates the other conditions:
 
@@ -536,7 +559,7 @@ The dashboard pages are Inertia pages in `resources/js/pages`. Wayfinder makes t
 
 ### REST API (`routes/api.php`, under `/api/v1`)
 
-Each route takes a Sanctum token (`auth:sanctum`), `EnforceAccessLevel` and the `api` rate limiter (`API_RATE_LIMIT` requests each minute, default 300). The resources are contacts, tags, lists, list contacts, topics, blocks, email identities (read only), email templates (read only), newsletters, email logs, projects, sequences (read, stats, variables, step filters), webhook endpoints and visual automations (create, read, update, delete and status).
+Each route takes a Sanctum token (`auth:sanctum`), `EnforceAccessLevel` and the `api` rate limiter (`API_RATE_LIMIT` requests each minute, default 300). The resources are contacts, tags, lists, list contacts, topics, blocks, email identities (read only), email templates (read only), newsletters, email logs, projects, sequences (read, stats, variables, step filters), webhook endpoints and visual automations (create, read, update, delete, status, and the emails of the `send_email` steps).
 
 A request to `/api/<path>` without `v1` gets a 308 redirect to `/api/v1/<path>`. The API and the MCP server always answer errors with JSON. A missing record gets a 404 that names the record, for example "No list with ID 5 exists in this account."
 
