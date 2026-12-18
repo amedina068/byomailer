@@ -342,4 +342,104 @@ export const visualAutomationTools: McpTool[] = [
             message: 'Visual automation #9 activated.',
         },
     },
+    {
+        id: 'tool-visual-automation-emails',
+        name: 'visual-automation-emails',
+        description:
+            'Show the send_email steps of one visual automation, in workflow order, with the subject and the numbers of each step, and the content and the sender of each email. Each number counts distinct contacts.',
+        arguments: [idArgument],
+        returns: [
+            {
+                name: 'steps',
+                type: 'array',
+                description:
+                    'One row for each send_email step: node_id, step, email_id, subject and stats (sent, delivered, opened, clicked, bounced, unsubscribed and failed).',
+            },
+            {
+                name: 'emails',
+                type: 'array',
+                description:
+                    'The emails with their subject, content, sender and stats.',
+            },
+        ],
+        exampleResult: {
+            visual_automation_id: 9,
+            status: 'live',
+            steps: [
+                {
+                    node_id: 'action-2',
+                    step: 2,
+                    email_id: 7,
+                    subject: 'Welcome, {{ name }}',
+                    stats: {
+                        sent: 120,
+                        delivered: 118,
+                        opened: 64,
+                        clicked: 21,
+                        bounced: 2,
+                        unsubscribed: 1,
+                        failed: 3,
+                    },
+                },
+            ],
+        },
+    },
+    {
+        id: 'tool-save-visual-automation-email',
+        name: 'save-visual-automation-email',
+        description:
+            'Create or change the email of a send_email step of a draft. The step does not have to be in the saved workflow yet. Then put the returned id in the value of the step and save the workflow with update-visual-automation. A live automation cannot be changed.',
+        arguments: [
+            idArgument,
+            {
+                name: 'node_id',
+                type: 'string',
+                required: true,
+                description: 'The id of the send_email step, for example "action-2".',
+            },
+            { name: 'subject', type: 'string', description: 'The subject line.' },
+            {
+                name: 'preview_text',
+                type: 'string',
+                description: 'The text that mail apps show after the subject.',
+            },
+            {
+                name: 'markdown_content',
+                type: 'string',
+                description:
+                    'The body as Markdown. Send this or html_content. Put {{ unsubscribe_url }} in a link.',
+            },
+            {
+                name: 'html_content',
+                type: 'string',
+                description: 'The body as HTML. Send this or markdown_content.',
+            },
+            {
+                name: 'email_identity_id',
+                type: 'integer',
+                description:
+                    'The sender. It must be verified before the automation goes live.',
+            },
+        ],
+        returns: [
+            { name: 'id', type: 'integer', description: 'The id of the email.' },
+            {
+                name: 'node_id',
+                type: 'string',
+                description: 'The id of the step.',
+            },
+            {
+                name: 'message',
+                type: 'string',
+                description: 'The next step.',
+            },
+        ],
+        exampleResult: {
+            id: 7,
+            node_id: 'action-2',
+            subject: 'Welcome, {{ name }}',
+            message:
+                'Email #7 of step "action-2" saved. Put 7 in the "value" of that send_email step, then save the workflow with update-visual-automation.',
+        },
+    },
 ];

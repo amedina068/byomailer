@@ -42,6 +42,7 @@ class VisualAutomationNodeSummary
         'remove_from_sequence' => 'Remove the contact from %s',
         'exit_automation' => 'End the automation for the contact',
         'start_automation' => 'Start %s for the contact',
+        'send_email' => 'Send %s to the contact',
         'has_tag' => 'Does the contact have %s?',
         'not_has_tag' => 'Does the contact not have %s?',
         'in_list' => 'Is the contact on %s?',

@@ -32,7 +32,7 @@ class VisualAutomationEmailResource extends JsonResource
     }
 
     /**
-     * @return array{id: int, node_id: string, subject: string|null, preview_text: string|null, html_content: string|null, template_slot_content: string|null, email_identity_id: int|null, email_template_id: int|null, sender: array{email: string, name: string|null, verified: bool}|null, stats: EmailStats}
+     * @return array{id: int, node_id: string, subject: string|null, preview_text: string|null, html_content: string|null, template_slot_content: string|null, email_identity_id: int|null, email_template_id: int|null, sender: array{email: string, name: string|null, verified: bool}|null, stats: array{sent: int, delivered: int, opened: int, clicked: int, bounced: int, unsubscribed: int, failed: int}}
      */
     public function toArray(Request $request): array
     {
@@ -53,7 +53,15 @@ class VisualAutomationEmailResource extends JsonResource
                 'name' => $identity->name,
                 'verified' => $identity->isVerified(),
             ],
-            'stats' => $this->stats[$this->node_id] ?? VisualAutomationEmailStats::empty(),
+            'stats' => $this->nodeStats(),
         ];
+    }
+
+    /**
+     * @return array{sent: int, delivered: int, opened: int, clicked: int, bounced: int, unsubscribed: int, failed: int}
+     */
+    private function nodeStats(): array
+    {
+        return $this->stats[$this->node_id] ?? VisualAutomationEmailStats::empty();
     }
 }

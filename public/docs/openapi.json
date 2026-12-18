@@ -7333,6 +7333,181 @@
                     }
                 }
             }
+        },
+        "/visual-automations/{visualAutomationId}/emails": {
+            "get": {
+                "operationId": "v1.visual-automations.emails.index",
+                "description": "Returns the email of each `send_email` step, with its content, its\nsender and its numbers. Each number counts distinct contacts: `sent`,\n`delivered`, `opened`, `clicked`, `bounced`, `unsubscribed` and\n`failed`. A contact that entered the automation again counts one time.",
+                "summary": "List the emails of a visual automation",
+                "tags": [
+                    "Visual automations"
+                ],
+                "parameters": [
+                    {
+                        "name": "visualAutomationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `VisualAutomationEmailResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/VisualAutomationEmailResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "description": "The number of seconds to wait before you send the request again.",
+                                "schema": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/visual-automations/{visualAutomationId}/emails/{nodeId}": {
+            "put": {
+                "operationId": "v1.visual-automations.emails.update",
+                "description": "Saves the email of the `send_email` step `nodeId`. The step does not\nhave to be in the saved workflow yet. Send `html_content` or\n`markdown_content`, not both. A field that you do not send keeps its\nvalue. Then put the returned `id` in the `value` of the step and save\nthe workflow. The response is 201 for a new email and 200 for a\nchanged email. A live automation cannot be changed: the response is\n422. Before the automation goes live, the email needs a subject,\ncontent and a verified sender.",
+                "summary": "Create or update the email of a step",
+                "tags": [
+                    "Visual automations"
+                ],
+                "parameters": [
+                    {
+                        "name": "visualAutomationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "nodeId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveVisualAutomationEmailRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`VisualAutomationEmailResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/VisualAutomationEmailResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "description": "The number of seconds to wait before you send the request again.",
+                                "schema": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -8187,6 +8362,47 @@
                 ],
                 "title": "ProjectResource"
             },
+            "SaveVisualAutomationEmailRequest": {
+                "type": "object",
+                "description": "The email of a send_email node from the REST API. A field that the\nrequest does not send keeps its value.",
+                "properties": {
+                    "subject": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "preview_text": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "html_content": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 524288
+                    },
+                    "markdown_content": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 524288
+                    },
+                    "email_identity_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    }
+                },
+                "title": "SaveVisualAutomationEmailRequest"
+            },
             "SequenceResource": {
                 "type": "object",
                 "properties": {
@@ -8803,6 +9019,7 @@
                                                         "remove_from_sequence",
                                                         "exit_automation",
                                                         "start_automation",
+                                                        "send_email",
                                                         null
                                                     ]
                                                 },
@@ -9403,6 +9620,7 @@
                                                         "remove_from_sequence",
                                                         "exit_automation",
                                                         "start_automation",
+                                                        "send_email",
                                                         null
                                                     ]
                                                 },
@@ -9621,6 +9839,132 @@
                     }
                 },
                 "title": "UpdateWebhookEndpointRequest"
+            },
+            "VisualAutomationEmailResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "node_id": {
+                        "type": "string"
+                    },
+                    "subject": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "preview_text": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "html_content": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "template_slot_content": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "email_identity_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "email_template_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "sender": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "email": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "name": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "verified": {
+                                "type": [
+                                    "boolean",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "email",
+                            "name",
+                            "verified"
+                        ]
+                    },
+                    "stats": {
+                        "type": "object",
+                        "properties": {
+                            "sent": {
+                                "type": "integer"
+                            },
+                            "delivered": {
+                                "type": "integer"
+                            },
+                            "opened": {
+                                "type": "integer"
+                            },
+                            "clicked": {
+                                "type": "integer"
+                            },
+                            "bounced": {
+                                "type": "integer"
+                            },
+                            "unsubscribed": {
+                                "type": "integer"
+                            },
+                            "failed": {
+                                "type": "integer"
+                            }
+                        },
+                        "required": [
+                            "sent",
+                            "delivered",
+                            "opened",
+                            "clicked",
+                            "bounced",
+                            "unsubscribed",
+                            "failed"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "node_id",
+                    "subject",
+                    "preview_text",
+                    "html_content",
+                    "template_slot_content",
+                    "email_identity_id",
+                    "email_template_id",
+                    "sender",
+                    "stats"
+                ],
+                "title": "VisualAutomationEmailResource"
             },
             "VisualAutomationResource": {
                 "type": "object",
