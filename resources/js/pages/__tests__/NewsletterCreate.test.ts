@@ -1,3 +1,4 @@
+import { router as coreRouter } from '@inertiajs/core';
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, ref } from 'vue';
@@ -83,7 +84,7 @@ const savedDraft = {
 
 const mountWizard = (
     initialStep: 'content' | 'schedule',
-    draftNewsletter: typeof savedDraft = savedDraft,
+    draftNewsletter: typeof savedDraft | null = savedDraft,
 ) => {
     const wrapper = mount(Create, {
         attachTo: document.body,
@@ -95,6 +96,7 @@ const mountWizard = (
             contactAttributes: [],
             initialStep,
             draftNewsletter,
+            defaultTitle: 'Untitled newsletter',
         },
     });
     mounted = wrapper;
@@ -341,5 +343,108 @@ describe('Newsletter wizard', () => {
         expect(dialog.text()).toContain('42');
         expect(dialog.text()).toContain('from Ana <ana@example.com>');
         expect(dialog.text()).toContain('2026-12-01 09:30 UTC.');
+    });
+});
+
+describe('Newsletter wizard for a new newsletter', () => {
+    let formVisit: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+        visit.mockReset();
+        formVisit = vi
+            .spyOn(coreRouter, 'visit')
+            .mockImplementation((() => undefined) as never);
+        window.history.pushState({ page: 'create' }, '', '/newsletters/create');
+    });
+
+    afterEach(() => {
+        formVisit.mockRestore();
+        mounted?.unmount();
+        mounted = null;
+    });
+
+    it('opens an empty content step with the default title', () => {
+        const wrapper = mountWizard('content', null);
+
+        expect(wrapper.get('h1').text()).toBe('Create newsletter');
+        expect((wrapper.find('#title').element as HTMLInputElement).value).toBe(
+            'Untitled newsletter',
+        );
+        expect(
+            (wrapper.find('#subject').element as HTMLInputElement).value,
+        ).toBe('');
+    });
+
+    it('lets the user leave an untouched new newsletter with no question', async () => {
+        const wrapper = mountWizard('content', null);
+
+        expect(linkVisit('/newsletters')).toBe(true);
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('[data-test="dialog"]').exists()).toBe(false);
+    });
+
+    it('creates the draft on the first save, then opens the next step', async () => {
+        const wrapper = mountWizard('content', null);
+
+        await wrapper.find('#subject').setValue('Hello');
+        await wrapper.find('form').trigger('submit');
+
+        expect(formVisit).toHaveBeenCalledTimes(1);
+        const [url, options] = formVisit.mock.calls[0] as [
+            string,
+            {
+                method: string;
+                replace: boolean;
+                data: { subject: string };
+                onSuccess: (page: unknown) => void;
+            },
+        ];
+        // The server opens the content step of the new draft in place of
+        // the new page. Then the next step gets its own history entry.
+        expect(url).toBe('/newsletters');
+        expect(options.method).toBe('post');
+        expect(options.replace).toBe(true);
+        expect(options.data.subject).toBe('Hello');
+        expect(visit).not.toHaveBeenCalled();
+
+        options.onSuccess({ props: { draftNewsletter: { id: 9 } } });
+
+        expect(visit).toHaveBeenCalledTimes(1);
+        expect(visit).toHaveBeenCalledWith('/newsletters/9/variables');
+        expect(linkVisit('/newsletters/9/variables')).toBe(true);
+    });
+
+    it('saves a saved draft to its own content step', async () => {
+        const wrapper = mountWizard('content');
+
+        await wrapper.find('form').trigger('submit');
+
+        const [url, options] = formVisit.mock.calls[0] as [
+            string,
+            {
+                method: string;
+                replace: boolean;
+                onSuccess?: (page: unknown) => void;
+            },
+        ];
+        expect(url).toBe('/newsletters/5/content');
+        expect(options.method).toBe('patch');
+        expect(options.replace).toBe(false);
+
+        options.onSuccess?.({ props: { draftNewsletter: savedDraft } });
+        expect(visit).not.toHaveBeenCalled();
+    });
+
+    it('keeps the other steps closed until the first save', async () => {
+        const wrapper = mountWizard('content', null);
+
+        const audience = stepButton(wrapper, 'Audience');
+        expect(audience.attributes('disabled')).toBeDefined();
+        expect(wrapper.text()).toContain(
+            'Save the content to create the draft and open the other steps.',
+        );
+
+        await audience.trigger('click');
+        expect(wrapper.find('#subject').exists()).toBe(true);
     });
 });

@@ -31,6 +31,7 @@ import {
     filterToSentence,
     type FilterSentenceContext,
 } from '@/lib/filterSentence';
+import { normalizeFilters, type RawFilter } from '@/lib/newsletterFilters';
 import {
     newsletterWizardBreadcrumbs,
     newsletterWizardTitle,
@@ -46,16 +47,7 @@ import {
     update as newsletterVariablesUpdate,
 } from '@/routes/newsletters/variables';
 import type { AppPageProps } from '@/types';
-import type {
-    AttributeOperator,
-    AttributeValue,
-    FilterCategory,
-    FilterConnector,
-    FilterMode,
-    NewsletterFilter,
-    Segment,
-} from '@/types/newsletters';
-import { ATTRIBUTE_OPERATORS } from '@/types/newsletters';
+import type { NewsletterFilter, Segment } from '@/types/newsletters';
 
 interface MailList {
     id: number;
@@ -74,20 +66,6 @@ interface TagOption {
 }
 
 type FilterForm = NewsletterFilter;
-
-/**
- * Loosely-typed shape of a server-stored filter before normalization.
- * Covers all 7 filter categories; the backend FilterPreparationService
- * already cleans these, so most fields pass through unchanged.
- */
-type RawFilter = {
-    connector?: FilterConnector;
-    category?: FilterCategory;
-    mode?: FilterMode;
-    operator?: string;
-    field?: string;
-    values?: unknown;
-};
 
 type StepKey = 'content' | 'variables' | 'filters' | 'preview' | 'schedule';
 
@@ -133,6 +111,7 @@ const props = defineProps<{
     filterTimezones?: string[];
     projects?: { id: number; name: string }[];
     draftNewsletter: DraftNewsletter | null;
+    defaultTitle?: string;
     defaultTemplate?: EmailTemplateSummary | null;
     initialStep?: StepKey;
     detectedVariables?: string[];
@@ -358,68 +337,6 @@ const selectedIdentityLabel = computed(() => {
     return `${identity.name ?? identity.email} <${identity.email}>`;
 });
 
-/** Backfills missing `operator` on legacy attribute rules with `'equals'`. */
-const normalizeAttributeValues = (raw: unknown): AttributeValue[] => {
-    if (!Array.isArray(raw)) {
-        return [];
-    }
-
-    return raw.map((value): AttributeValue => {
-        if (typeof value === 'string') {
-            return { key: value, operator: 'equals', value: '' };
-        }
-
-        if (typeof value === 'number') {
-            return { key: String(value), operator: 'equals', value: '' };
-        }
-
-        const record = (value ?? {}) as Record<string, unknown>;
-        const operator = record.operator as AttributeOperator | undefined;
-
-        return {
-            key: typeof record.key === 'string' ? record.key : '',
-            operator:
-                operator && ATTRIBUTE_OPERATORS.includes(operator)
-                    ? operator
-                    : 'equals',
-            value: typeof record.value === 'string' ? record.value : '',
-        };
-    });
-};
-
-/**
- * Server-stored filters arrive already cleaned by the backend
- * FilterPreparationService. New-category filters (date / engagement /
- * location) pass straight through; only legacy attribute rules need
- * `operator` backfilled to `'equals'`.
- */
-const normalizeFilters = (
-    rawFilters: RawFilter[] | null | undefined,
-): FilterForm[] => {
-    if (!rawFilters || rawFilters.length === 0) {
-        return [];
-    }
-
-    return rawFilters.map((filter): FilterForm => {
-        const connector: FilterConnector = filter.connector ?? 'and';
-        const category: FilterCategory = filter.category ?? 'attributes';
-
-        if (category === 'attributes') {
-            return {
-                connector,
-                category: 'attributes',
-                mode: (filter.mode ?? 'all') as FilterMode,
-                values: normalizeAttributeValues(filter.values),
-            };
-        }
-
-        return {
-            ...(filter as unknown as FilterForm),
-            connector,
-        };
-    });
-};
-
 watch(
     () => props.draftNewsletter,
     (draft) => {
@@ -434,21 +351,11 @@ watch(
 watch(
     [() => props.draftNewsletter?.id, () => props.initialStep],
     () => {
-        const draft = props.draftNewsletter;
-
-        if (!draft) {
-            contentForm.reset();
-            filtersForm.filters = [];
-            filtersForm.segment_id = null;
-            scheduleForm.scheduled_for = '';
-            scheduleForm.action = 'draft';
-            scheduleForm.email_identity_id = '';
-            scheduleForm.project_ids = [];
-            currentStep.value = 0;
-
-            return;
-        }
-
+        // A new newsletter has no row until the first save.
+        const draft: Omit<DraftNewsletter, 'id'> = props.draftNewsletter ?? {
+            status: 'draft',
+            title: props.defaultTitle,
+        };
         const identityId =
             draft.email_identity?.id ?? draft.email_identity_id ?? '';
         scheduleForm.email_identity_id = identityId ? String(identityId) : '';
@@ -535,9 +442,7 @@ const getStepUrl = (index: number): string => {
 };
 
 const saveContent = (): void => {
-    if (!currentDraft.value) {
-        return;
-    }
+    const draft = currentDraft.value;
 
     contentForm
         .transform((data) => ({
@@ -550,10 +455,27 @@ const saveContent = (): void => {
                 ? composeForSubmit(appliedTemplate.value, data.html_content_b)
                 : data.html_content_b,
         }))
-        .patch(newslettersRoutes.content.update(currentDraft.value.id).url, {
-            preserveScroll: true,
-            onError: showSaveErrors,
-        });
+        .submit(
+            draft
+                ? newslettersRoutes.content.update(draft.id)
+                : newslettersRoutes.store(),
+            // The first save puts the content step of the new draft in place
+            // of the new page. Then the next step gets its own history entry.
+            {
+                preserveScroll: true,
+                replace: !draft,
+                onError: showSaveErrors,
+                onSuccess: (page) => {
+                    if (draft) {
+                        return;
+                    }
+
+                    contentForm.defaults();
+                    const saved = page.props.draftNewsletter as DraftNewsletter;
+                    router.visit(newsletterVariablesShow(saved.id).url);
+                },
+            },
+        );
 };
 
 const saveVariables = (): void => {
@@ -785,8 +707,11 @@ watch(
                     {{ newsletterWizardTitle(draftNewsletter) }}
                 </h1>
                 <p class="mt-1 text-sm" style="color: var(--bm-text-3)">
-                    Move through each step to go from a draft to a scheduled
-                    send.
+                    {{
+                        currentDraft
+                            ? 'Move through each step to go from a draft to a scheduled send.'
+                            : 'Save the content to create the draft and open the other steps.'
+                    }}
                 </p>
             </div>
 
@@ -806,7 +731,8 @@ watch(
                     >
                         <button
                             type="button"
-                            class="flex touch-target items-center gap-2 rounded-[var(--bm-radius)] px-3 py-1.5 transition-colors"
+                            class="flex touch-target items-center gap-2 rounded-[var(--bm-radius)] px-3 py-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                            :disabled="!currentDraft && step.index !== 0"
                             :style="{
                                 backgroundColor:
                                     currentStep === step.index

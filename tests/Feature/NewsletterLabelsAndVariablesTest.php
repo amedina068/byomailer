@@ -10,6 +10,7 @@ use App\Models\Newsletter;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -128,7 +129,8 @@ class NewsletterLabelsAndVariablesTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $this->actingAs($user)->get(route('newsletters.create'))->assertRedirect();
+        $this->actingAs($user)->get(route('newsletters.create'))
+            ->assertInertia(fn (Assert $page) => $page->where('defaultTitle', Newsletter::DEFAULT_TITLE));
 
         Sanctum::actingAs($user, ['*']);
         $this->postJson('/api/v1/newsletters', ['subject' => 'API'])->assertCreated();

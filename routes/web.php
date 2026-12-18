@@ -312,6 +312,7 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'verified', EnforceAccessL
 
     Route::get('newsletters', [NewsletterController::class, 'index'])->name('newsletters.index');
     Route::get('newsletters/create', [NewsletterController::class, 'create'])->name('newsletters.create');
+    Route::post('newsletters', [NewsletterController::class, 'store'])->name('newsletters.store');
     Route::post('newsletters/contacts/preview', [NewsletterController::class, 'previewContacts'])
         ->withoutMiddleware(EnforceAccessLevel::class)
         ->middleware(EnforceReadAccess::class)
