@@ -35,10 +35,13 @@ class TestMailException extends RuntimeException
 
     /**
      * The message of a Liquid error is a fixed text with no template code
-     * and no contact data, so the author can see it.
+     * and no contact data, so the author can see it. The text also names
+     * the part of the message with the error.
      */
     public static function renderFailed(LiquidException $previous): self
     {
-        return new self(self::REASON_RENDER_FAILED, 'Failed to send test email. '.$previous->getMessage(), $previous);
+        $where = $previous->part === null ? '' : "The error is in the {$previous->part}. ";
+
+        return new self(self::REASON_RENDER_FAILED, 'Failed to send test email. '.$where.$previous->getMessage(), $previous);
     }
 }

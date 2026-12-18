@@ -96,7 +96,7 @@ class ConditionalTestSendTest extends TestCase
     public function test_a_step_test_send_counts_the_hidden_sections(): void
     {
         $step = SequenceStep::factory()->for(Sequence::factory()->for($this->user))->create();
-        $this->useContent($step->message, '<p>Hi</p>'.self::section('gold', 'Gold code').self::section('vip', 'VIP code'));
+        $this->useContent($step->message, ['html_content' => '<p>Hi</p>'.self::section('gold', 'Gold code').self::section('vip', 'VIP code')]);
 
         $this->actingAs($this->user)
             ->post(route('sequences.steps.test-mail', ['sequence' => $step->sequence_id, 'sequenceStep' => $step->id]))
@@ -121,13 +121,26 @@ class ConditionalTestSendTest extends TestCase
         $this->assertStringNotContainsString('VIP code', $this->sentHtml());
     }
 
-    public function test_a_liquid_render_error_names_the_liquid_problem(): void
+    /**
+     * The error names the part of the message and keeps the line of the
+     * engine. It has no engine text and no contact data.
+     */
+    public function test_a_liquid_render_error_names_the_part_and_the_line(): void
     {
         $this->recipient->update(['extra_attributes' => ['count' => 0]]);
+        $section = self::section('vip', 'VIP code');
+        $cases = [
+            'content' => [['html_content' => "<p>Hi</p>\n<p>Two</p>\n<p>{% include 'x' %}</p>{$section}"], 'Liquid error on line 3.'],
+            'subject' => [['subject' => "Hi {% include 'x' %}", 'html_content' => "<p>Hi</p>{$section}"], 'Liquid error on line 1.'],
+            // A runtime error of the engine has no line.
+            'preview text' => [['preview_text' => 'Hi {{ 10 | divided_by: count }}', 'html_content' => "<p>Hi</p>{$section}"], 'Liquid error.'],
+        ];
 
-        $this->sendNewsletter('<p>{{ 10 | divided_by: count }}</p>'.self::section('vip', 'VIP code'))
-            ->assertSessionMissing('success')
-            ->assertSessionHas('error', 'Failed to send test email. Liquid error. Correct the content and send again.');
+        foreach ($cases as $part => [$fields, $error]) {
+            $this->sendNewsletter($fields)
+                ->assertSessionMissing('success')
+                ->assertSessionHas('error', "Failed to send test email. The error is in the {$part}. {$error} Correct the content and send again.");
+        }
 
         $this->assertCount(0, Mail::mailer('array')->getSymfonyTransport()->messages());
     }
@@ -143,21 +156,27 @@ class ConditionalTestSendTest extends TestCase
         $this->assertStringNotContainsString('ContentConditionEvaluator', $source);
     }
 
-    private function sendNewsletter(string $html): TestResponse
+    /**
+     * @param  string|array<string, string>  $content  the HTML, or the message fields to set
+     */
+    private function sendNewsletter(string|array $content): TestResponse
     {
         $newsletter = Newsletter::factory()->for($this->user)->create();
-        $this->useContent($newsletter->message, $html);
+        $this->useContent($newsletter->message, is_string($content) ? ['html_content' => $content] : $content);
 
         return $this->actingAs($this->user)->post(route('newsletters.test-mail', $newsletter));
     }
 
-    private function useContent(Message $message, string $html): void
+    /**
+     * @param  array<string, string>  $fields
+     */
+    private function useContent(Message $message, array $fields): void
     {
         $message->update([
             'email_identity_id' => $this->identity->id,
             'from_email' => $this->identity->email,
-            'html_content' => $html,
             'text_content' => null,
+            ...$fields,
         ]);
     }
 
