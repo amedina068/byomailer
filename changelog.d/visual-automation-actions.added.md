@@ -1,0 +1,1 @@
+- Visual automations have five new actions: send a webhook, set a custom attribute, remove the contact from a sequence, exit the automation, and start another automation.
