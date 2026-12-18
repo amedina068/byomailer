@@ -1605,7 +1605,7 @@ watch(
                             :message="scheduleForm.errors.scheduled_for"
                         />
                         <p class="text-xs" style="color: var(--bm-text-3)">
-                            Times shown in {{ timezoneLabel }}.
+                            Times are in {{ timezoneLabel }}.
                         </p>
                         <div class="flex flex-wrap gap-3 pt-1">
                             <Button

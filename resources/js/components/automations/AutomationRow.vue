@@ -11,6 +11,7 @@ import { computed } from 'vue';
 
 import ProjectBadge from '@/components/projects/ProjectBadge.vue';
 import ProjectQuickAssign from '@/components/projects/ProjectQuickAssign.vue';
+import { useDateFormat } from '@/composables/useDateFormat';
 
 type ConditionType =
     | 'contact_added_to_list'
@@ -157,23 +158,7 @@ const chipColor = (kind: ChipDescriptor['kind']): { bg: string; fg: string } => 
     }
 };
 
-const formatCreated = (value?: string | null): string => {
-    if (!value) return '—';
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return '—';
-    const diffMin = Math.round((Date.now() - date.getTime()) / 60_000);
-    if (diffMin < 1) return 'just now';
-    if (diffMin < 60) return `${diffMin}m ago`;
-    const hours = Math.round(diffMin / 60);
-    if (hours < 24) return `${hours}h ago`;
-    const days = Math.round(hours / 24);
-    if (days < 30) return `${days}d ago`;
-    return date.toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-    });
-};
+const { formatDate, formatDateTime } = useDateFormat();
 
 const navigate = (): void => {
     router.visit(props.editUrl);
@@ -322,8 +307,9 @@ const onHover = (event: Event, on: boolean): void => {
                         fontFamily: 'var(--bm-font-mono)',
                         color: 'var(--bm-text-4)',
                     }"
+                    :title="formatDateTime(automation.created_at)"
                 >
-                    Created {{ formatCreated(automation.created_at) }}
+                    Created {{ formatDate(automation.created_at) }}
                 </span>
                 <template v-if="visibleProjects.length > 0">
                     <ProjectBadge

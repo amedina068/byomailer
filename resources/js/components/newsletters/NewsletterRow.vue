@@ -12,6 +12,7 @@ import { computed, type Component } from 'vue';
 
 import ProjectBadge from '@/components/projects/ProjectBadge.vue';
 import ProjectQuickAssign from '@/components/projects/ProjectQuickAssign.vue';
+import { useDateFormat } from '@/composables/useDateFormat';
 import type { NewsletterStatusOption } from '@/types/newsletters';
 
 interface NewsletterList {
@@ -77,35 +78,6 @@ const formatNumber = (value: number | null | undefined): string =>
 const formatRate = (rate: number | null | undefined): string =>
     rate !== null && rate !== undefined ? `${rate}%` : '—';
 
-const formatRelative = (value?: string | null): string | null => {
-    if (!value) {
-        return null;
-    }
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-        return null;
-    }
-    const diffMs = date.getTime() - Date.now();
-    const diffMin = Math.round(diffMs / 60_000);
-    const abs = Math.abs(diffMin);
-    const past = diffMin < 0;
-    if (abs < 1) {
-        return 'just now';
-    }
-    if (abs < 60) {
-        return past ? `${abs}m ago` : `in ${abs}m`;
-    }
-    const hours = Math.round(abs / 60);
-    if (hours < 24) {
-        return past ? `${hours}h ago` : `in ${hours}h`;
-    }
-    const days = Math.round(hours / 24);
-    if (days < 30) {
-        return past ? `${days}d ago` : `in ${days}d`;
-    }
-    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-};
-
 // The server sends the labels. The icon and the colors stay keyed by the status value.
 const STATUS_STYLES: Record<string, { icon: Component; fg: string; bg: string }> = {
     sent: { icon: PhCheckCircle, fg: 'var(--bm-success)', bg: 'var(--bm-success-dim)' },
@@ -123,17 +95,16 @@ const statusMeta = computed(() => {
     return { label, ...(STATUS_STYLES[status] ?? STATUS_STYLES.draft) };
 });
 
-const sendMeta = computed((): { label: string; value: string } | null => {
+const { formatDateTime, formatRelative } = useDateFormat();
+
+const sendMeta = computed((): { label: string; value: string; title: string } | null => {
     const n = props.newsletter;
-    if (n.sent_at) {
-        const value = formatRelative(n.sent_at);
-        return value ? { label: 'Sent', value } : null;
+    const at = n.sent_at ?? n.scheduled_at;
+    const value = formatRelative(at, { emptyLabel: '' });
+    if (!at || !value) {
+        return null;
     }
-    if (n.scheduled_at) {
-        const value = formatRelative(n.scheduled_at);
-        return value ? { label: 'Scheduled', value } : null;
-    }
-    return null;
+    return { label: n.sent_at ? 'Sent' : 'Scheduled', value, title: formatDateTime(at) };
 });
 
 const hasDistinctSubject = computed(
@@ -202,6 +173,7 @@ const onHover = (event: Event, on: boolean): void => {
                         v-if="sendMeta"
                         class="text-[11px] tabular-nums"
                         style="font-family: var(--bm-font-mono); color: var(--bm-text-4);"
+                        :title="sendMeta.title"
                     >
                         · {{ sendMeta.label }} {{ sendMeta.value }}
                     </span>

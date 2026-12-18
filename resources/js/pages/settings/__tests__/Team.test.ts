@@ -5,6 +5,8 @@ import { defineComponent } from 'vue';
 const routerPost = vi.fn();
 
 vi.mock('@inertiajs/vue3', () => ({
+    usePage: () => ({ props: { auth: { timezone: 'UTC' } } }),
+
     Head: defineComponent({ template: '<span />' }),
     Form: defineComponent({
         template: '<form><slot :errors="{}" :processing="false" /></form>',

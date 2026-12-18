@@ -2,7 +2,7 @@
 import { PhCheckCircle, PhClock, PhWarning } from '@phosphor-icons/vue';
 import { computed } from 'vue';
 
-import { useRelativeTime } from '@/composables/useRelativeTime';
+import { useDateFormat } from '@/composables/useDateFormat';
 
 interface WebhookDeliveryData {
     id: number;
@@ -21,7 +21,7 @@ const props = defineProps<{
     delivery: WebhookDeliveryData;
 }>();
 
-const { formatRelative } = useRelativeTime();
+const { formatDateTime, formatRelative } = useDateFormat();
 
 const formatDeliveredAt = (value?: string | null): string => formatRelative(value, { emptyLabel: '—' });
 
@@ -64,7 +64,11 @@ const truncated = computed(() => (props.delivery.response_body?.length ?? 0) >= 
         <td class="px-4 py-3 tabular-nums text-[11px]" style="font-family: var(--bm-font-mono); color: var(--bm-text-4)">
             {{ delivery.attempts }}
         </td>
-        <td class="px-4 py-3 tabular-nums text-[11px]" style="font-family: var(--bm-font-mono); color: var(--bm-text-4)">
+        <td
+            class="px-4 py-3 tabular-nums text-[11px]"
+            style="font-family: var(--bm-font-mono); color: var(--bm-text-4)"
+            :title="formatDateTime(delivery.created_at)"
+        >
             {{ formatDeliveredAt(delivery.created_at) }}
         </td>
         <td class="px-4 py-3">

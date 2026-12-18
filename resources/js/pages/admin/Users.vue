@@ -189,14 +189,7 @@ const goToPage = (url: string | null): void => {
 
                 <div v-if="users.data.length > 0" class="overflow-x-auto">
                     <table class="min-w-full text-sm">
-                        <thead
-                            class="border-b text-left text-[10px] font-semibold tracking-widest uppercase"
-                            style="
-                                background-color: var(--bm-surface-2);
-                                color: var(--bm-text-3);
-                                border-color: var(--bm-border-strong);
-                            "
-                        >
+                        <thead class="bm-table-head">
                             <tr>
                                 <th scope="col" class="px-4 py-2.5">User</th>
                                 <th scope="col" class="px-4 py-2.5">Account</th>

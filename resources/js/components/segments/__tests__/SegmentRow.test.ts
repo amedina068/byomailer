@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const { visit } = vi.hoisted(() => ({ visit: vi.fn() }));
 
-vi.mock('@inertiajs/vue3', () => ({ router: { visit } }));
+vi.mock('@inertiajs/vue3', () => ({
+    usePage: () => ({ props: { auth: { timezone: 'UTC' } } }),
+    router: { visit },
+}));
 
 import SegmentRow from '../SegmentRow.vue';
 

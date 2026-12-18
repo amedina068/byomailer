@@ -727,7 +727,7 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
                                     <span class="ml-1 tabular-nums" style="font-family: var(--bm-font-mono); color: var(--bm-text-1);">{{ formatNumber(metricsForStep(step.id).bounced) }}</span>
                                 </span>
                                 <span>
-                                    Unsub
+                                    Unsubscribed
                                     <span class="ml-1 tabular-nums" style="font-family: var(--bm-font-mono); color: var(--bm-text-1);">{{ formatNumber(metricsForStep(step.id).unsubscribed) }}</span>
                                 </span>
                                 <span v-if="metricsForStep(step.id).complained > 0">

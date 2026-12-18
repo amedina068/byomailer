@@ -9,6 +9,8 @@ const poll = vi.hoisted(() => ({
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
+    usePage: () => ({ props: { auth: { timezone: 'UTC' } } }),
+
     Head: defineComponent({ template: '<span />' }),
     Link: defineComponent({ template: '<a><slot /></a>' }),
     router: { delete: vi.fn(), reload: vi.fn() },

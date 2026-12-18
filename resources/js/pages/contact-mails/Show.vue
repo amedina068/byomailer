@@ -3,6 +3,7 @@ import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 import HtmlPreview from '@/components/templates/HtmlPreview.vue';
+import { useDateFormat } from '@/composables/useDateFormat';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { show as contactMailShow } from '@/routes/contact-mails';
 
@@ -31,8 +32,7 @@ const breadcrumbs = [
     },
 ];
 
-const formatDateTime = (value?: string | null) =>
-    value ? new Date(value).toLocaleString() : null;
+const { formatDateTime } = useDateFormat();
 
 const deliveryLabel = computed(() => {
     if (props.mail.sent_at) {

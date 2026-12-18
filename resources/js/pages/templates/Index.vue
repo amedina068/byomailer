@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { Head, InfiniteScroll, Link, router } from '@inertiajs/vue3';
 import { PhArchive, PhArrowCounterClockwise, PhFileText, PhStar } from '@phosphor-icons/vue';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 
 import DuplicateEmailTemplateController from '@/actions/App/Http/Controllers/DuplicateEmailTemplateController';
 import EmailTemplateArchiveController from '@/actions/App/Http/Controllers/EmailTemplateArchiveController';
 import EmailTemplateController from '@/actions/App/Http/Controllers/EmailTemplateController';
 import HtmlPreview from '@/components/templates/HtmlPreview.vue';
 import { Button } from '@/components/ui/button';
+import { useDateFormat } from '@/composables/useDateFormat';
 import { toast } from '@/composables/useToast';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { BreadcrumbItem } from '@/types';
@@ -40,9 +41,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-const formatDate = (value?: string | null): string => {
-    return value ? new Date(value).toLocaleDateString() : '—';
-};
+const { formatDate, formatDateTime } = useDateFormat();
 
 const hasTemplates = computed(() => props.templates.data.length > 0);
 
@@ -178,7 +177,10 @@ const toggleArchivedView = () => {
                                     >
                                         {{ template.name }}
                                     </h3>
-                                    <p class="mt-0.5 font-mono text-xs text-muted-foreground">
+                                    <p
+                                        class="mt-0.5 font-mono text-xs text-muted-foreground"
+                                        :title="formatDateTime(template.updated_at)"
+                                    >
                                         Updated {{ formatDate(template.updated_at) }}
                                     </p>
                                     <div class="mt-3 flex items-center gap-3">

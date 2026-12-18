@@ -4,7 +4,7 @@ import { PhCheckCircle, PhPause, PhProhibit } from '@phosphor-icons/vue';
 import { computed } from 'vue';
 
 import WebhookStatusController from '@/actions/App/Http/Controllers/Settings/WebhookStatusController';
-import { useRelativeTime } from '@/composables/useRelativeTime';
+import { useDateFormat } from '@/composables/useDateFormat';
 
 interface WebhookEndpointData {
     id: number;
@@ -22,7 +22,7 @@ const props = defineProps<{
     autoFailuresReason: string;
 }>();
 
-const { formatRelative } = useRelativeTime();
+const { formatDateTime, formatRelative } = useDateFormat();
 
 const statusMeta = computed(() => {
     if (props.endpoint.active) {
@@ -87,8 +87,12 @@ const onHover = (event: Event, on: boolean): void => {
                 {{ statusMeta.label }}
             </span>
         </td>
-        <td class="px-4 py-3 text-[11px] tabular-nums" style="font-family: var(--bm-font-mono); color: var(--bm-text-4)">
-            {{ formatRelative(endpoint.last_triggered_at, { emptyLabel: 'never', withYear: true }) }}
+        <td
+            class="px-4 py-3 text-[11px] tabular-nums"
+            style="font-family: var(--bm-font-mono); color: var(--bm-text-4)"
+            :title="endpoint.last_triggered_at ? formatDateTime(endpoint.last_triggered_at) : undefined"
+        >
+            {{ formatRelative(endpoint.last_triggered_at) }}
         </td>
         <td class="px-4 py-3 text-right" @click.stop>
             <Form v-bind="WebhookStatusController.form(endpoint.id)" v-slot="{ processing }">

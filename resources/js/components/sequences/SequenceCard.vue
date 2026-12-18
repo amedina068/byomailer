@@ -5,6 +5,7 @@ import { computed } from 'vue';
 
 import ProjectBadge from '@/components/projects/ProjectBadge.vue';
 import ProjectQuickAssign from '@/components/projects/ProjectQuickAssign.vue';
+import { useDateFormat } from '@/composables/useDateFormat';
 import { sequenceStatusLabel, type SequenceStatusOption } from '@/types/sequences';
 
 interface ProjectOption {
@@ -42,38 +43,10 @@ const overflowProjectCount = computed(() =>
     Math.max(assignedProjects.value.length - visibleProjects.value.length, 0),
 );
 
+const { formatDate, formatDateTime } = useDateFormat();
+
 const formatNumber = (value: number | null | undefined): string =>
     value === null || value === undefined ? '0' : value.toLocaleString();
-
-const formatCreated = (value?: string | null): string => {
-    if (!value) {
-        return '—';
-    }
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-        return '—';
-    }
-    const diffMin = Math.round((Date.now() - date.getTime()) / 60_000);
-    if (diffMin < 1) {
-        return 'just now';
-    }
-    if (diffMin < 60) {
-        return `${diffMin}m ago`;
-    }
-    const hours = Math.round(diffMin / 60);
-    if (hours < 24) {
-        return `${hours}h ago`;
-    }
-    const days = Math.round(hours / 24);
-    if (days < 30) {
-        return `${days}d ago`;
-    }
-    return date.toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-    });
-};
 
 const statusMeta = computed(() => ({
     label: sequenceStatusLabel(props.statuses, props.sequence.status),
@@ -135,7 +108,12 @@ const stats = computed(() => [
                     </span>
                 </div>
                 <p class="mt-0.5 text-xs" style="color: var(--bm-text-3);">
-                    Created {{ formatCreated(sequence.created_at) }}
+                    Created
+                    <span
+                        class="tabular-nums"
+                        style="font-family: var(--bm-font-mono);"
+                        :title="formatDateTime(sequence.created_at)"
+                    >{{ formatDate(sequence.created_at) }}</span>
                 </p>
                 <div
                     v-if="visibleProjects.length > 0"

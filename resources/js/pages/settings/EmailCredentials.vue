@@ -17,6 +17,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { useDateFormat } from '@/composables/useDateFormat';
 import AppLayout from '@/layouts/AppLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { type BreadcrumbItem } from '@/types';
@@ -53,6 +54,7 @@ const breadcrumbItems: BreadcrumbItem[] = [
 ];
 
 const page = usePage();
+const { formatDateTime } = useDateFormat();
 const isViewer = computed(() => page.props.auth.user?.role === 'viewer');
 
 const refreshingQuota = ref(false);
@@ -193,11 +195,7 @@ const allPermissionsGranted = computed(() =>
                             >. Last updated:
                             <span class="font-medium">
                                 {{
-                                    credential.updated_at
-                                        ? new Date(
-                                              credential.updated_at,
-                                          ).toLocaleString()
-                                        : '—'
+                                    formatDateTime(credential.updated_at)
                                 }} </span
                             >. Access key ending in
                             <span class="font-medium">
@@ -335,9 +333,7 @@ const allPermissionsGranted = computed(() =>
                             >
                                 Last updated:
                                 {{
-                                    new Date(
-                                        credential.quota_fetched_at,
-                                    ).toLocaleString()
+                                    formatDateTime(credential.quota_fetched_at)
                                 }}
                             </p>
                         </div>
@@ -443,9 +439,7 @@ const allPermissionsGranted = computed(() =>
                             <p class="text-xs text-muted-foreground">
                                 Last checked:
                                 {{
-                                    new Date(
-                                        credential.permissions_checked_at,
-                                    ).toLocaleString()
+                                    formatDateTime(credential.permissions_checked_at)
                                 }}
                             </p>
                         </div>
