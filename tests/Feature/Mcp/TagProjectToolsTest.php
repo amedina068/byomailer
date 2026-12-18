@@ -158,11 +158,11 @@ class TagProjectToolsTest extends TestCase
     {
         $user = User::factory()->create();
         $tag = Tag::factory()->for($user)->create(['name' => 'VIP']);
-        Automation::factory()->for($user)->paused()->create([
+        $automation = Automation::factory()->for($user)->paused()->create([
             'name' => 'Welcome VIPs',
             'condition' => ['type' => 'removed_tag', 'value' => $tag->id],
         ]);
-        VisualAutomation::factory()->for($user)->create([
+        $visualAutomation = VisualAutomation::factory()->for($user)->create([
             'name' => 'Branch on VIP',
             'workflow' => [
                 'nodes' => [['id' => 'condition-1', 'type' => 'condition', 'data' => ['condition_type' => 'has_tag', 'value' => $tag->id]]],
@@ -173,7 +173,7 @@ class TagProjectToolsTest extends TestCase
         ByoMailerServer::actingAs($user)->tool(DeleteTagTool::class, [
             'tag_id' => $tag->id,
             'confirm_live' => true,
-        ])->assertHasErrors(["Tag #{$tag->id} cannot be deleted. These items use the tag: automation \"Welcome VIPs\" (#1), visual automation \"Branch on VIP\" (#1). Remove the tag from them, then delete the tag."]);
+        ])->assertHasErrors(["Tag #{$tag->id} cannot be deleted. These items use the tag: automation \"Welcome VIPs\" (#{$automation->id}), visual automation \"Branch on VIP\" (#{$visualAutomation->id}). Remove the tag from them, then delete the tag."]);
 
         $this->assertModelExists($tag);
     }

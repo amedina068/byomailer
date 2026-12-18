@@ -385,9 +385,10 @@ class VisualAutomationValidationTest extends TestCase
     {
         $owner = User::factory()->create();
         $attacker = User::factory()->create();
-        $foreignTag = Tag::factory()->for($owner)->create();
-        $ownList = MailList::factory()->for($attacker)->create();
-        $this->assertSame($foreignTag->id, $ownList->id, 'Precondition: the two ids collide.');
+        // The two ids must be equal. MySQL does not reset the auto-increment
+        // values between tests, so the test sets the ids.
+        $foreignTag = Tag::factory()->for($owner)->create(['id' => 900001]);
+        $ownList = MailList::factory()->for($attacker)->create(['id' => 900001]);
 
         $response = $this->store($attacker, [
             'nodes' => [

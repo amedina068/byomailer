@@ -269,6 +269,7 @@ CREATE TABLE IF NOT EXISTS "visual_automation_contact_steps"(
   "processed_at" datetime,
   "created_at" datetime,
   "updated_at" datetime,
+  "next_check_at" datetime,
   foreign key("enrollment_id") references "visual_automation_enrollments"("id") on delete cascade
 );
 CREATE INDEX "visual_automation_contact_steps_enrollment_id_status_index" on "visual_automation_contact_steps"(
@@ -894,6 +895,14 @@ CREATE TABLE IF NOT EXISTS "user_storage_settings"(
 CREATE UNIQUE INDEX "user_storage_settings_user_id_unique" on "user_storage_settings"(
   "user_id"
 );
+CREATE INDEX "va_contact_steps_status_wait_until_index" on "visual_automation_contact_steps"(
+  "status",
+  "wait_until"
+);
+CREATE INDEX "va_contact_steps_status_next_check_at_index" on "visual_automation_contact_steps"(
+  "status",
+  "next_check_at"
+);
 
 INSERT INTO migrations VALUES(1,'0001_01_01_000000_create_users_table',1);
 INSERT INTO migrations VALUES(2,'0001_01_01_000001_create_cache_table',1);
@@ -1008,4 +1017,5 @@ INSERT INTO migrations VALUES(111,'2026_11_17_000002_create_instance_settings_ta
 INSERT INTO migrations VALUES(112,'2026_11_17_000003_add_deactivated_at_to_users_table',1);
 INSERT INTO migrations VALUES(113,'2026_11_18_000001_add_client_foreign_keys',1);
 INSERT INTO migrations VALUES(114,'2026_11_19_171019_add_last_dispatched_contact_id_to_newsletters_table',1);
+INSERT INTO migrations VALUES(115,'2026_12_17_000001_add_next_check_at_to_visual_automation_contact_steps_table',1);
 COMMIT;
