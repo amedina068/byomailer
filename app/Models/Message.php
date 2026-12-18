@@ -167,6 +167,18 @@ class Message extends Model
         return $this->renderer()->conditionSections();
     }
 
+    /**
+     * The number of sections that the condition results hide, and the
+     * number of sections. See MessageRenderer.
+     *
+     * @param  array<array-key, mixed>  $conditionResults
+     * @return array{hidden: int, total: int}
+     */
+    public function hiddenSections(array $conditionResults): array
+    {
+        return $this->renderer()->hiddenSections($conditionResults);
+    }
+
     private function renderer(): MessageRenderer
     {
         return $this->renderer ??= new MessageRenderer($this, $this->compiled);

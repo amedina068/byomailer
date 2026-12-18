@@ -1,0 +1,169 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Actions\TestMailSender;
+use App\Models\Contact;
+use App\Models\EmailIdentity;
+use App\Models\Message;
+use App\Models\Newsletter;
+use App\Models\Sequence;
+use App\Models\SequenceStep;
+use App\Models\Tag;
+use App\Models\User;
+use App\Services\UserMailerFactory;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\PendingMail;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Testing\TestResponse;
+use Mockery;
+use ReflectionClass;
+use Symfony\Component\Mailer\SentMessage;
+use Tests\TestCase;
+
+/**
+ * T-036: a test send of a message with conditional sections tells the author
+ * how many sections the test recipient did not see.
+ */
+class ConditionalTestSendTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $user;
+
+    private EmailIdentity $identity;
+
+    private Contact $recipient;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->user = User::factory()->create();
+        $this->actingAsTenant($this->user->client_id);
+        $this->identity = EmailIdentity::factory()->for($this->user)->create(['configuration_set_name' => 'cs-test-send']);
+        $this->recipient = Contact::factory()->for($this->user)->create(['email' => $this->user->email]);
+        $this->recipient->tags()->attach(Tag::factory()->for($this->user)->create(['name' => 'vip']));
+        Tag::factory()->for($this->user)->create(['name' => 'gold']);
+
+        Mail::mailer('array')->getSymfonyTransport()->flush();
+        $factory = Mockery::mock(UserMailerFactory::class);
+        $factory->shouldReceive('mailerFor')->andReturnUsing(fn (): PendingMail => new PendingMail(Mail::mailer('array')));
+        $this->app->instance(UserMailerFactory::class, $factory);
+    }
+
+    /**
+     * The gold section is hidden. The vip section inside it is hidden too,
+     * because its outer section is hidden.
+     */
+    public function test_a_newsletter_test_send_counts_the_hidden_sections(): void
+    {
+        $html = self::section('vip', 'VIP code').self::section('gold', 'Gold code'.self::section('vip', 'Gold VIP code'));
+
+        $this->sendNewsletter($html)
+            ->assertSessionHas('success', 'Test sent. 2 of 3 conditional sections were hidden for this recipient.');
+
+        $sent = $this->sentHtml();
+        $this->assertStringContainsString('VIP code', $sent);
+        $this->assertStringNotContainsString('Gold code', $sent);
+        $this->assertStringNotContainsString('Gold VIP code', $sent);
+    }
+
+    public function test_one_section_uses_the_singular(): void
+    {
+        $this->sendNewsletter('<p>Hi</p>'.self::section('vip', 'VIP code'))
+            ->assertSessionHas('success', 'Test sent. 0 of 1 conditional section was hidden for this recipient.');
+
+        $this->sendNewsletter('<p>Hi</p>'.self::section('gold', 'Gold code'))
+            ->assertSessionHas('success', 'Test sent. 1 of 1 conditional section was hidden for this recipient.');
+    }
+
+    public function test_a_message_with_no_section_keeps_the_old_text(): void
+    {
+        $this->sendNewsletter('<p>Hi</p>')
+            ->assertSessionHas('success', 'Test email sent to '.$this->user->email);
+    }
+
+    public function test_a_step_test_send_counts_the_hidden_sections(): void
+    {
+        $step = SequenceStep::factory()->for(Sequence::factory()->for($this->user))->create();
+        $this->useContent($step->message, '<p>Hi</p>'.self::section('gold', 'Gold code').self::section('vip', 'VIP code'));
+
+        $this->actingAs($this->user)
+            ->post(route('sequences.steps.test-mail', ['sequence' => $step->sequence_id, 'sequenceStep' => $step->id]))
+            ->assertSessionHas('success', 'Test sent. 1 of 2 conditional sections were hidden for this recipient.');
+
+        $this->assertStringContainsString('VIP code', $this->sentHtml());
+        $this->assertStringNotContainsString('Gold code', $this->sentHtml());
+    }
+
+    /**
+     * With no contact row for the address of the user, the test send uses
+     * a new contact with no tags. It sees no section.
+     */
+    public function test_a_recipient_with_no_contact_row_sees_no_section(): void
+    {
+        $this->recipient->tags()->detach();
+        $this->recipient->forceDelete();
+
+        $this->sendNewsletter('<p>Hi</p>'.self::section('vip', 'VIP code'))
+            ->assertSessionHas('success', 'Test sent. 1 of 1 conditional section was hidden for this recipient.');
+
+        $this->assertStringNotContainsString('VIP code', $this->sentHtml());
+    }
+
+    public function test_a_liquid_render_error_names_the_liquid_problem(): void
+    {
+        $this->recipient->update(['extra_attributes' => ['count' => 0]]);
+
+        $this->sendNewsletter('<p>{{ 10 | divided_by: count }}</p>'.self::section('vip', 'VIP code'))
+            ->assertSessionMissing('success')
+            ->assertSessionHas('error', 'Failed to send test email. Liquid error. Correct the content and send again.');
+
+        $this->assertCount(0, Mail::mailer('array')->getSymfonyTransport()->messages());
+    }
+
+    /**
+     * The count comes from the stored results of the send. The test send
+     * does not evaluate the conditions a second time.
+     */
+    public function test_the_test_mail_sender_does_not_call_the_evaluator(): void
+    {
+        $source = (string) file_get_contents((string) (new ReflectionClass(TestMailSender::class))->getFileName());
+
+        $this->assertStringNotContainsString('ContentConditionEvaluator', $source);
+    }
+
+    private function sendNewsletter(string $html): TestResponse
+    {
+        $newsletter = Newsletter::factory()->for($this->user)->create();
+        $this->useContent($newsletter->message, $html);
+
+        return $this->actingAs($this->user)->post(route('newsletters.test-mail', $newsletter));
+    }
+
+    private function useContent(Message $message, string $html): void
+    {
+        $message->update([
+            'email_identity_id' => $this->identity->id,
+            'from_email' => $this->identity->email,
+            'html_content' => $html,
+            'text_content' => null,
+        ]);
+    }
+
+    private function sentHtml(): string
+    {
+        $sent = Mail::mailer('array')->getSymfonyTransport()->messages()->last();
+        $this->assertInstanceOf(SentMessage::class, $sent);
+
+        return (string) $sent->getOriginalMessage()->getHtmlBody();
+    }
+
+    private static function section(string $tag, string $inner): string
+    {
+        $condition = [['connector' => 'and', 'category' => 'tags', 'mode' => 'any', 'values' => [$tag]]];
+
+        return '<div data-bm-condition="'.htmlspecialchars((string) json_encode($condition), ENT_QUOTES).'"><p>'.$inner.'</p></div>';
+    }
+}
