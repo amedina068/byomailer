@@ -359,7 +359,7 @@ watch(
                                 </h1>
                                 <button
                                     type="button"
-                                    class="shrink-0 transition-opacity focus-visible:opacity-100 sm:pointer-fine:opacity-0 sm:pointer-fine:group-hover:opacity-100"
+                                    class="touch-hit-area shrink-0 transition-opacity focus-visible:opacity-100 sm:pointer-fine:opacity-0 sm:pointer-fine:group-hover:opacity-100"
                                     title="Edit title"
                                     @click="startEditingTitle"
                                 >

@@ -1,0 +1,183 @@
+import { readFileSync } from 'node:fs';
+
+import { mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { defineComponent } from 'vue';
+
+vi.mock('@inertiajs/vue3', () => ({
+    Head: defineComponent({ template: '<span />' }),
+    Link: defineComponent({
+        props: ['href'],
+        template: '<a :href="href"><slot /></a>',
+    }),
+    InfiniteScroll: defineComponent({ template: '<div><slot /></div>' }),
+    router: { visit: vi.fn(), post: vi.fn(), delete: vi.fn() },
+}));
+vi.mock('@/layouts/AppLayout.vue', () => ({
+    default: defineComponent({ template: '<main><slot /></main>' }),
+}));
+vi.mock('@/components/templates/HtmlPreview.vue', () => ({
+    default: defineComponent({ template: '<div />' }),
+}));
+
+import SegmentRow from '@/components/segments/SegmentRow.vue';
+import TagRow from '@/components/tags/TagRow.vue';
+
+import BlocksIndex from '../blocks/Index.vue';
+import ListsIndex from '../lists/Index.vue';
+import TemplatesIndex from '../templates/Index.vue';
+
+const LONG_NAME = `qa-${'x'.repeat(120)}-long-token-name`;
+const DATE = '2026-12-17T10:00:00Z';
+
+/** The name wraps inside a capped width, so the row actions stay near. */
+const expectWrappedName = (classes: string[]): void => {
+    expect(classes).toEqual(
+        expect.arrayContaining(['block', 'max-w-48', 'wrap-break-word']),
+    );
+};
+
+const textButton = (
+    wrapper: ReturnType<typeof mount>,
+    selector: string,
+    label: string,
+) => wrapper.findAll(selector).find((item) => item.text() === label)!;
+
+describe('long names in lists', () => {
+    it('wraps a long tag name', () => {
+        const wrapper = mount(TagRow, {
+            props: { tag: { id: 1, name: LONG_NAME, created_at: DATE } },
+        });
+
+        expectWrappedName(wrapper.get('td span').classes());
+        expect(wrapper.text()).toContain(LONG_NAME);
+    });
+
+    it('wraps a long list name and makes View a touch target', () => {
+        const wrapper = mount(ListsIndex, {
+            props: {
+                lists: [
+                    { id: 1, uuid: 'a', name: LONG_NAME, created_at: DATE },
+                ],
+            },
+        });
+
+        expectWrappedName(wrapper.get('tbody td span').classes());
+        expect(textButton(wrapper, 'a', 'View').classes()).toContain(
+            'touch-target',
+        );
+    });
+
+    it('wraps a long block name and its usage tag, and spaces Edit from Delete', () => {
+        const wrapper = mount(BlocksIndex, {
+            global: { stubs: { ConfirmDialog: true } },
+            props: {
+                blocks: [
+                    {
+                        id: 1,
+                        uuid: 'a',
+                        name: LONG_NAME,
+                        html_content: '<p>Hi</p>',
+                        created_at: DATE,
+                        updated_at: DATE,
+                    },
+                ],
+            },
+        });
+
+        expectWrappedName(wrapper.get('tbody td span').classes());
+        expectWrappedName(wrapper.get('tbody td code').classes());
+
+        const edit = textButton(wrapper, 'a', 'Edit');
+        const remove = textButton(wrapper, 'button', 'Delete');
+        expect(edit.classes()).toContain('touch-target');
+        expect(remove.classes()).toContain('touch-target');
+        expect(remove.element.parentElement!.classList).toContain(
+            'touch:gap-4',
+        );
+    });
+
+    it('caps a long segment name, shows it in full on hover, and makes Archive a touch target', () => {
+        const wrapper = mount(SegmentRow, {
+            props: {
+                segment: {
+                    id: 7,
+                    name: LONG_NAME,
+                    description: null,
+                    filters: [],
+                },
+                count: 12,
+                viewUrl: '/segments/7',
+            },
+        });
+        const name = wrapper.get('td span');
+
+        expect(name.classes()).toContain('truncate');
+        expect(name.attributes('title')).toBe(LONG_NAME);
+        expect(name.element.parentElement!.classList).toContain('max-w-48');
+        expect(
+            wrapper.get('button[aria-label="Archive segment"]').classes(),
+        ).toContain('touch-target');
+    });
+});
+
+describe('row actions on touch', () => {
+    it('makes the template card actions touch targets with space between them', () => {
+        const wrapper = mount(TemplatesIndex, {
+            props: {
+                showingArchived: false,
+                archivedCount: 0,
+                templates: {
+                    data: [
+                        {
+                            id: 1,
+                            name: LONG_NAME,
+                            html_content: '<p>Hi</p>',
+                            is_default: false,
+                            is_system: false,
+                            archived_at: null,
+                            created_at: DATE,
+                            updated_at: DATE,
+                        },
+                    ],
+                },
+            },
+        });
+
+        const edit = textButton(wrapper, 'a', 'Edit');
+        expect(edit.classes()).toContain('touch-target');
+        expect(textButton(wrapper, 'button', 'Duplicate').classes()).toContain(
+            'touch-target',
+        );
+        expect(textButton(wrapper, 'button', 'Archive').classes()).toContain(
+            'touch-target',
+        );
+        expect(
+            wrapper.get('button[title="Set as default"]').classes(),
+        ).toContain('touch-target');
+        expect(edit.element.parentElement!.classList).toContain('touch:gap-4');
+    });
+
+    it('shows the edit name button on touch and gives it a touch hit area', () => {
+        const page = readFileSync(
+            'resources/js/pages/sequences/Show.vue',
+            'utf8',
+        );
+        const [editName] = page.match(/<button[^>]*title="Edit name"/)!;
+
+        expect(editName).toContain('touch-hit-area');
+        expect(editName).toContain('sm:pointer-fine:opacity-0');
+        expect(editName).not.toMatch(/class="[^"]*(?<!:)opacity-0/);
+        expect(page).toMatch(/class="touch-target[^"]*"[^>]*>\s*View more/);
+    });
+
+    it('gives the edit title button of a newsletter a touch hit area', () => {
+        const page = readFileSync(
+            'resources/js/pages/newsletters/Show.vue',
+            'utf8',
+        );
+        const [editTitle] = page.match(/<button[^>]*title="Edit title"/)!;
+
+        expect(editTitle).toContain('touch-hit-area');
+    });
+});

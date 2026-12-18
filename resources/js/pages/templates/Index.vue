@@ -135,7 +135,7 @@ const toggleArchivedView = () => {
                     <button
                         v-if="props.showingArchived || props.archivedCount > 0"
                         type="button"
-                        class="text-sm font-medium text-primary transition hover:underline"
+                        class="touch-target inline-flex items-center justify-center text-sm font-medium text-primary transition hover:underline"
                         @click="toggleArchivedView"
                     >
                         {{
@@ -159,7 +159,7 @@ const toggleArchivedView = () => {
                                 <button
                                     v-if="!props.showingArchived"
                                     type="button"
-                                    class="absolute right-2 top-2 z-10 rounded-[var(--bm-radius-md)] p-1.5 transition hover:bg-background/80"
+                                    class="touch-target absolute right-2 top-2 z-10 inline-flex items-center justify-center rounded-[var(--bm-radius-md)] p-1.5 transition hover:bg-background/80"
                                     :title="template.is_default ? 'Default template' : 'Set as default'"
                                     @click="setDefault(template)"
                                 >
@@ -181,24 +181,24 @@ const toggleArchivedView = () => {
                                     <p class="mt-0.5 font-mono text-xs text-muted-foreground">
                                         Updated {{ formatDate(template.updated_at) }}
                                     </p>
-                                    <div class="mt-3 flex items-center gap-3">
+                                    <div class="mt-3 flex items-center gap-3 touch:gap-4">
                                         <Link
                                             v-if="!props.showingArchived"
-                                            class="text-sm font-medium text-primary transition hover:underline"
+                                            class="touch-target inline-flex items-center justify-center text-sm font-medium text-primary transition hover:underline"
                                             :href="EmailTemplateController.edit(template.id).url"
                                         >
                                             Edit
                                         </Link>
                                         <button
                                             v-if="!props.showingArchived"
-                                            class="text-sm font-medium text-muted-foreground transition hover:underline"
+                                            class="touch-target inline-flex items-center justify-center text-sm font-medium text-muted-foreground transition hover:underline"
                                             @click="duplicateTemplate(template)"
                                         >
                                             Duplicate
                                         </button>
                                         <button
                                             v-if="!props.showingArchived && !template.is_default"
-                                            class="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground transition hover:underline"
+                                            class="touch-target inline-flex items-center justify-center gap-1 text-sm font-medium text-muted-foreground transition hover:underline"
                                             @click="archiveTemplate(template)"
                                         >
                                             <PhArchive weight="regular" class="h-4 w-4" />
@@ -206,7 +206,7 @@ const toggleArchivedView = () => {
                                         </button>
                                         <button
                                             v-if="props.showingArchived"
-                                            class="inline-flex items-center gap-1 text-sm font-medium text-primary transition hover:underline"
+                                            class="touch-target inline-flex items-center justify-center gap-1 text-sm font-medium text-primary transition hover:underline"
                                             @click="unarchiveTemplate(template)"
                                         >
                                             <PhArrowCounterClockwise weight="regular" class="h-4 w-4" />

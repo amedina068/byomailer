@@ -513,7 +513,7 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
                             </h1>
                             <button
                                 type="button"
-                                class="shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+                                class="touch-hit-area shrink-0 transition-opacity focus-visible:opacity-100 sm:pointer-fine:opacity-0 sm:pointer-fine:group-hover:opacity-100"
                                 title="Edit name"
                                 @click="startEditingName"
                             >
@@ -571,7 +571,7 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
                         </span>
                         <Link
                             :href="card.href"
-                            class="text-xs font-medium transition hover:underline"
+                            class="touch-target inline-flex items-center justify-center text-xs font-medium transition hover:underline"
                             style="color: var(--bm-accent);"
                         >
                             View more

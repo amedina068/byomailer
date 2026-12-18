@@ -116,4 +116,19 @@ describe('API tokens page', () => {
             expect.anything(),
         );
     });
+
+    it('wraps a long token name and keeps Delete in the row on a phone', () => {
+        const wrapper = mountPage();
+        const name = wrapper.get('[data-test="token-name"]');
+        const deleteButton = wrapper
+            .findAll('button')
+            .find((b) => b.text() === 'Delete')!;
+
+        expect(name.classes()).toContain('wrap-break-word');
+        expect(name.element.parentElement!.classList).toContain('min-w-0');
+        expect(name.element.parentElement!.classList).toContain('flex-1');
+        expect(deleteButton.classes()).toEqual(
+            expect.arrayContaining(['shrink-0', 'touch-target']),
+        );
+    });
 });

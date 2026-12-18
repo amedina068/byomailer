@@ -35,7 +35,7 @@ const select = (value: string | null): void => {
     <div ref="rootRef" class="relative">
         <button
             type="button"
-            class="flex items-center gap-1 rounded-[var(--bm-radius-md)] px-2 py-1.5 text-xs transition hover:bg-muted disabled:opacity-50"
+            class="touch-target flex items-center gap-1 rounded-[var(--bm-radius-md)] px-2 py-1.5 text-xs transition hover:bg-muted disabled:opacity-50"
             :class="{ 'bg-muted': isOpen }"
             :disabled="disabled"
             :title="`Font family — ${currentLabel}`"

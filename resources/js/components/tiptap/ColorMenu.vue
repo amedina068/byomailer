@@ -57,7 +57,7 @@ const reset = (): void => {
     <div ref="rootRef" class="relative">
         <button
             type="button"
-            class="flex items-center gap-1 rounded-[var(--bm-radius-md)] p-1.5 transition hover:bg-muted disabled:opacity-50"
+            class="touch-target flex items-center gap-1 rounded-[var(--bm-radius-md)] p-1.5 transition hover:bg-muted disabled:opacity-50"
             :class="{ 'bg-muted': isOpen }"
             :disabled="disabled"
             title="Text color"
