@@ -316,9 +316,15 @@ const { activeSection, sidebarItems } = useDocumentationSidebar('email-templates
                     <code>VIP</code> matches the tag <code>vip</code>.
                 </li>
                 <li>
-                    If a condition refers to a deleted tag, list, topic or
-                    segment, the section is hidden, and the email still goes
-                    out. A section that BYOMailer cannot read is also hidden.
+                    If a tag, list or topic is deleted after the save, a
+                    condition in mode any skips it, and the other values still
+                    count. In mode all or none, the deleted value hides the
+                    section. If the segment is deleted or archived, the section
+                    is hidden.
+                </li>
+                <li>
+                    If BYOMailer cannot read the structure of a section, that
+                    email fails and the other emails still go out.
                 </li>
                 <li>
                     An email with a conditional section sends one email for each

@@ -36,5 +36,11 @@ describe('Newsletters API reference', () => {
         expect(text).toContain('Supports Liquid, for example {{ name }}.');
         expect(text).toContain('Liquid and conditional sections');
         expect(text).toContain(`<div data-bm-condition='…'>`);
+        expect(text).toContain(
+            'In mode all or none, the deleted value hides the section. If the segment is deleted or archived, the section is hidden.',
+        );
+        expect(text).toContain(
+            'If BYOMailer cannot read the structure of a section, that email fails and the other emails still go out.',
+        );
     });
 });
