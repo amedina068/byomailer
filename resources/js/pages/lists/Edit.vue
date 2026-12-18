@@ -8,6 +8,7 @@ import TiptapEditor from '@/components/TiptapEditor.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
+import { useAccessLevel } from '@/composables/useAccessLevel';
 import type { EmailTemplateSummary } from '@/composables/useTemplateApply';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { hasContentPlaceholder, hydrateTemplate } from '@/lib/template-slot';
@@ -71,6 +72,7 @@ const optInEmailIdentityId = ref(
 );
 
 const hasEmailIdentities = computed(() => props.emailIdentities.length > 0);
+const { isReadOnly } = useAccessLevel();
 
 const isTemplatePickerOpen = ref(false);
 
@@ -282,6 +284,7 @@ const handleTemplateSelect = (template: EmailTemplateSummary) => {
                                     <TiptapEditor
                                         v-model="optInContent"
                                         placeholder="Write your opt-in email content..."
+                                        :disabled="isReadOnly"
                                     />
                                     <input
                                         type="hidden"
@@ -296,7 +299,10 @@ const handleTemplateSelect = (template: EmailTemplateSummary) => {
                         </div>
 
                         <div class="flex flex-wrap items-center gap-3">
-                            <Button type="submit" :disabled="processing">
+                            <Button
+                                type="submit"
+                                :disabled="processing || isReadOnly"
+                            >
                                 <Spinner v-if="processing" class="mr-2" />
                                 Save changes
                             </Button>

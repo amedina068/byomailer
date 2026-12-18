@@ -1,6 +1,10 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent } from 'vue';
+
+const { auth } = vi.hoisted(() => ({
+    auth: { user: { role: 'editor' } },
+}));
 
 vi.mock('@inertiajs/vue3', () => ({
     Form: defineComponent({
@@ -8,6 +12,7 @@ vi.mock('@inertiajs/vue3', () => ({
     }),
     Head: defineComponent({ template: '<span />' }),
     Link: defineComponent({ template: '<a><slot /></a>' }),
+    usePage: () => ({ props: { auth } }),
 }));
 vi.mock('@/layouts/AppLayout.vue', () => ({
     default: defineComponent({ template: '<main><slot /></main>' }),
@@ -93,4 +98,26 @@ describe('List edit page', () => {
         expect(wrapper.text()).toContain('No email identities yet.');
         expect(wrapper.text()).not.toContain('sending identity');
     });
+
+    it('disables the save button for a viewer', () => {
+        auth.user.role = 'viewer';
+
+        expect(
+            mountListEdit(true)
+                .get('button[type="submit"]')
+                .attributes('disabled'),
+        ).toBeDefined();
+    });
+
+    it('keeps the save button enabled for an editor', () => {
+        expect(
+            mountListEdit(true)
+                .get('button[type="submit"]')
+                .attributes('disabled'),
+        ).toBeUndefined();
+    });
+});
+
+afterEach(() => {
+    auth.user.role = 'editor';
 });

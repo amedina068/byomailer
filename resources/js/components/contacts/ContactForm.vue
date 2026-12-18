@@ -5,8 +5,10 @@ import ContactController from '@/actions/App/Http/Controllers/ContactController'
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { useAccessLevel } from '@/composables/useAccessLevel';
 
 const storeRoute = ContactController.store();
+const { isReadOnly } = useAccessLevel();
 </script>
 
 <template>
@@ -48,7 +50,7 @@ const storeRoute = ContactController.store();
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
-            <Button type="submit" :disabled="processing">
+            <Button type="submit" :disabled="processing || isReadOnly">
                 <Spinner v-if="processing" class="mr-2" />
                 Create contact
             </Button>
