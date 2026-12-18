@@ -61,7 +61,7 @@ class ConditionalTestSendTest extends TestCase
         $html = self::section('vip', 'VIP code').self::section('gold', 'Gold code'.self::section('vip', 'Gold VIP code'));
 
         $this->sendNewsletter($html)
-            ->assertSessionHas('success', 'Test sent. 2 of 3 conditional sections were hidden for this recipient.');
+            ->assertSessionHas('success', "Test sent to {$this->user->email}. 2 of 3 conditional sections are hidden in this test, because your contact record does not match them.");
 
         $sent = $this->sentHtml();
         $this->assertStringContainsString('VIP code', $sent);
@@ -69,13 +69,22 @@ class ConditionalTestSendTest extends TestCase
         $this->assertStringNotContainsString('Gold VIP code', $sent);
     }
 
-    public function test_one_section_uses_the_singular(): void
+    /**
+     * The noun agrees with the number of sections. The verb agrees with the
+     * number of hidden sections.
+     */
+    public function test_the_text_agrees_with_the_counts(): void
     {
+        $sent = "Test sent to {$this->user->email}.";
+
         $this->sendNewsletter('<p>Hi</p>'.self::section('vip', 'VIP code'))
-            ->assertSessionHas('success', 'Test sent. 0 of 1 conditional section was hidden for this recipient.');
+            ->assertSessionHas('success', "{$sent} The conditional section is shown.");
+
+        $this->sendNewsletter(self::section('vip', 'VIP code').self::section('vip', 'More VIP code'))
+            ->assertSessionHas('success', "{$sent} All 2 conditional sections are shown.");
 
         $this->sendNewsletter('<p>Hi</p>'.self::section('gold', 'Gold code'))
-            ->assertSessionHas('success', 'Test sent. 1 of 1 conditional section was hidden for this recipient.');
+            ->assertSessionHas('success', "{$sent} 1 of 1 conditional section is hidden in this test, because your contact record does not match it.");
     }
 
     public function test_a_message_with_no_section_keeps_the_old_text(): void
@@ -91,7 +100,7 @@ class ConditionalTestSendTest extends TestCase
 
         $this->actingAs($this->user)
             ->post(route('sequences.steps.test-mail', ['sequence' => $step->sequence_id, 'sequenceStep' => $step->id]))
-            ->assertSessionHas('success', 'Test sent. 1 of 2 conditional sections were hidden for this recipient.');
+            ->assertSessionHas('success', "Test sent to {$this->user->email}. 1 of 2 conditional sections is hidden in this test, because your contact record does not match it.");
 
         $this->assertStringContainsString('VIP code', $this->sentHtml());
         $this->assertStringNotContainsString('Gold code', $this->sentHtml());
@@ -107,7 +116,7 @@ class ConditionalTestSendTest extends TestCase
         $this->recipient->forceDelete();
 
         $this->sendNewsletter('<p>Hi</p>'.self::section('vip', 'VIP code'))
-            ->assertSessionHas('success', 'Test sent. 1 of 1 conditional section was hidden for this recipient.');
+            ->assertSessionHas('success', "Test sent to {$this->user->email}. 1 of 1 conditional section is hidden in this test, because your contact record does not match it.");
 
         $this->assertStringNotContainsString('VIP code', $this->sentHtml());
     }

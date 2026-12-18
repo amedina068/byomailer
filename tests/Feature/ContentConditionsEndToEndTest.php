@@ -129,7 +129,7 @@ class ContentConditionsEndToEndTest extends TestCase
             ->assertOk();
 
         $this->actingAs($this->user, 'web')->post(route('newsletters.test-mail', $newsletter))
-            ->assertSessionHas('success', 'Test sent. 1 of 3 conditional sections were hidden for this recipient.');
+            ->assertSessionHas('success', "Test sent to {$this->user->email}. 1 of 3 conditional sections is hidden in this test, because your contact record does not match it.");
     }
 
     private function sendChunk(Newsletter $newsletter, Contact ...$contacts): void

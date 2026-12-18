@@ -109,8 +109,17 @@ abstract class TestMailSender
             return 'Test email sent to '.$email;
         }
 
-        return $total === 1
-            ? "Test sent. {$hidden} of 1 conditional section was hidden for this recipient."
-            : "Test sent. {$hidden} of {$total} conditional sections were hidden for this recipient.";
+        $sent = "Test sent to {$email}.";
+
+        if ($hidden === 0) {
+            return $total === 1 ? "{$sent} The conditional section is shown." : "{$sent} All {$total} conditional sections are shown.";
+        }
+
+        // The noun agrees with the total. The verb agrees with the hidden count.
+        $sections = $total === 1 ? 'section' : 'sections';
+
+        return $hidden === 1
+            ? "{$sent} 1 of {$total} conditional {$sections} is hidden in this test, because your contact record does not match it."
+            : "{$sent} {$hidden} of {$total} conditional {$sections} are hidden in this test, because your contact record does not match them.";
     }
 }
