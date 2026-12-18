@@ -69,6 +69,96 @@ class DocumentationPostmanController extends Controller
             $this->emailTemplatesFolder(),
             $this->emailLogsFolder(),
             $this->webhooksFolder(),
+            $this->visualAutomationsFolder(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function visualAutomationsFolder(): array
+    {
+        return [
+            'name' => 'Visual Automations',
+            'description' => 'Build workflow automations: 1 to 5 triggers, then actions, delays and yes or no conditions. The re-entry setting decides if a contact can enter again. A new automation is a draft. A live automation cannot be changed. Pause it with the status endpoint first.',
+            'item' => [
+                $this->buildRequest(
+                    'List Visual Automations',
+                    'GET',
+                    'api/v1/visual-automations',
+                    'Retrieve the visual automations of the client, newest first. Cursor-paginated (per_page up to 100, cursor for the next or previous page). Filter with ?status=draft or ?status=live. Each item has enrollments_count (all contacts that entered it) and active_enrollments_count (the contacts in it now).'
+                ),
+                $this->buildRequest(
+                    'Get Visual Automation',
+                    'GET',
+                    'api/v1/visual-automations/:visualAutomationId',
+                    'Retrieve one visual automation with its whole workflow graph.'
+                ),
+                $this->buildRequest(
+                    'Create Visual Automation',
+                    'POST',
+                    'api/v1/visual-automations',
+                    'Create a draft visual automation. The workflow gets the same checks as in the dashboard. A draft enrolls no contact.',
+                    [
+                        'name' => 'Welcome flow',
+                        'workflow' => $this->exampleVisualAutomationWorkflow(),
+                        'reentry' => 'after_exit',
+                        'reentry_wait_days' => 30,
+                        'project_ids' => [1],
+                    ]
+                ),
+                $this->buildRequest(
+                    'Update Visual Automation',
+                    'PATCH',
+                    'api/v1/visual-automations/:visualAutomationId',
+                    'Change the name, the workflow, the re-entry setting or the projects of a draft. A field that you do not send keeps its value. A sent workflow replaces the whole stored workflow. A live automation returns 422. Only project_ids can change on a live automation.',
+                    [
+                        'name' => 'Welcome flow v2',
+                    ]
+                ),
+                $this->buildRequest(
+                    'Change Visual Automation Status',
+                    'PATCH',
+                    'api/v1/visual-automations/:visualAutomationId/status',
+                    'Set status to live to switch the automation on, or to draft to pause it. If the activation check fails, the response is 422 and errors.status lists the problems.',
+                    [
+                        'status' => 'live',
+                    ]
+                ),
+                $this->buildRequest(
+                    'Delete Visual Automation',
+                    'DELETE',
+                    'api/v1/visual-automations/:visualAutomationId',
+                    'Delete the automation. The contacts in it stop at their current step. If another automation starts this automation, the response is 422.'
+                ),
+                $this->buildRequest(
+                    'Start Visual Automation For A Contact',
+                    'POST',
+                    'api/v1/visual-automations/:visualAutomationId/trigger',
+                    'Start a live automation for one contact through its first API trigger. Send contact_id or an exact email, not both. 201 when the contact enters now. 200 with enrolled false when the contact is in the automation or the re-entry setting does not let it enter again.',
+                    [
+                        'contact_id' => 1,
+                    ]
+                ),
+            ],
+        ];
+    }
+
+    /**
+     * @return array{nodes: list<array<string, mixed>>, edges: list<array<string, string>>}
+     */
+    private function exampleVisualAutomationWorkflow(): array
+    {
+        return [
+            'nodes' => [
+                ['id' => 'trigger-1', 'type' => 'trigger', 'position' => ['x' => 0, 'y' => 0], 'data' => ['trigger_type' => 'contact_added_to_list', 'value' => 1]],
+                ['id' => 'delay-1', 'type' => 'delay', 'position' => ['x' => 0, 'y' => 200], 'data' => ['duration' => 2, 'unit' => 'days']],
+                ['id' => 'action-1', 'type' => 'action', 'position' => ['x' => 0, 'y' => 400], 'data' => ['action_type' => 'add_tag', 'value' => 1]],
+            ],
+            'edges' => [
+                ['id' => 'edge-1', 'source' => 'trigger-1', 'target' => 'delay-1'],
+                ['id' => 'edge-2', 'source' => 'delay-1', 'target' => 'action-1'],
+            ],
         ];
     }
 

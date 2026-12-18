@@ -6768,6 +6768,571 @@
                     }
                 }
             }
+        },
+        "/visual-automations": {
+            "get": {
+                "operationId": "v1.visual-automations.index",
+                "description": "Returns the visual automations of your client, newest first, with the\nnumber of contacts that entered each one and the number of contacts in\nit now.",
+                "summary": "List visual automations",
+                "tags": [
+                    "Visual automations"
+                ],
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "draft",
+                                "live"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `VisualAutomationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/VisualAutomationResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "next_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "The \"cursor\" that points to the next set of items."
+                                                },
+                                                "prev_cursor": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "The \"cursor\" that points to the previous set of items."
+                                                }
+                                            },
+                                            "required": [
+                                                "path",
+                                                "per_page",
+                                                "next_cursor",
+                                                "prev_cursor"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "description": "The number of seconds to wait before you send the request again.",
+                                "schema": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "v1.visual-automations.store",
+                "description": "Creates a draft with the same checks as the dashboard. A draft enrolls\nno contact. Switch it on with the status endpoint.",
+                "summary": "Create a visual automation",
+                "tags": [
+                    "Visual automations"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreVisualAutomationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`VisualAutomationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/VisualAutomationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "description": "The number of seconds to wait before you send the request again.",
+                                "schema": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/visual-automations/{visualAutomationId}": {
+            "get": {
+                "operationId": "v1.visual-automations.show",
+                "description": "Returns one visual automation with its whole workflow graph.",
+                "summary": "Get a visual automation",
+                "tags": [
+                    "Visual automations"
+                ],
+                "parameters": [
+                    {
+                        "name": "visualAutomationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`VisualAutomationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/VisualAutomationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "description": "The number of seconds to wait before you send the request again.",
+                                "schema": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "v1.visual-automations.update",
+                "description": "Changes the fields that you send. A sent `workflow` replaces the whole\nstored workflow. A sent `reentry` of `never` clears `reentry_wait_days`. A live automation cannot be changed: the response is\n422. Pause it with the status endpoint first. Only `project_ids` can\nchange on a live automation.",
+                "summary": "Update a visual automation",
+                "tags": [
+                    "Visual automations"
+                ],
+                "parameters": [
+                    {
+                        "name": "visualAutomationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateVisualAutomationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`VisualAutomationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/VisualAutomationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "description": "The number of seconds to wait before you send the request again.",
+                                "schema": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "v1.visual-automations.destroy",
+                "description": "Deletes the automation. The contacts in it stop at their current step.\nIf another automation starts this automation, the response is 422.\nRemove the start_automation step from that automation first.",
+                "summary": "Delete a visual automation",
+                "tags": [
+                    "Visual automations"
+                ],
+                "parameters": [
+                    {
+                        "name": "visualAutomationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "description": "The number of seconds to wait before you send the request again.",
+                                "schema": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/visual-automations/{visualAutomationId}/status": {
+            "patch": {
+                "operationId": "v1.visual-automations.status",
+                "description": "Set `status` to `live` to switch the automation on, or to `draft` to\npause it. Before the automation goes live, the stored workflow gets the\nsame checks as in the dashboard: the save rules, a step after the\ntrigger, and a live sequence in each `add_sequence` step. If a check\nfails, the response is 422 and `errors.status` lists the problems. A\nlive automation enrolls the contacts that match its trigger from now\non. A paused automation enrolls no contact, and the contacts in it wait\nat their step until it goes live again.",
+                "summary": "Change the status of a visual automation",
+                "tags": [
+                    "Visual automations"
+                ],
+                "parameters": [
+                    {
+                        "name": "visualAutomationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateVisualAutomationStatusRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`VisualAutomationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/VisualAutomationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "description": "The number of seconds to wait before you send the request again.",
+                                "schema": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -8152,6 +8717,279 @@
                 ],
                 "title": "StoreProjectRequest"
             },
+            "StoreVisualAutomationRequest": {
+                "type": "object",
+                "description": "Validates a new or changed visual automation. A save never requires live\nsequences: a new automation is a draft, and a live automation cannot be\nsaved (UpdateVisualAutomation). The activation checks the sequences.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "workflow": {
+                        "type": "object",
+                        "properties": {
+                            "nodes": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "string",
+                                            "maxLength": 255
+                                        },
+                                        "type": {
+                                            "type": "string",
+                                            "enum": [
+                                                "trigger",
+                                                "condition",
+                                                "action",
+                                                "delay"
+                                            ]
+                                        },
+                                        "position": {
+                                            "type": "object",
+                                            "properties": {
+                                                "x": {
+                                                    "type": "number"
+                                                },
+                                                "y": {
+                                                    "type": "number"
+                                                }
+                                            },
+                                            "required": [
+                                                "x",
+                                                "y"
+                                            ]
+                                        },
+                                        "data": {
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ],
+                                            "properties": {
+                                                "trigger_type": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "contact_added_to_list",
+                                                        "removed_from_list",
+                                                        "tag_added",
+                                                        "removed_tag",
+                                                        "added_to_sequence",
+                                                        "sequence_finished",
+                                                        "attribute_changed",
+                                                        "contact_subscribed",
+                                                        "contact_resubscribed",
+                                                        "api",
+                                                        null
+                                                    ]
+                                                },
+                                                "action_type": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "add_tag",
+                                                        "remove_tag",
+                                                        "add_list",
+                                                        "remove_list",
+                                                        "add_sequence",
+                                                        "unsubscribe_contact",
+                                                        "webhook",
+                                                        "set_attribute",
+                                                        "remove_from_sequence",
+                                                        "exit_automation",
+                                                        "start_automation",
+                                                        null
+                                                    ]
+                                                },
+                                                "condition_type": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "has_tag",
+                                                        "not_has_tag",
+                                                        "in_list",
+                                                        "not_in_list",
+                                                        "subscribed_to_topic",
+                                                        "not_subscribed_to_topic",
+                                                        "in_sequence",
+                                                        "not_in_sequence",
+                                                        "opened_email",
+                                                        "clicked_email",
+                                                        "attribute",
+                                                        "in_segment",
+                                                        "not_in_segment",
+                                                        "random_split",
+                                                        null
+                                                    ]
+                                                },
+                                                "value": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "duration": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "unit": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "minutes",
+                                                        "hours",
+                                                        "days",
+                                                        null
+                                                    ]
+                                                },
+                                                "url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "maxLength": 2048
+                                                },
+                                                "attribute_key": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "maxLength": 255
+                                                },
+                                                "attribute_value": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "maxLength": 1000
+                                                },
+                                                "days": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1,
+                                                    "maximum": 365
+                                                },
+                                                "percent": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1,
+                                                    "maximum": 99
+                                                },
+                                                "operator": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "maxLength": 50
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "type",
+                                        "position"
+                                    ]
+                                },
+                                "minItems": 1,
+                                "maxItems": 200,
+                                "uniqueItems": true
+                            },
+                            "edges": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "string",
+                                            "maxLength": 255
+                                        },
+                                        "source": {
+                                            "type": "string",
+                                            "maxLength": 255
+                                        },
+                                        "target": {
+                                            "type": "string",
+                                            "maxLength": 255
+                                        },
+                                        "sourceHandle": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "enum": [
+                                                "yes",
+                                                "no",
+                                                null
+                                            ]
+                                        },
+                                        "targetHandle": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "maxLength": 255
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "source",
+                                        "target"
+                                    ]
+                                },
+                                "maxItems": 200,
+                                "uniqueItems": true
+                            }
+                        },
+                        "required": [
+                            "nodes",
+                            "edges"
+                        ]
+                    },
+                    "reentry": {
+                        "type": "string",
+                        "enum": [
+                            "never",
+                            "after_exit"
+                        ]
+                    },
+                    "reentry_wait_days": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 365
+                    },
+                    "project_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    }
+                },
+                "required": [
+                    "name",
+                    "workflow"
+                ],
+                "title": "StoreVisualAutomationRequest"
+            },
             "StoreWebhookEndpointRequest": {
                 "type": "object",
                 "properties": {
@@ -8479,6 +9317,295 @@
                 ],
                 "title": "UpdateProjectRequest"
             },
+            "UpdateVisualAutomationRequest": {
+                "type": "object",
+                "description": "Validates a partial change of a visual automation through the API. Each\ntop-level field of the save request is optional. A sent workflow gets all\nthe rules of a save, and it replaces the stored workflow.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "workflow": {
+                        "type": "object",
+                        "properties": {
+                            "nodes": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "string",
+                                            "maxLength": 255
+                                        },
+                                        "type": {
+                                            "type": "string",
+                                            "enum": [
+                                                "trigger",
+                                                "condition",
+                                                "action",
+                                                "delay"
+                                            ]
+                                        },
+                                        "position": {
+                                            "type": "object",
+                                            "properties": {
+                                                "x": {
+                                                    "type": "number"
+                                                },
+                                                "y": {
+                                                    "type": "number"
+                                                }
+                                            },
+                                            "required": [
+                                                "x",
+                                                "y"
+                                            ]
+                                        },
+                                        "data": {
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ],
+                                            "properties": {
+                                                "trigger_type": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "contact_added_to_list",
+                                                        "removed_from_list",
+                                                        "tag_added",
+                                                        "removed_tag",
+                                                        "added_to_sequence",
+                                                        "sequence_finished",
+                                                        "attribute_changed",
+                                                        "contact_subscribed",
+                                                        "contact_resubscribed",
+                                                        "api",
+                                                        null
+                                                    ]
+                                                },
+                                                "action_type": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "add_tag",
+                                                        "remove_tag",
+                                                        "add_list",
+                                                        "remove_list",
+                                                        "add_sequence",
+                                                        "unsubscribe_contact",
+                                                        "webhook",
+                                                        "set_attribute",
+                                                        "remove_from_sequence",
+                                                        "exit_automation",
+                                                        "start_automation",
+                                                        null
+                                                    ]
+                                                },
+                                                "condition_type": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "has_tag",
+                                                        "not_has_tag",
+                                                        "in_list",
+                                                        "not_in_list",
+                                                        "subscribed_to_topic",
+                                                        "not_subscribed_to_topic",
+                                                        "in_sequence",
+                                                        "not_in_sequence",
+                                                        "opened_email",
+                                                        "clicked_email",
+                                                        "attribute",
+                                                        "in_segment",
+                                                        "not_in_segment",
+                                                        "random_split",
+                                                        null
+                                                    ]
+                                                },
+                                                "value": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "duration": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "unit": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "minutes",
+                                                        "hours",
+                                                        "days",
+                                                        null
+                                                    ]
+                                                },
+                                                "url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "maxLength": 2048
+                                                },
+                                                "attribute_key": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "maxLength": 255
+                                                },
+                                                "attribute_value": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "maxLength": 1000
+                                                },
+                                                "days": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1,
+                                                    "maximum": 365
+                                                },
+                                                "percent": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1,
+                                                    "maximum": 99
+                                                },
+                                                "operator": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "maxLength": 50
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "type",
+                                        "position"
+                                    ]
+                                },
+                                "minItems": 1,
+                                "maxItems": 200,
+                                "uniqueItems": true
+                            },
+                            "edges": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "string",
+                                            "maxLength": 255
+                                        },
+                                        "source": {
+                                            "type": "string",
+                                            "maxLength": 255
+                                        },
+                                        "target": {
+                                            "type": "string",
+                                            "maxLength": 255
+                                        },
+                                        "sourceHandle": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "enum": [
+                                                "yes",
+                                                "no",
+                                                null
+                                            ]
+                                        },
+                                        "targetHandle": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "maxLength": 255
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "source",
+                                        "target"
+                                    ]
+                                },
+                                "maxItems": 200,
+                                "uniqueItems": true
+                            }
+                        },
+                        "required": [
+                            "nodes",
+                            "edges"
+                        ]
+                    },
+                    "reentry": {
+                        "type": "string",
+                        "enum": [
+                            "never",
+                            "after_exit"
+                        ]
+                    },
+                    "reentry_wait_days": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 365
+                    },
+                    "project_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    }
+                },
+                "required": [
+                    "workflow"
+                ],
+                "title": "UpdateVisualAutomationRequest"
+            },
+            "UpdateVisualAutomationStatusRequest": {
+                "type": "object",
+                "description": "Validates the status value. VisualAutomationStatusService checks the\nstored workflow under a row lock before the automation goes live.",
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "draft",
+                            "live"
+                        ]
+                    }
+                },
+                "required": [
+                    "status"
+                ],
+                "title": "UpdateVisualAutomationStatusRequest"
+            },
             "UpdateWebhookEndpointRequest": {
                 "type": "object",
                 "properties": {
@@ -8494,6 +9621,94 @@
                     }
                 },
                 "title": "UpdateWebhookEndpointRequest"
+            },
+            "VisualAutomationResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "workflow": {
+                        "type": "object",
+                        "properties": {
+                            "nodes": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            },
+                            "edges": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "required": [
+                            "nodes",
+                            "edges"
+                        ]
+                    },
+                    "reentry": {
+                        "type": "string",
+                        "enum": [
+                            "never",
+                            "after_exit"
+                        ]
+                    },
+                    "reentry_wait_days": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "enrollments_count": {
+                        "type": "integer"
+                    },
+                    "active_enrollments_count": {
+                        "type": "integer"
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "project_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "status",
+                    "workflow",
+                    "reentry",
+                    "reentry_wait_days",
+                    "enrollments_count",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "VisualAutomationResource"
             },
             "WebhookDeliveryResource": {
                 "type": "object",

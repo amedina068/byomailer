@@ -187,6 +187,20 @@ export function useDocumentationSidebar(activePage: string): DocumentationNav {
             ],
         },
         {
+            slug: 'api-visual-automations',
+            title: 'Visual Automations',
+            href: '/documentation/api/visual-automations',
+            group: 'Content',
+            children: [
+                { title: 'List All', method: 'GET' },
+                { title: 'Get Visual Automation', method: 'GET' },
+                { title: 'Create Visual Automation', method: 'POST' },
+                { title: 'Update Visual Automation', method: 'PATCH' },
+                { title: 'Change Status', method: 'PATCH' },
+                { title: 'Delete Visual Automation', method: 'DELETE' },
+            ],
+        },
+        {
             slug: 'api-email-templates',
             title: 'Email Templates',
             href: '/documentation/api/email-templates',

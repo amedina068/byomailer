@@ -83,7 +83,7 @@ class VisualAutomationWorkflowValidator
      *
      * @var array<string, list<string>>
      */
-    private const REFERENCES = [
+    public const REFERENCES = [
         'tag' => ['add_tag', 'remove_tag', 'has_tag', 'not_has_tag', 'tag_added', 'removed_tag'],
         'list' => ['add_list', 'remove_list', 'in_list', 'not_in_list', 'contact_added_to_list', 'removed_from_list'],
         'topic' => ['subscribed_to_topic', 'not_subscribed_to_topic'],
@@ -95,7 +95,7 @@ class VisualAutomationWorkflowValidator
     /**
      * @var array<string, class-string<Model>>
      */
-    private const MODELS = [
+    public const MODELS = [
         'tag' => Tag::class,
         'list' => MailList::class,
         'topic' => Topic::class,
