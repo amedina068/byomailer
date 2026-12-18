@@ -188,7 +188,7 @@ const statCards = computed(() => [
         bg: 'var(--bm-success-dim)',
     },
     {
-        label: 'Unsubscribes',
+        label: 'Unsubscribed',
         value: props.weeklyStats.unsubscribed,
         icon: PhUserMinus,
         color: '--bm-error',
@@ -748,7 +748,7 @@ const statCards = computed(() => [
                                                 class="px-4 py-2.5 text-right text-[10px] font-semibold tracking-widest uppercase"
                                                 style="color: var(--bm-text-3)"
                                             >
-                                                Unsub
+                                                Unsubscribed
                                             </th>
                                         </tr>
                                     </thead>

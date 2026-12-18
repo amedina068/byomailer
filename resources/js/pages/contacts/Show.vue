@@ -38,6 +38,7 @@ import CreateListModal from '@/components/lists/CreateListModal.vue';
 import CreateTagModal from '@/components/tags/CreateTagModal.vue';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useDateFormat } from '@/composables/useDateFormat';
 import { toast } from '@/composables/useToast';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { show as contactMailShow } from '@/routes/contact-mails';
@@ -149,8 +150,7 @@ const initials = computed(() => {
     return (parts[0][0] + parts[1][0]).toUpperCase();
 });
 
-const formatDateTime = (value?: string | null) =>
-    value ? new Date(value).toLocaleString() : '—';
+const { formatDateTime } = useDateFormat();
 
 const copiedField = ref<string | null>(null);
 

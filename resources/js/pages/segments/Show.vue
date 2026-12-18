@@ -99,20 +99,18 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-const sentenceContext = computed(
-    (): FilterSentenceContext => ({
-        lists: props.lists.map((list) => ({ id: list.id, name: list.name })),
-        topics: (props.topics ?? []).map((topic) => ({
-            id: topic.id,
-            name: topic.name,
-            list_name: topic.list_name,
-        })),
-        newsletters: (props.filterNewsletters ?? []).map((newsletter) => ({
-            id: newsletter.id,
-            title: newsletter.title,
-        })),
-    }),
-);
+const sentenceContext = computed((): FilterSentenceContext => ({
+    lists: props.lists.map((list) => ({ id: list.id, name: list.name })),
+    topics: (props.topics ?? []).map((topic) => ({
+        id: topic.id,
+        name: topic.name,
+        list_name: topic.list_name,
+    })),
+    newsletters: (props.filterNewsletters ?? []).map((newsletter) => ({
+        id: newsletter.id,
+        title: newsletter.title,
+    })),
+}));
 
 const filters = computed(() => props.segment.filters ?? []);
 const hasMatches = computed(() => props.matchingCount > 0);
@@ -325,24 +323,11 @@ const goTo = (url: string | null): void => {
 
                 <div v-if="hasMatches" class="mt-4 overflow-x-auto">
                     <table class="min-w-full text-sm">
-                        <thead
-                            class="text-left text-[11px] tracking-wide uppercase"
-                            style="
-                                background-color: var(--bm-surface-2);
-                                color: var(--bm-text-3);
-                            "
-                        >
+                        <thead class="bm-table-head">
                             <tr>
-                                <th scope="col" class="px-6 py-2.5 font-medium">
-                                    Name
-                                </th>
-                                <th scope="col" class="px-6 py-2.5 font-medium">
-                                    Email
-                                </th>
-                                <th
-                                    scope="col"
-                                    class="px-6 py-2.5 text-right font-medium"
-                                >
+                                <th scope="col" class="px-6 py-2.5">Name</th>
+                                <th scope="col" class="px-6 py-2.5">Email</th>
+                                <th scope="col" class="px-6 py-2.5 text-right">
                                     Status
                                 </th>
                             </tr>

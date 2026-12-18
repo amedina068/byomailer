@@ -3,6 +3,7 @@ import { Link, router } from '@inertiajs/vue3';
 import { PhArchive, PhArrowCounterClockwise } from '@phosphor-icons/vue';
 import { computed } from 'vue';
 
+import { useDateFormat } from '@/composables/useDateFormat';
 import { filterClause, type FilterSentenceContext } from '@/lib/filterSentence';
 import type { NewsletterFilter } from '@/types/newsletters';
 
@@ -50,39 +51,10 @@ const summary = computed((): string => {
         : `${first} +${filters.length - 1} more`;
 });
 
-const formatRelative = (value?: string | null): string => {
-    if (!value) {
-        return '—';
-    }
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-        return '—';
-    }
-    const diffMin = Math.round((date.getTime() - Date.now()) / 60_000);
-    const abs = Math.abs(diffMin);
-    if (abs < 1) {
-        return 'just now';
-    }
-    if (abs < 60) {
-        return `${abs}m ago`;
-    }
-    const hours = Math.round(abs / 60);
-    if (hours < 24) {
-        return `${hours}h ago`;
-    }
-    const days = Math.round(hours / 24);
-    if (days < 30) {
-        return `${days}d ago`;
-    }
-    return date.toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-    });
-};
+const { formatDateTime, formatRelative } = useDateFormat();
 
 const updatedLabel = computed(() =>
-    formatRelative(props.segment.updated_at ?? null),
+    formatRelative(props.segment.updated_at, { emptyLabel: '—' }),
 );
 
 const countLabel = computed((): string =>
@@ -167,6 +139,7 @@ const onArchiveAction = (event: Event): void => {
         <td
             class="px-4 py-3 text-right text-[11px] tabular-nums"
             style="font-family: var(--bm-font-mono); color: var(--bm-text-4)"
+            :title="formatDateTime(segment.updated_at)"
         >
             {{ updatedLabel }}
         </td>

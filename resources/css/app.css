@@ -242,6 +242,22 @@ body {
     border-radius: 0 2px 2px 0;
 }
 
+/* ─── Data table header (STYLE_GUIDE.md 5.3) ──────────
+   Put it on <thead>. Every list table uses it, so all
+   headers have the same size, weight and color. */
+@layer components {
+    .bm-table-head {
+        background-color: var(--bm-surface-2);
+        border-bottom: 1px solid var(--bm-border-strong);
+        color: var(--bm-text-3);
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 1px;
+        text-align: left;
+        text-transform: uppercase;
+    }
+}
+
 /* ─── BYOMailer prose theme for blog content ────────── */
 [data-bm] .bm-prose {
     --tw-prose-body: var(--bm-text-2);

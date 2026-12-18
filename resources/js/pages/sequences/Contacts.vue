@@ -7,6 +7,7 @@ import type {
     PaginatedContacts,
 } from '@/components/contacts/PaginatedContactsTable.vue';
 import PaginatedContactsTable from '@/components/contacts/PaginatedContactsTable.vue';
+import { useDateFormat } from '@/composables/useDateFormat';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
     show as sequenceShow,
@@ -123,8 +124,7 @@ const statCards = computed(() => [
 
 const showClickColumn = computed(() => props.filter === 'clicked');
 
-const formatDateTime = (value?: string | null): string =>
-    value ? new Date(value).toLocaleString() : '—';
+const { formatDateTime } = useDateFormat();
 </script>
 
 <template>

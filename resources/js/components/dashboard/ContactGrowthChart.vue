@@ -112,7 +112,7 @@ const series = computed(() => [
         key: 'unsubscribed' as const,
         color: '#ef4444',
         id: 'unsubs',
-        label: 'Unsubs',
+        label: 'Unsubscribed',
     },
     { key: 'net' as const, color: '#3b82f6', id: 'net', label: 'Net' },
 ]);
@@ -156,7 +156,7 @@ const series = computed(() => [
                     <span
                         class="inline-block h-2.5 w-2.5 rounded-full bg-red-500"
                     />
-                    <span style="color: var(--bm-text-3)">Unsubs</span>
+                    <span style="color: var(--bm-text-3)">Unsubscribed</span>
                     <span
                         class="font-semibold"
                         style="color: var(--bm-text-1)"

@@ -284,6 +284,56 @@ class DashboardTest extends TestCase
         Carbon::setTestNow();
     }
 
+    public function test_dashboard_days_use_the_time_zone_of_the_account(): void
+    {
+        // 03:30 UTC on Fri Dec 18 is 21:30 on Thu Dec 17 in Mexico City.
+        Carbon::setTestNow(Carbon::parse('2026-12-18 03:30:00', 'UTC'));
+
+        $user = User::factory()->create();
+        $user->client->update(['timezone' => 'America/Mexico_City']);
+        $this->actingAs($user);
+
+        // Thu Dec 17, 20:00 local: today, not tomorrow.
+        Contact::factory()->for($user)->create([
+            'created_at' => Carbon::parse('2026-12-18 02:00:00', 'UTC'),
+        ]);
+        // Fri Dec 11, 01:00 local: the first day of the week.
+        $firstDay = Contact::factory()->for($user)->create([
+            'created_at' => Carbon::parse('2026-12-11 07:00:00', 'UTC'),
+            'unsubscribed_at' => Carbon::parse('2026-12-17 05:00:00', 'UTC'),
+        ]);
+        // Thu Dec 10, 23:00 local: before the week.
+        $beforeWeek = Contact::factory()->for($user)->create([
+            'created_at' => Carbon::parse('2026-12-11 05:00:00', 'UTC'),
+        ]);
+
+        ContactMail::factory()->for($firstDay)->sent()->create([
+            'sent_at' => Carbon::parse('2026-12-11 07:00:00', 'UTC'),
+        ]);
+        ContactMail::factory()->for($beforeWeek)->sent()->create([
+            'sent_at' => Carbon::parse('2026-12-11 05:00:00', 'UTC'),
+        ]);
+
+        $response = $this->get(route('dashboard'));
+
+        $response->assertInertia(fn (Assert $page) => $page
+            ->where('weeklyStats.sent', 1)
+            ->loadDeferredProps(fn (Assert $page) => $page
+                ->has('contactGrowth', 7)
+                ->where('contactGrowth.0.day', 'Fri 11')
+                ->where('contactGrowth.0.new', 1)
+                // Wed Dec 16, 23:00 local.
+                ->where('contactGrowth.5.day', 'Wed 16')
+                ->where('contactGrowth.5.unsubscribed', 1)
+                ->where('contactGrowth.6.day', 'Thu 17')
+                ->where('contactGrowth.6.new', 1)
+                ->where('contactGrowth.6.unsubscribed', 0)
+            )
+        );
+
+        Carbon::setTestNow();
+    }
+
     public function test_dashboard_contact_growth_always_has_seven_days(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-03-11 12:00:00'));

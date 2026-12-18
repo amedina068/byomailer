@@ -4,6 +4,7 @@ import { PhCaretLeft, PhCaretRight } from '@phosphor-icons/vue';
 import { computed } from 'vue';
 
 import { Button } from '@/components/ui/button';
+import { useDateFormat } from '@/composables/useDateFormat';
 import { show as contactShow } from '@/routes/contacts';
 
 export interface PaginationLink {
@@ -74,8 +75,7 @@ const activeFilterDescription = computed(
 );
 
 const formatNumber = (value: number): string => value.toLocaleString();
-const formatDate = (value?: string | null): string =>
-    value ? new Date(value).toLocaleDateString() : '—';
+const { formatDate, formatDateTime } = useDateFormat();
 
 const navigateToContact = (id: number): void => {
     router.visit(contactShow(id).url);
@@ -101,22 +101,29 @@ const onRowClick = (event: MouseEvent, id: number): void => {
                     v-for="card in statCards"
                     :key="card.key"
                     class="rounded-[var(--bm-radius)] border p-4"
-                    style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs);"
+                    style="
+                        background-color: var(--bm-surface);
+                        border-color: var(--bm-border);
+                        box-shadow: var(--bm-shadow-xs);
+                    "
                 >
                     <p
-                        class="truncate text-[10px] font-semibold uppercase tracking-widest"
-                        style="color: var(--bm-text-3);"
+                        class="truncate text-[10px] font-semibold tracking-widest uppercase"
+                        style="color: var(--bm-text-3)"
                     >
                         {{ card.label }}
                     </p>
                     <p
                         class="mt-1.5 text-2xl font-semibold tabular-nums"
-                        style="font-family: var(--bm-font-mono); color: var(--bm-text-1);"
+                        style="
+                            font-family: var(--bm-font-mono);
+                            color: var(--bm-text-1);
+                        "
                     >
                         {{ formatNumber(card.value) }}
                     </p>
                     <div class="mt-3 flex items-center justify-between gap-2">
-                        <span class="text-xs" style="color: var(--bm-text-3);">
+                        <span class="text-xs" style="color: var(--bm-text-3)">
                             {{ card.description }}
                         </span>
                         <Link
@@ -124,7 +131,7 @@ const onRowClick = (event: MouseEvent, id: number): void => {
                             preserve-state
                             preserve-scroll
                             class="text-xs font-medium transition hover:underline"
-                            style="color: var(--bm-accent);"
+                            style="color: var(--bm-accent)"
                         >
                             View more
                         </Link>
@@ -136,20 +143,34 @@ const onRowClick = (event: MouseEvent, id: number): void => {
         <!-- Table card -->
         <div
             class="rounded-[var(--bm-radius-md)] border"
-            style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs); overflow: hidden;"
+            style="
+                background-color: var(--bm-surface);
+                border-color: var(--bm-border);
+                box-shadow: var(--bm-shadow-xs);
+                overflow: hidden;
+            "
         >
             <div
                 v-if="hasFilterOptions"
                 class="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3"
-                style="border-color: var(--bm-border);"
+                style="border-color: var(--bm-border)"
             >
                 <div class="flex items-center gap-2">
-                    <h2 class="text-sm font-semibold" style="color: var(--bm-text-1);">
+                    <h2
+                        class="text-sm font-semibold"
+                        style="color: var(--bm-text-1)"
+                    >
                         Contacts
                     </h2>
                     <span
                         class="px-1.5 py-0.5 text-[10px] tabular-nums"
-                        style="font-family: var(--bm-font-mono); background-color: var(--bm-base); border: 1px solid var(--bm-border); color: var(--bm-text-3); border-radius: 3px;"
+                        style="
+                            font-family: var(--bm-font-mono);
+                            background-color: var(--bm-base);
+                            border: 1px solid var(--bm-border);
+                            color: var(--bm-text-3);
+                            border-radius: 3px;
+                        "
                     >
                         {{ formatNumber(contacts.total) }}
                     </span>
@@ -182,7 +203,7 @@ const onRowClick = (event: MouseEvent, id: number): void => {
             <p
                 v-if="hasFilterOptions && activeFilterDescription"
                 class="border-b px-5 py-2 text-xs"
-                style="border-color: var(--bm-border); color: var(--bm-text-3);"
+                style="border-color: var(--bm-border); color: var(--bm-text-3)"
             >
                 {{ activeFilterDescription }}
             </p>
@@ -190,7 +211,7 @@ const onRowClick = (event: MouseEvent, id: number): void => {
             <div
                 v-if="!hasContacts"
                 class="px-5 py-10 text-center text-sm"
-                style="color: var(--bm-text-3);"
+                style="color: var(--bm-text-3)"
             >
                 No contacts match this filter yet.
             </div>
@@ -198,32 +219,35 @@ const onRowClick = (event: MouseEvent, id: number): void => {
             <table v-else class="min-w-full text-sm">
                 <thead>
                     <tr
-                        style="background-color: var(--bm-surface-2); border-bottom: 1px solid var(--bm-border-strong);"
+                        style="
+                            background-color: var(--bm-surface-2);
+                            border-bottom: 1px solid var(--bm-border-strong);
+                        "
                     >
                         <th
-                            class="px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-widest"
-                            style="color: var(--bm-text-3);"
+                            class="px-4 py-2.5 text-left text-[10px] font-semibold tracking-widest uppercase"
+                            style="color: var(--bm-text-3)"
                         >
                             Name
                         </th>
                         <th
-                            class="px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-widest"
-                            style="color: var(--bm-text-3);"
+                            class="px-4 py-2.5 text-left text-[10px] font-semibold tracking-widest uppercase"
+                            style="color: var(--bm-text-3)"
                         >
                             Email
                         </th>
                         <slot name="extra-headers" />
                         <th
                             v-if="showStatus"
-                            class="px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-widest"
-                            style="color: var(--bm-text-3);"
+                            class="px-4 py-2.5 text-left text-[10px] font-semibold tracking-widest uppercase"
+                            style="color: var(--bm-text-3)"
                         >
                             Status
                         </th>
                         <th
                             v-if="!hideAdded"
-                            class="px-4 py-2.5 text-right text-[10px] font-semibold uppercase tracking-widest"
-                            style="color: var(--bm-text-3);"
+                            class="px-4 py-2.5 text-right text-[10px] font-semibold tracking-widest uppercase"
+                            style="color: var(--bm-text-3)"
                         >
                             Added
                         </th>
@@ -234,7 +258,7 @@ const onRowClick = (event: MouseEvent, id: number): void => {
                         v-for="contact in contacts.data"
                         :key="contact.id"
                         class="cursor-pointer transition-colors hover:bg-[var(--bm-surface-2)] focus-visible:outline-none"
-                        style="border-bottom: 1px solid var(--bm-border);"
+                        style="border-bottom: 1px solid var(--bm-border)"
                         role="link"
                         tabindex="0"
                         @click="onRowClick($event, contact.id)"
@@ -245,12 +269,12 @@ const onRowClick = (event: MouseEvent, id: number): void => {
                             <Link
                                 :href="contactShow(contact.id).url"
                                 class="text-[13px] font-medium transition hover:underline"
-                                style="color: var(--bm-text-1);"
+                                style="color: var(--bm-text-1)"
                             >
                                 {{ contact.name || '—' }}
                             </Link>
                         </td>
-                        <td class="px-4 py-3" style="color: var(--bm-text-3);">
+                        <td class="px-4 py-3" style="color: var(--bm-text-3)">
                             {{ contact.email }}
                         </td>
                         <slot name="extra-columns" :contact="contact" />
@@ -278,13 +302,21 @@ const onRowClick = (event: MouseEvent, id: number): void => {
                                             : 'var(--bm-success)',
                                     }"
                                 ></span>
-                                {{ contact.unsubscribed_at ? 'Unsubscribed' : 'Active' }}
+                                {{
+                                    contact.unsubscribed_at
+                                        ? 'Unsubscribed'
+                                        : 'Active'
+                                }}
                             </span>
                         </td>
                         <td
                             v-if="!hideAdded"
                             class="px-4 py-3 text-right tabular-nums"
-                            style="font-family: var(--bm-font-mono); color: var(--bm-text-3);"
+                            style="
+                                font-family: var(--bm-font-mono);
+                                color: var(--bm-text-3);
+                            "
+                            :title="formatDateTime(contact.created_at)"
                         >
                             {{ formatDate(contact.created_at) }}
                         </td>
@@ -296,13 +328,17 @@ const onRowClick = (event: MouseEvent, id: number): void => {
             <div
                 v-if="contacts.last_page > 1"
                 class="flex items-center justify-between gap-4 border-t px-5 py-3"
-                style="border-color: var(--bm-border);"
+                style="border-color: var(--bm-border)"
             >
                 <p
                     class="text-xs tabular-nums"
-                    style="font-family: var(--bm-font-mono); color: var(--bm-text-3);"
+                    style="
+                        font-family: var(--bm-font-mono);
+                        color: var(--bm-text-3);
+                    "
                 >
-                    {{ contacts.from }}–{{ contacts.to }} of {{ formatNumber(contacts.total) }}
+                    {{ contacts.from }}–{{ contacts.to }} of
+                    {{ formatNumber(contacts.total) }}
                 </p>
                 <div class="flex items-center gap-1">
                     <Button
@@ -311,10 +347,10 @@ const onRowClick = (event: MouseEvent, id: number): void => {
                         :disabled="!contacts.prev_page_url"
                         @click="
                             contacts.prev_page_url &&
-                                router.visit(contacts.prev_page_url, {
-                                    preserveState: true,
-                                    preserveScroll: true,
-                                })
+                            router.visit(contacts.prev_page_url, {
+                                preserveState: true,
+                                preserveScroll: true,
+                            })
                         "
                     >
                         <PhCaretLeft :size="14" />
@@ -344,10 +380,10 @@ const onRowClick = (event: MouseEvent, id: number): void => {
                             :disabled="!link.url"
                             @click="
                                 link.url &&
-                                    router.visit(link.url, {
-                                        preserveState: true,
-                                        preserveScroll: true,
-                                    })
+                                router.visit(link.url, {
+                                    preserveState: true,
+                                    preserveScroll: true,
+                                })
                             "
                         >
                             {{ link.label }}
@@ -359,10 +395,10 @@ const onRowClick = (event: MouseEvent, id: number): void => {
                         :disabled="!contacts.next_page_url"
                         @click="
                             contacts.next_page_url &&
-                                router.visit(contacts.next_page_url, {
-                                    preserveState: true,
-                                    preserveScroll: true,
-                                })
+                            router.visit(contacts.next_page_url, {
+                                preserveState: true,
+                                preserveScroll: true,
+                            })
                         "
                     >
                         <PhCaretRight :size="14" />

@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 import TopicModal from '@/components/topics/TopicModal.vue';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useDateFormat } from '@/composables/useDateFormat';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { index as contactsIndex } from '@/routes/contacts';
 import {
@@ -95,13 +96,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-const formatDate = (value?: string | null): string => {
-    return value ? new Date(value).toLocaleDateString() : '—';
-};
-
-const formatDateTime = (value?: string | null): string => {
-    return value ? new Date(value).toLocaleString() : '—';
-};
+const { formatDate, formatDateTime } = useDateFormat();
 
 const hasImports = computed(() => props.imports.length > 0);
 
@@ -177,7 +172,12 @@ const getStatusConfig = (status: string) => ({
                             {{ list.name }}
                         </h1>
                         <p class="text-sm text-muted-foreground">
-                            Created {{ formatDate(list.created_at) }}
+                            Created
+                            <span
+                                class="font-mono tabular-nums"
+                                :title="formatDateTime(list.created_at)"
+                                >{{ formatDate(list.created_at) }}</span
+                            >
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-3">
@@ -331,16 +331,18 @@ const getStatusConfig = (status: string) => ({
                     class="mt-6 overflow-x-auto rounded-lg border border-border"
                 >
                     <table class="min-w-full divide-y divide-border text-sm">
-                        <thead
-                            class="bg-muted/50 text-left tracking-wide text-muted-foreground uppercase"
-                        >
+                        <thead class="bm-table-head">
                             <tr>
-                                <th scope="col" class="px-4 py-3">File</th>
-                                <th scope="col" class="px-4 py-3">Status</th>
-                                <th scope="col" class="px-4 py-3">Progress</th>
-                                <th scope="col" class="px-4 py-3">Rows</th>
-                                <th scope="col" class="px-4 py-3">Imported</th>
-                                <th scope="col" class="px-4 py-3">Skipped</th>
+                                <th scope="col" class="px-4 py-2.5">File</th>
+                                <th scope="col" class="px-4 py-2.5">Status</th>
+                                <th scope="col" class="px-4 py-2.5">
+                                    Progress
+                                </th>
+                                <th scope="col" class="px-4 py-2.5">Rows</th>
+                                <th scope="col" class="px-4 py-2.5">
+                                    Imported
+                                </th>
+                                <th scope="col" class="px-4 py-2.5">Skipped</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-border">
