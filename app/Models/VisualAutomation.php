@@ -50,6 +50,20 @@ class VisualAutomation extends Model
     }
 
     /**
+     * Add `enrollments_count` (all contacts that entered the automation),
+     * `active_enrollments_count` (the contacts in it now) and the project ids.
+     *
+     * @param  Builder<VisualAutomation>  $query
+     */
+    public function scopeWithEnrollmentCounts(Builder $query): void
+    {
+        $query->withCount([
+            'enrollments',
+            'enrollments as active_enrollments_count' => fn (Builder $enrollments) => $enrollments->where('status', 'active'),
+        ])->with('projects:projects.id');
+    }
+
+    /**
      * Whether a trigger has this type and matches one of the IDs. A trigger
      * without a value matches each ID.
      *
