@@ -56,8 +56,8 @@ class VisualAutomationStatusService
 
         $problems = $this->describeProblems($validator->errors(), $workflow);
 
-        if ($problems === [] && $this->triggerHasNoNextStep($automation)) {
-            $problems[] = self::NO_FIRST_STEP_MESSAGE;
+        if ($problems === []) {
+            $problems = $this->triggersWithNoNextStep($automation);
         }
 
         if (! SequenceMustBeLive::allLive($this->sequenceIds($automation))) {
@@ -190,10 +190,34 @@ class VisualAutomationStatusService
         return null;
     }
 
-    private function triggerHasNoNextStep(VisualAutomation $automation): bool
+    /**
+     * Each trigger needs a step after it. When the workflow has more than one
+     * trigger, the message names the trigger, for example "Step 3 (Trigger):".
+     *
+     * @return list<string>
+     */
+    private function triggersWithNoNextStep(VisualAutomation $automation): array
     {
-        $trigger = $automation->triggerNode();
+        $triggers = $automation->triggerNodes();
 
-        return $trigger === null || $automation->outgoingEdges($trigger['id']) === [];
+        if ($triggers === []) {
+            return [self::NO_FIRST_STEP_MESSAGE];
+        }
+
+        $problems = [];
+
+        foreach ($triggers as $trigger) {
+            if ($automation->outgoingEdges((string) $trigger['id']) !== []) {
+                continue;
+            }
+
+            $index = $this->nodeIndex($automation->workflow, $trigger['id']);
+
+            $problems[] = count($triggers) === 1 || $index === null
+                ? self::NO_FIRST_STEP_MESSAGE
+                : ucfirst($this->stepName($automation->workflow, $index)).': '.self::NO_FIRST_STEP_MESSAGE;
+        }
+
+        return $problems;
     }
 }

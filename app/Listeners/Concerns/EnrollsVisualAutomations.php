@@ -30,22 +30,41 @@ trait EnrollsVisualAutomations
             return;
         }
 
+        $this->enrollThroughMatchingTrigger($contact, $triggerType, $ids);
+    }
+
+    /**
+     * Enroll the contact through the first trigger of each automation that
+     * matches. When two triggers of one automation match, the contact
+     * enrolls one time.
+     *
+     * @param  array<int, int|string>  $values
+     */
+    protected function enrollThroughMatchingTrigger(Contact $contact, string $triggerType, array $values = []): void
+    {
         VisualAutomation::withoutGlobalScopes()
             ->where('client_id', $contact->client_id)
             ->live()
             ->get()
-            ->filter(fn (VisualAutomation $automation): bool => $automation->isTriggeredBy($triggerType, $ids))
-            ->each(fn (VisualAutomation $automation) => $this->enrollIn($automation, $contact));
+            ->each(function (VisualAutomation $automation) use ($contact, $triggerType, $values): void {
+                $trigger = $automation->matchingTrigger($triggerType, $values);
+
+                if ($trigger !== null) {
+                    $this->enrollIn($automation, $contact, $trigger);
+                }
+            });
     }
 
     /**
      * One broken workflow must not stop the enrollment in the other automations.
      * Report the error and continue with the next automation.
+     *
+     * @param  array<string, mixed>  $trigger
      */
-    private function enrollIn(VisualAutomation $automation, Contact $contact): void
+    private function enrollIn(VisualAutomation $automation, Contact $contact, array $trigger): void
     {
         try {
-            $this->engine->enroll($automation, $contact);
+            $this->engine->enroll($automation, $contact, $trigger);
         } catch (Throwable $e) {
             report($e);
         }
