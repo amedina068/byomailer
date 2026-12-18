@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Inertia\Testing\AssertableInertia as Assert;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class TeamManagementTest extends TestCase
@@ -216,6 +217,32 @@ class TeamManagementTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame(UserRole::Editor, $member->fresh()->role);
+    }
+
+    /**
+     * @return array<string, array{UserRole}>
+     */
+    public static function memberRoles(): array
+    {
+        return [
+            'admin' => [UserRole::Admin],
+            'editor' => [UserRole::Editor],
+            'viewer' => [UserRole::Viewer],
+        ];
+    }
+
+    #[DataProvider('memberRoles')]
+    public function test_an_update_with_the_current_role_keeps_the_role(UserRole $role): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $member = User::factory()->for($admin->client)->create(['role' => $role]);
+
+        $this->actingAs($admin)
+            ->patch(route('team.update', $member), ['role' => $role->value])
+            ->assertRedirect(route('team.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($role, $member->fresh()->role);
     }
 
     public function test_an_editor_cannot_change_a_role(): void
