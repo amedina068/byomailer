@@ -78,6 +78,34 @@ class LiquidContentSendTest extends TestCase
         $this->assertStringContainsString('<p>Thanks, VIP</p>', $html);
     }
 
+    /**
+     * The subject prints contact values with no escaping. A value with CR
+     * and LF must not add a header or break the Subject line.
+     */
+    public function test_a_contact_value_with_a_line_break_cannot_add_a_header_through_the_subject(): void
+    {
+        $newsletter = $this->newsletter(subject: 'News for {{ name }} {{ city }}', html: '<p>{% if name %}Hi{% endif %}</p>');
+        $contact = $this->contact([
+            'name' => "Ann\r\nBcc: attacker@example.com",
+            'extra_attributes' => ['city' => "Paris\nX-Injected: yes\r\n\r\n<p>body</p>"],
+        ]);
+
+        $this->runChunk($newsletter, [$contact]);
+
+        $email = $this->sentEmails()->sole();
+        $headers = $email->getHeaders();
+        $raw = $email->toString();
+        [$rawHeaders] = explode("\r\n\r\n", $raw, 2);
+
+        $this->assertStringContainsString('attacker@example.com', (string) $email->getSubject());
+        $this->assertCount(1, iterator_to_array($headers->all('subject'), false));
+        $this->assertFalse($headers->has('bcc'));
+        $this->assertFalse($headers->has('x-injected'));
+        $this->assertSame([], $email->getBcc());
+        $this->assertSame(1, preg_match_all('/^Subject:/mi', $rawHeaders));
+        $this->assertSame(0, preg_match('/^(Bcc|X-Injected):/mi', $rawHeaders));
+    }
+
     public function test_a_liquid_newsletter_sends_one_email_per_contact_through_the_ses_api(): void
     {
         config(['mail.use_ses_api' => true]);
