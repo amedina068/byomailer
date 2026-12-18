@@ -177,6 +177,35 @@ class MessageRenderer
     }
 
     /**
+     * Count the sections of the HTML that a send renders, and the sections
+     * that the condition results of one contact hide. A section is hidden
+     * when its condition is false or not valid, or when an outer section is
+     * hidden. This is the same rule that compile() uses.
+     *
+     * @param  array<array-key, mixed>  $conditionResults
+     * @return array{hidden: int, total: int}
+     */
+    public function hiddenSections(array $conditionResults): array
+    {
+        if (! $this->hasConditionalSections()) {
+            return ['hidden' => 0, 'total' => 0];
+        }
+
+        $sections = ContentConditions::parse($this->expandedHtml())['sections'];
+        $hidden = 0;
+        $hiddenUntil = 0;
+
+        foreach ($sections as $section) {
+            if ($section['open_start'] < $hiddenUntil || $section['key'] === null || ($conditionResults[$section['key']] ?? false) !== true) {
+                $hidden++;
+                $hiddenUntil = max($hiddenUntil, (int) $section['close_end']);
+            }
+        }
+
+        return ['hidden' => $hidden, 'total' => count($sections)];
+    }
+
+    /**
      * The parts of the message that a send renders, with the blocks expanded.
      * templateFields() and usesLiquid() both read them, so the instance keeps
      * them and expands the blocks one time.

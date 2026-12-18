@@ -10,6 +10,7 @@ use App\Models\SequenceStep;
 use App\Models\TestMail;
 use App\Support\ContentSlot;
 use App\Support\HtmlToText;
+use App\Support\Liquid\LiquidException;
 use App\Support\ReplacesBlockVariables;
 use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Envelope;
@@ -121,18 +122,18 @@ trait BuildsFromContactMail
         if ($message?->usesLiquid()) {
             // Liquid code can sit between table rows, where the HTML to text
             // conversion moves it. The text part comes from the rendered HTML.
-            $htmlContent = $message->render($htmlContent, $templateData);
-            $textContent = $storedText === null ? HtmlToText::convert($htmlContent) : $message->render($storedText, $templateData, html: false);
-            $previewText = $message->render($previewText, $templateData, html: false);
+            $htmlContent = $this->renderPart($message, 'content', $htmlContent, $templateData);
+            $textContent = $storedText === null ? HtmlToText::convert($htmlContent) : $this->renderPart($message, 'content', $storedText, $templateData, html: false);
+            $previewText = $this->renderPart($message, 'preview text', $previewText, $templateData, html: false);
         } else {
             $textContent = $storedText ?? HtmlToText::convert($htmlContent);
 
             // Replace contact template variables ({{ name }}, {{ email }}, etc.)
             // The HTML part gets escaped values. The text part keeps raw values.
             if ($message) {
-                $htmlContent = $message->render($htmlContent, $templateData);
-                $textContent = $message->render($textContent, $templateData, html: false);
-                $previewText = $message->render($previewText, $templateData, html: false);
+                $htmlContent = $this->renderPart($message, 'content', $htmlContent, $templateData);
+                $textContent = $this->renderPart($message, 'content', $textContent, $templateData, html: false);
+                $previewText = $this->renderPart($message, 'preview text', $previewText, $templateData, html: false);
             }
         }
 
@@ -165,7 +166,26 @@ trait BuildsFromContactMail
         $client = $this->resolveClient();
         $subject = $this->replaceBlockVariablesAsText($subject, $client);
 
-        return $message ? $message->render($subject, $templateData, html: false) : $subject;
+        return $message ? $this->renderPart($message, 'subject', $subject, $templateData, html: false) : $subject;
+    }
+
+    /**
+     * Render one part of the message. A Liquid error gets the name of the
+     * part, so a test send can tell the author where the error is.
+     *
+     * @param  array<string, mixed>  $templateData
+     *
+     * @throws LiquidException
+     */
+    private function renderPart(Message $message, string $part, string $content, array $templateData, bool $html = true): string
+    {
+        try {
+            return $message->render($content, $templateData, $html);
+        } catch (LiquidException $exception) {
+            $exception->part ??= $part;
+
+            throw $exception;
+        }
     }
 
     /**

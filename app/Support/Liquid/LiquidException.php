@@ -22,6 +22,12 @@ class LiquidException extends RuntimeException
 
     public const TOO_MANY_SECTIONS = 'The email has too many conditional sections. Correct the content and send again.';
 
+    /**
+     * The part of the message with the error: "subject", "preview text" or
+     * "content". It is null when the caller does not know the part.
+     */
+    public ?string $part = null;
+
     public function __construct(public readonly ?int $lineNumber, Throwable $previous, ?string $message = null)
     {
         parent::__construct(
