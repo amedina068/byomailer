@@ -16,6 +16,7 @@ use App\Models\VisualAutomationContactStep;
 use App\Models\VisualAutomationEnrollment;
 use App\Services\SequenceStepScheduler;
 use App\Services\VisualAutomationEngine;
+use App\Support\VisualAutomationReentry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -391,6 +392,64 @@ class VisualAutomationActionsTest extends TestCase
         $this->assertSame(1, $second->enrollments()->count());
         $this->assertSame(0, VisualAutomationEnrollment::query()->where('status', 'active')->count());
         $this->assertSame(0, VisualAutomationContactStep::query()->where('status', 'pending')->count());
+    }
+
+    /**
+     * Re-entry `after_exit` with no wait lets a contact enter an automation
+     * again at once. The loop guard of start_automation still ends the loop.
+     */
+    public function test_two_automations_that_start_each_other_with_reentry_stop_after_a_bounded_number_of_runs(): void
+    {
+        Log::spy();
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $contact = Contact::factory()->for($user)->create();
+        $reentry = ['reentry' => VisualAutomationReentry::AFTER_EXIT, 'reentry_wait_days' => 0];
+        $first = $this->flow($user, []);
+        $second = $this->flow($user, [['action_type' => 'start_automation', 'value' => $first->id]]);
+        $second->update($reentry);
+        $first->update([...$reentry, 'workflow' => [
+            'nodes' => [
+                self::node('trigger-1', 'trigger', ['trigger_type' => 'tag_added']),
+                self::node('action-1', 'action', ['action_type' => 'start_automation', 'value' => $second->id]),
+            ],
+            'edges' => [['id' => 'edge-1', 'source' => 'trigger-1', 'target' => 'action-1']],
+        ]]);
+
+        $this->engine->enroll($first, $contact);
+
+        for ($run = 0; $run < 10; $run++) {
+            $this->engine->processAllPending();
+        }
+
+        $this->assertSame(1, $first->enrollments()->count());
+        $this->assertSame(1, $second->enrollments()->count());
+        $this->assertSame(0, VisualAutomationEnrollment::query()->where('status', 'active')->count());
+        $this->assertSame(0, VisualAutomationContactStep::query()->where('status', 'pending')->count());
+        $secondEnrollment = $second->enrollments()->sole();
+        $this->assertSame('skipped', $this->stepStatus($secondEnrollment, 'action-1'));
+        Log::shouldHaveReceived('warning')->withArgs(
+            fn (string $message, array $context): bool => str_contains($message, 'in the last')
+                && $context['target_visual_automation_id'] === $first->id,
+        );
+    }
+
+    public function test_start_automation_enrolls_again_after_the_loop_guard_window(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $contact = Contact::factory()->for($user)->create();
+        $target = $this->flow($user, []);
+        $target->update(['reentry' => VisualAutomationReentry::AFTER_EXIT, 'reentry_wait_days' => 0]);
+        $this->engine->enroll($target, $contact);
+        $automation = $this->flow($user, [['action_type' => 'start_automation', 'value' => $target->id]]);
+
+        $this->travel(VisualAutomationEngine::START_AUTOMATION_GUARD_MINUTES + 1)->minutes();
+        $enrollment = $this->engine->enroll($automation, $contact);
+        $this->engine->processAllPending();
+
+        $this->assertSame('completed', $this->stepStatus($enrollment, 'action-1'));
+        $this->assertSame(2, $target->enrollments()->count());
     }
 
     // webhook
