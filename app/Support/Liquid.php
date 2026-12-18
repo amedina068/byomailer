@@ -102,8 +102,14 @@ class Liquid
     public static function render(string $content, array $data, bool $html = true): string
     {
         try {
+            $nested = TemplateData::nest(array_filter($data, fn (string|int $key): bool => ! self::isConditionVariable((string) $key), ARRAY_FILTER_USE_KEY));
+
+            // Only the send sets the condition results, under the exact key
+            // bm_condition. They are written last, so no other key changes them.
+            $nested[self::CONDITION_VARIABLE_PREFIX] = array_filter((array) ($data[self::CONDITION_VARIABLE_PREFIX] ?? []), fn (mixed $result): bool => $result === true);
+
             return self::parse($content, $html)->render(self::environment($html)->newRenderContext(
-                data: TemplateData::nest($data),
+                data: $nested,
                 resourceLimits: new RenderLimits(self::MAX_RENDER_SECONDS, self::MAX_OUTPUT_BYTES, self::MAX_RENDER_SCORE, self::MAX_OUTPUT_BYTES),
             ));
         } catch (Throwable $exception) {
@@ -172,10 +178,16 @@ class Liquid
             return null;
         }
 
-        return array_values(array_filter(
-            $names,
-            fn (string $name): bool => $name !== self::CONDITION_VARIABLE_PREFIX && ! str_starts_with($name, self::CONDITION_VARIABLE_PREFIX.'.'),
-        ));
+        return array_values(array_filter($names, fn (string $name): bool => ! self::isConditionVariable($name)));
+    }
+
+    /**
+     * True for `bm_condition` and each path under it. Only the send sets
+     * these variables. Contact data and author defaults never do.
+     */
+    public static function isConditionVariable(string $name): bool
+    {
+        return $name === self::CONDITION_VARIABLE_PREFIX || str_starts_with($name, self::CONDITION_VARIABLE_PREFIX.'.');
     }
 
     /**

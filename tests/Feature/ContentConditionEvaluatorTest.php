@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\ProcessContactImportBatchJob;
 use App\Models\Contact;
+use App\Models\ContactImport;
+use App\Models\ContactMail;
 use App\Models\MailList;
 use App\Models\Message;
 use App\Models\Newsletter;
@@ -17,13 +20,14 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Laravel\Sanctum\Sanctum;
 use Mockery;
 use RuntimeException;
 use Tests\TestCase;
 
 /**
  * T-032: the evaluator decides which sections each contact sees, fails
- * closed, and stays inside one client.
+ * closed, and stays inside one client. T-033: nothing can spoof a result.
  */
 class ContentConditionEvaluatorTest extends TestCase
 {
@@ -214,6 +218,89 @@ class ContentConditionEvaluatorTest extends TestCase
         $ownContact->tags()->attach($otherVip);
 
         $this->assertMatches([], [self::filter('tags', 'any', ['vip'])], [$ownContact, $foreignMember]);
+    }
+
+    /**
+     * T-033 (B-007): no contact value and no author value can stand in for
+     * the result of a condition. The test reads the send data of one
+     * contact, as each single send does.
+     */
+    public function test_contact_attributes_in_the_condition_namespace_do_not_show_a_section(): void
+    {
+        $condition = [self::filter('tags', 'any', ['vip'])];
+        $spoof = ['bm_condition' => true, 'bm_condition.'.self::key($condition) => true, 'bm_condition_x' => true];
+        Tag::factory()->for($this->user)->create(['name' => 'vip']);
+        $list = MailList::factory()->for($this->user)->create();
+
+        Sanctum::actingAs($this->user, ['*']);
+        $this->postJson("/api/v1/lists/{$list->id}/contacts", ['email' => 'api@example.com', ...$spoof])->assertCreated();
+        $import = ContactImport::factory()->processing()->for($this->user)->for($list, 'mailList')->create(['total_count' => 1]);
+        [$job] = (new ProcessContactImportBatchJob($this->user, $list, $import, [['email' => 'import@example.com', 'name' => 'Imported', 'tags' => '', 'attributes' => array_map(fn (bool $value): string => '1', $spoof)]]))->withFakeBatch();
+        app()->call([$job, 'handle']);
+
+        $contacts = [
+            Contact::factory()->for($this->user)->create(['extra_attributes' => $spoof]),
+            Contact::query()->where('email', 'api@example.com')->sole(),
+            Contact::query()->where('email', 'import@example.com')->sole(),
+        ];
+
+        foreach ($contacts as $contact) {
+            $this->assertArrayHasKey('bm_condition_x', $contact->extra_attributes ?? []);
+            $this->assertSame('<p>Hi</p>', $this->sendHtml('<p>Hi</p>'.self::section($condition), $contact));
+        }
+    }
+
+    /**
+     * T-033 v11: an author default for a bm_condition key is dropped, and
+     * the result of the send is written last.
+     */
+    public function test_an_author_default_in_the_condition_namespace_does_not_show_a_section(): void
+    {
+        $condition = [self::filter('tags', 'any', ['vip'])];
+        $html = '<p>Hi</p>'.self::section($condition);
+        $message = $this->message($html);
+        $contact = Contact::factory()->for($this->user)->create();
+        $defaults = ['bm_condition' => '1', 'bm_condition.'.self::key($condition) => '1'];
+
+        $data = $message->resolveTemplateData($contact, new ContactMail, $defaults, $defaults);
+
+        $this->assertSame([self::key($condition) => false], $data['bm_condition']);
+        $this->assertArrayNotHasKey('bm_condition.'.self::key($condition), $data);
+        $this->assertSame('<p>Hi</p>', $message->render($html, $data));
+    }
+
+    /**
+     * The render writes the result of the send last, so a flat key in the
+     * same namespace cannot add or change a result.
+     */
+    public function test_the_result_of_the_send_wins_over_a_flat_key_in_the_render_data(): void
+    {
+        $condition = [self::filter('tags', 'any', ['vip'])];
+        $html = '<p>Hi</p>'.self::section($condition);
+        $message = $this->message($html);
+        $key = self::key($condition);
+
+        $this->assertSame('<p>Hi</p>', $message->render($html, ['bm_condition.'.$key => '1']));
+        $this->assertSame('<p>Hi</p>', $message->render($html, ['bm_condition.'.$key => '1', 'bm_condition' => [$key => false]]));
+        $this->assertSame('<p>Hi</p><p>Hidden text</p>', $message->render($html, ['bm_condition.'.$key => '', 'bm_condition' => [$key => true]]));
+    }
+
+    public function test_a_vip_sees_the_section_in_a_single_send(): void
+    {
+        $vip = Tag::factory()->for($this->user)->create(['name' => 'vip']);
+        $member = Contact::factory()->for($this->user)->create();
+        $member->tags()->attach($vip);
+        $html = '<p>Hi</p>'.self::section([self::filter('tags', 'any', ['vip'])]);
+
+        $this->assertSame('<p>Hi</p><p>Hidden text</p>', $this->sendHtml($html, $member));
+        $this->assertSame('<p>Hi</p>', $this->sendHtml($html, Contact::factory()->for($this->user)->create()));
+    }
+
+    private function sendHtml(string $html, Contact $contact): string
+    {
+        $message = $this->message($html);
+
+        return $message->render($html, $message->resolveTemplateData($contact, new ContactMail));
     }
 
     /**

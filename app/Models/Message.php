@@ -5,15 +5,18 @@ namespace App\Models;
 use App\Enums\AbVariant;
 use App\Models\Concerns\BelongsToClient;
 use App\Scopes\ClientScope;
+use App\Services\ContentConditionEvaluator;
 use App\Support\ContentConditions;
 use App\Support\ContentSlot;
 use App\Support\HtmlToText;
+use App\Support\Liquid;
 use App\Support\Liquid\LiquidException;
 use App\Support\MessageRenderer;
 use App\Support\ReplacesBlockVariables;
 use App\Support\ReplacesTemplateVariables;
 use Database\Factories\MessageFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -210,16 +213,26 @@ class Message extends Model
      * per-newsletter/sequence content variable defaults, then the client's
      * global attribute defaults.
      *
+     * A message with a conditional section also gets the condition results
+     * of the contact under `bm_condition`. The caller passes the results of
+     * a group send, or the message evaluates this one contact. The results
+     * are written last, and an author default in that namespace is dropped.
+     *
      * @param  array<string, string|null>  $contentVariableDefaults
      * @param  array<string, string>  $globalAttributeDefaults
+     * @param  array<string, bool>|null  $conditionResults
      * @return array<string, string|array<mixed>|null>
      */
-    public function resolveTemplateData(Contact $contact, ContactMail $contactMail, array $contentVariableDefaults = [], array $globalAttributeDefaults = []): array
+    public function resolveTemplateData(Contact $contact, ContactMail $contactMail, array $contentVariableDefaults = [], array $globalAttributeDefaults = [], ?array $conditionResults = null): array
     {
         $templateData = $this->templateData($contact, $contactMail);
 
         foreach ([$contentVariableDefaults, $globalAttributeDefaults] as $defaults) {
             foreach ($defaults as $key => $defaultValue) {
+                if (Liquid::isConditionVariable((string) $key)) {
+                    continue;
+                }
+
                 // An empty default leaves a Liquid variable null, so `{% if %}` reads it as false.
                 if ($this->usesLiquid() && ($defaultValue === null || $defaultValue === '')) {
                     continue;
@@ -229,6 +242,12 @@ class Message extends Model
                     $templateData[$key] = (string) ($defaultValue ?? '');
                 }
             }
+        }
+
+        if ($this->hasConditionalSections()) {
+            $templateData[Liquid::CONDITION_VARIABLE_PREFIX] = $conditionResults
+                ?? (new ContentConditionEvaluator)->forContacts($this, new Collection([$contact]))[$contact->id]
+                ?? [];
         }
 
         return $templateData;

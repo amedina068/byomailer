@@ -47,7 +47,7 @@ class ContentConditionEvaluator
      */
     private static ?WeakMap $conditions = null;
 
-    public function __construct(private ContactFilterService $contactFilters) {}
+    public function __construct(private ContactFilterService $contactFilters = new ContactFilterService) {}
 
     /**
      * @param  Collection<array-key, Contact>  $contacts
