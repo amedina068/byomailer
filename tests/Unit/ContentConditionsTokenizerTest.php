@@ -154,16 +154,54 @@ class ContentConditionsTokenizerTest extends TestCase
         $this->assertSame(0, ContentConditions::parse(self::open('[]').'x</div>')['conditions']);
     }
 
+    /**
+     * The test compares the CPU time of two input sizes in the same process,
+     * so a slow or busy machine cannot fail it. Four times the sections takes about four
+     * times as long when the parser is linear, and about sixteen times as
+     * long when it is quadratic. A fixed time limit failed under the CPU load
+     * of a parallel run (QA B-048).
+     */
     public function test_parse_time_grows_linearly_with_the_number_of_nested_sections(): void
     {
-        $html = str_repeat('<div data-bm-condition>', 21700);
-        $started = microtime(true);
+        $small = str_repeat('<div data-bm-condition>', 5425);
+        $large = str_repeat('<div data-bm-condition>', 21700);
 
-        $result = ContentConditions::parse($html);
+        ContentConditions::parse($small);
+        $smallSeconds = INF;
+        $largeSeconds = INF;
 
-        $this->assertLessThan(2.0, microtime(true) - $started);
+        // Alternate the two sizes and keep the best time of each, so a short spike does not decide the result.
+        for ($round = 0; $round < 5; $round++) {
+            $smallSeconds = min($smallSeconds, self::secondsToParse($small));
+            $largeSeconds = min($largeSeconds, self::secondsToParse($large));
+        }
+
+        $this->assertLessThan(8.0, $largeSeconds / $smallSeconds, sprintf('5425 sections: %.3fs, 21700 sections: %.3fs', $smallSeconds, $largeSeconds));
+
+        $result = ContentConditions::parse($large);
         $this->assertCount(21700, $result['sections']);
         $this->assertSame(21700, $result['sections'][21699]['depth']);
+    }
+
+    /**
+     * The CPU time of this process, not the wall time. When other processes
+     * use the CPU, the wall time of the larger input grew up to ten times.
+     */
+    private static function secondsToParse(string $html): float
+    {
+        $before = getrusage();
+        ContentConditions::parse($html);
+        $after = getrusage();
+
+        return self::cpuSeconds($after) - self::cpuSeconds($before);
+    }
+
+    /**
+     * @param  array<string, int>  $usage
+     */
+    private static function cpuSeconds(array $usage): float
+    {
+        return $usage['ru_utime.tv_sec'] + $usage['ru_stime.tv_sec'] + ($usage['ru_utime.tv_usec'] + $usage['ru_stime.tv_usec']) / 1e6;
     }
 
     public function test_html_over_the_length_cap_is_unbalanced(): void

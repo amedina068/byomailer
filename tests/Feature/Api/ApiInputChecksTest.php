@@ -225,6 +225,41 @@ class ApiInputChecksTest extends TestCase
             ->assertJsonCount(1, 'data');
     }
 
+    /**
+     * Many logs share one logged_at second, for example the logs of one bulk
+     * send. Each page must continue after the last log of the page before.
+     */
+    public function test_every_page_of_the_email_log_list_returns_each_log_once_when_logs_share_a_time(): void
+    {
+        $now = now()->startOfSecond();
+        $older = EmailLog::factory()->count(2)->create(['client_id' => $this->user->client_id, 'logged_at' => $now->copy()->subMinute()]);
+        $newer = EmailLog::factory()->count(5)->create(['client_id' => $this->user->client_id, 'logged_at' => $now]);
+
+        $ids = [];
+        $uri = '/api/v1/email-logs?per_page=2';
+
+        for ($page = 0; $page < 10 && $uri !== null; $page++) {
+            $response = $this->getJson($uri)->assertOk();
+            $ids = [...$ids, ...$response->json('data.*.id')];
+            $cursor = $response->json('meta.next_cursor');
+            $uri = $cursor === null ? null : '/api/v1/email-logs?per_page=2&cursor='.$cursor;
+        }
+
+        $this->assertSame([
+            ...$newer->pluck('id')->sortDesc()->values()->all(),
+            ...$older->pluck('id')->sortDesc()->values()->all(),
+        ], $ids);
+    }
+
+    public function test_a_cursor_with_only_the_time_of_the_email_log_list_gets_422_on_cursor(): void
+    {
+        $cursor = rtrim(strtr(base64_encode('{"logged_at":"2026-12-17 10:00:00","_pointsToNextItems":true}'), '+/', '-_'), '=');
+
+        $this->getJson('/api/v1/email-logs?cursor='.$cursor)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['cursor' => self::INVALID_CURSOR_MESSAGE]);
+    }
+
     public function test_the_next_cursor_of_the_project_list_still_opens_the_next_page(): void
     {
         $this->postJson('/api/v1/projects', ['name' => 'Alpha'])->assertCreated();
