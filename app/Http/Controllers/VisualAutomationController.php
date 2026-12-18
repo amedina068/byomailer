@@ -72,7 +72,7 @@ class VisualAutomationController extends Controller
         return to_route('visual-automations.show', $automation);
     }
 
-    public function show(Request $request, $visualAutomationId): Response
+    public function show(Request $request, $visualAutomationId, VisualAutomationEmailStats $emailStats): Response
     {
         $automation = VisualAutomation::query()
             ->withCount('enrollments')
@@ -96,7 +96,7 @@ class VisualAutomationController extends Controller
             'automation' => VisualAutomationResource::make($automation)->resolve($request),
             'nodeStepCounts' => $nodeStepCounts,
             'webhookSecret' => VisualAutomationWebhookSecret::for($automation->id),
-            ...$this->emailProps($request, $automation),
+            ...$this->emailProps($request, $automation, $emailStats),
             ...$catalogs,
         ]);
     }
@@ -107,9 +107,9 @@ class VisualAutomationController extends Controller
      *
      * @return array{emails: array<string, array<string, mixed>>, emailIdentities: array<int, array<string, mixed>>}
      */
-    private function emailProps(Request $request, VisualAutomation $automation): array
+    private function emailProps(Request $request, VisualAutomation $automation, VisualAutomationEmailStats $emailStats): array
     {
-        $stats = app(VisualAutomationEmailStats::class)->forAutomation($automation);
+        $stats = $emailStats->forAutomation($automation);
 
         return [
             'emails' => $automation->emails()
