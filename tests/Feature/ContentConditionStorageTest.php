@@ -17,6 +17,7 @@ use App\Models\Sequence;
 use App\Models\SequenceStep;
 use App\Models\Tag;
 use App\Models\User;
+use App\Services\ContactMailExport;
 use App\Services\EmailSendingGate;
 use App\Services\NewsletterTransport;
 use App\Services\UserMailerFactory;
@@ -27,6 +28,7 @@ use Illuminate\Mail\PendingMail;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Mail;
+use Inertia\Testing\AssertableInertia;
 use Mockery;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mime\Email;
@@ -229,6 +231,77 @@ class ContentConditionStorageTest extends TestCase
 
         $this->assertSame([self::key(self::tags('vip')) => true], $contactMail->fresh()?->template_data['bm_condition']);
         $this->assertStringContainsString('VIP code', (string) $this->sentEmails()[0]->getHtmlBody());
+    }
+
+    /**
+     * T-035: the export and the history page read the stored results. A
+     * tag change after the send does not change the output, and neither
+     * page runs an evaluator query.
+     */
+    public function test_export_and_history_read_the_stored_results_and_evaluate_nothing(): void
+    {
+        $newsletter = $this->newsletter('<p>Hi {{ name }}</p>'.self::section(self::tags('vip'), 'VIP code'));
+        [$vera, $bob] = [$this->contact('Vera', vip: true), $this->contact('Bob')];
+        $this->runChunk($newsletter, $newsletter->message, $vera, $bob);
+        $before = $this->exportBodies($newsletter);
+
+        $vera->tags()->detach();
+        $bob->tags()->attach($this->vipTag);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $after = $this->exportBodies($newsletter);
+        $this->actingAs($this->user)->get(route('contact-mails.show', $this->mailOf($vera)))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('contact-mails/Show')
+                ->where('mail.template_data.bm_condition', [self::key(self::tags('vip')) => true]));
+        $queries = collect(DB::getQueryLog())->pluck('query');
+        DB::disableQueryLog();
+
+        $this->assertSame($before, $after);
+        $this->assertStringContainsString('VIP code', $after[0]);
+        $this->assertStringNotContainsString('VIP code', $after[1]);
+        $this->assertSame([], $queries->filter(fn (string $query): bool => str_contains($query, 'contact_tag') || str_contains($query, '"tags"'))->values()->all());
+    }
+
+    /**
+     * T-035: a row with no stored results, an old shape or no template data
+     * shows every section hidden and gives no error.
+     */
+    public function test_a_row_with_no_stored_results_shows_every_section_hidden(): void
+    {
+        $newsletter = $this->newsletter('<p>Hi</p>'.self::section(self::tags('vip'), 'VIP code'));
+        $vera = $this->contact('Vera', vip: true);
+        $export = new ContactMailExport($newsletter->message, $this->user->client);
+        $key = self::key(self::tags('vip'));
+
+        foreach ([null, [], ['name' => 'Vera'], ['bm_condition' => 'yes'], ['bm_condition' => [$key => 'true']]] as $templateData) {
+            $mail = ContactMail::factory()->forNewsletter($newsletter)->create([
+                'client_id' => $this->user->client_id,
+                'contact_id' => $vera->id,
+                'message_id' => $newsletter->message->id,
+                'template_data' => $templateData,
+            ]);
+
+            $body = $export->row($mail->fresh() ?? $mail)[17];
+
+            $this->assertStringContainsString('Hi', $body);
+            $this->assertStringNotContainsString('VIP code', $body, (string) json_encode($templateData));
+            $mail->delete();
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function exportBodies(Newsletter $newsletter): array
+    {
+        $export = new ContactMailExport($newsletter->message, $this->user->client);
+
+        return ContactMail::query()->where('mailable_id', $newsletter->id)->orderBy('id')->with(['message', 'contact'])->get()
+            ->map(fn (ContactMail $mail): string => $export->row($mail)[17])
+            ->values()
+            ->all();
     }
 
     /**
