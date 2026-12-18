@@ -26,6 +26,16 @@ export type ConditionBranchType =
 
 export type WorkflowNodeType = 'trigger' | 'action' | 'delay' | 'condition';
 
+export type ReentryMode = 'never' | 'after_exit';
+
+/** The server limit in VisualAutomationReentry::MAX_WAIT_DAYS. */
+export const REENTRY_MAX_WAIT_DAYS = 365;
+
+export const REENTRY_OPTIONS: Array<{ value: ReentryMode; label: string }> = [
+    { value: 'never', label: 'Only one time' },
+    { value: 'after_exit', label: 'Again after the contact leaves' },
+];
+
 export interface SelectOption {
     id: number;
     name: string;
