@@ -5,6 +5,7 @@ import { defineComponent, h } from 'vue';
 type Checklist = {
     completed: number;
     total: number;
+    hidden?: boolean;
     steps: never[];
 } | null;
 
@@ -64,6 +65,20 @@ describe('AppLayout setup guide space', () => {
 
     it('keeps the normal padding when every setup task is done', () => {
         page.props.onboardingChecklist = { completed: 6, total: 6, steps: [] };
+
+        const wrapper = mountLayout();
+
+        expect(wrapper.text()).not.toContain('Setup guide');
+        expect(contentWrapper(wrapper).classes()).not.toContain('pb-24');
+    });
+
+    it('keeps the normal padding when the user hid the setup guide', () => {
+        page.props.onboardingChecklist = {
+            completed: 4,
+            total: 6,
+            hidden: true,
+            steps: [],
+        };
 
         const wrapper = mountLayout();
 

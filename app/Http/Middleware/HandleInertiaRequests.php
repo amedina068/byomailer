@@ -72,7 +72,7 @@ class HandleInertiaRequests extends Middleware
             'navigation' => [
                 'main' => $this->mainNavigationLinks($request),
             ],
-            'onboardingChecklist' => fn () => $request->user()?->client ? OnboardingChecklist::forClient($request->user()->client) : null,
+            'onboardingChecklist' => fn () => $this->onboardingChecklistProps($request),
             'flash' => fn () => [
                 'newToken' => $request->session()->get('newToken'),
                 'createdTag' => $request->session()->get('createdTag'),
@@ -80,6 +80,26 @@ class HandleInertiaRequests extends Middleware
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),
             ],
+        ];
+    }
+
+    /**
+     * The setup tasks of the client, and the choice of the signed-in user to
+     * hide the guide. Null for a guest or a user without a client.
+     *
+     * @return array{steps: array<int, array{key: string, label: string, completed: bool, href: string}>, completed: int, total: int, hidden: bool}|null
+     */
+    private function onboardingChecklistProps(Request $request): ?array
+    {
+        $user = $request->user();
+
+        if ($user?->client === null) {
+            return null;
+        }
+
+        return [
+            ...OnboardingChecklist::forClient($user->client),
+            'hidden' => $user->setup_guide_hidden_at !== null,
         ];
     }
 

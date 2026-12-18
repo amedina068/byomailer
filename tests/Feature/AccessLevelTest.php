@@ -36,6 +36,8 @@ class AccessLevelTest extends TestCase
         'profile.destroy',
         'user-password.update',
         'api-tokens.destroy',
+        'setup-guide.hide',
+        'setup-guide.show',
     ];
 
     public function test_viewer_cannot_write_through_the_web_routes(): void

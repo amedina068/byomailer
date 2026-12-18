@@ -888,6 +888,7 @@ CREATE TABLE `users` (
   `invite_expires_at` timestamp NULL DEFAULT NULL,
   `archived_at` timestamp NULL DEFAULT NULL,
   `deactivated_at` timestamp NULL DEFAULT NULL,
+  `setup_guide_hidden_at` timestamp NULL DEFAULT NULL,
   `email_verified_at` timestamp NULL DEFAULT NULL,
   `password` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `two_factor_secret` text COLLATE utf8mb4_unicode_ci,
@@ -1136,3 +1137,4 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (111,'2026_11_17_00
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (112,'2026_11_17_000003_add_deactivated_at_to_users_table',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (113,'2026_11_18_000001_add_client_foreign_keys',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (114,'2026_11_19_171019_add_last_dispatched_contact_id_to_newsletters_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (115,'2026_12_18_154230_add_setup_guide_hidden_at_to_users_table',1);
