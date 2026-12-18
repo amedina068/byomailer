@@ -1465,12 +1465,6 @@ parameters:
 			path: database/factories/SequenceStepFactory.php
 
 		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Schema\\ForeignKeyDefinition\:\:after\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: database/migrations/2026_02_25_224055_add_message_id_to_contact_mails_table.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
 			identifier: property.notFound
 			count: 2
