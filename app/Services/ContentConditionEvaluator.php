@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\FilterCategory;
-use App\Enums\FilterMode;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Segment;
@@ -195,22 +194,14 @@ class ContentConditionEvaluator
                 ConditionReferences::values($filter),
             ), fn (?string $value): bool => $value !== null),
             $category === FilterCategory::Location => array_filter($values, fn (mixed $value): bool => is_string($value) && $value !== ''),
-            default => array_filter($values, $this->isUsableAttribute(...)),
+            default => array_filter($values, FilterCategory::isUsableAttribute(...)),
         };
-        $usable = array_values($usable);
+        $usable = $mode->keepUsable($values, $usable);
 
-        if ($usable === [] || ($mode !== FilterMode::Any && count($usable) !== count($values))) {
+        if ($usable === null) {
             return ['connector' => $filter['connector'] ?? null, 'category' => self::NOBODY_CATEGORY];
         }
 
         return [...$filter, 'values' => $usable];
-    }
-
-    private function isUsableAttribute(mixed $value): bool
-    {
-        return is_array($value)
-            && is_string($value['key'] ?? null)
-            && $value['key'] !== ''
-            && (! isset($value['value']) || is_scalar($value['value']));
     }
 }

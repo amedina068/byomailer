@@ -60,6 +60,17 @@ enum FilterCategory: string
     }
 
     /**
+     * Whether a stored attribute condition has a key and a scalar value.
+     */
+    public static function isUsableAttribute(mixed $value): bool
+    {
+        return is_array($value)
+            && is_string($value['key'] ?? null)
+            && $value['key'] !== ''
+            && (! isset($value['value']) || is_scalar($value['value']));
+    }
+
+    /**
      * The mode of a stored filter of this category that has no mode.
      * Validation requires a mode, so only old stored filters use it.
      * Categories without a mode give null.

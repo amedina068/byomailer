@@ -190,6 +190,44 @@ class ContentConditionEvaluatorTest extends TestCase
         $this->assertMatches([$member, $other], $segment([['connector' => 'and', 'category' => 'date', 'operator' => 'in_last', 'values' => ['days' => 30]]]), [$member, $other]);
     }
 
+    /**
+     * A section and an audience share one keep rule. The same stored
+     * filters give the same contacts in the evaluator and in the audience
+     * builder, also with unusable values in each mode.
+     */
+    public function test_the_evaluator_and_the_audience_builder_agree_on_the_same_stored_filters(): void
+    {
+        $vip = Tag::factory()->for($this->user)->create(['name' => 'vip']);
+        $list = MailList::factory()->for($this->user)->create(['opt_in_enabled' => false]);
+        $pro = Contact::factory()->for($this->user)->create(['extra_attributes' => ['plan' => 'pro']]);
+        $pro->tags()->attach($vip);
+        $pro->lists()->attach($list);
+        $free = Contact::factory()->for($this->user)->create(['extra_attributes' => ['plan' => 'free']]);
+        $contacts = [$pro, $free];
+        $plan = fn (string $value): array => ['key' => 'plan', 'operator' => 'equals', 'value' => $value];
+
+        foreach ([
+            [self::filter('attributes', 'any', [$plan('pro'), ['key' => ''], 7])],
+            [self::filter('attributes', 'all', [$plan('pro'), ['key' => 'plan', 'value' => ['pro']]])],
+            [self::filter('attributes', 'none', [$plan('pro')])],
+            [self::filter('attributes', 'none', [$plan('pro'), null])],
+            [self::filter('tags', 'any', ['vip', 'ghost'])],
+            [self::filter('tags', 'all', ['vip', 'ghost'])],
+            [self::filter('tags', 'none', ['vip'])],
+            [self::filter('lists', 'any', [$list->id, 'abc'])],
+            [self::filter('lists', 'none', [$list->id, 'abc'])],
+            [self::filter('lists', 'all', [])],
+        ] as $condition) {
+            $audience = app(ContactFilterService::class)
+                ->applyFiltersToQuery(Contact::query()->whereKey(array_map(fn (Contact $contact): int => $contact->id, $contacts)), $condition)
+                ->orderBy('id')
+                ->get()
+                ->all();
+
+            $this->assertMatches($audience, $condition, $contacts);
+        }
+    }
+
     public function test_a_foreign_list_and_topic_match_nobody(): void
     {
         $otherUser = User::factory()->create();

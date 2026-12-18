@@ -220,7 +220,7 @@ class ContactFilterService
         $usable = $this->usableValues(
             $filter['values'] ?? [],
             $mode,
-            $this->isStoredAttributeCondition(...),
+            FilterCategory::isUsableAttribute(...),
         );
 
         if ($usable === null) {
@@ -394,39 +394,15 @@ class ContactFilterService
     }
 
     /**
-     * Keep the usable values of a stored filter. It gives null when the
-     * filter must match no contact: the values are not a list, no value is
-     * usable, or the mode is all or none and one value is not usable. In
-     * mode all or none, a dropped value makes the audience larger. In mode
-     * any, it makes it smaller.
+     * Keep the usable values of a stored filter with the keep rule of
+     * FilterMode::keepUsable(). Values that are not a list give null.
      *
      * @param  callable(mixed): bool  $isUsable
      * @return list<mixed>|null
      */
     private function usableValues(mixed $values, FilterMode $mode, callable $isUsable): ?array
     {
-        if (! is_array($values)) {
-            return null;
-        }
-
-        $usable = array_values(array_filter($values, $isUsable));
-
-        if ($usable === [] || ($mode !== FilterMode::Any && count($usable) !== count($values))) {
-            return null;
-        }
-
-        return $usable;
-    }
-
-    /**
-     * Whether a stored attribute condition has a key and a scalar value.
-     */
-    private function isStoredAttributeCondition(mixed $value): bool
-    {
-        return is_array($value)
-            && is_string($value['key'] ?? null)
-            && $value['key'] !== ''
-            && (! isset($value['value']) || is_scalar($value['value']));
+        return is_array($values) ? $mode->keepUsable($values, array_filter($values, $isUsable)) : null;
     }
 
     /**
