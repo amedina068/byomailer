@@ -97,7 +97,10 @@ const hasLists = computed(() => props.lists.length > 0);
                                 class="bg-card/50"
                             >
                                 <td class="px-4 py-3 font-medium">
-                                    {{ list.name }}
+                                    <span
+                                        class="block max-w-48 wrap-break-word sm:max-w-xs"
+                                        >{{ list.name }}</span
+                                    >
                                 </td>
                                 <td class="px-4 py-3">
                                     {{ list.contacts_count ?? 0 }}
@@ -111,7 +114,7 @@ const hasLists = computed(() => props.lists.length > 0);
                                 <td class="px-4 py-3 text-right">
                                     <Link
                                         prefetch
-                                        class="text-sm font-medium text-primary transition hover:underline"
+                                        class="inline-flex touch-target items-center justify-center text-sm font-medium text-primary transition hover:underline"
                                         :href="listsShow(list.id).url"
                                     >
                                         View

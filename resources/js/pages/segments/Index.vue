@@ -83,7 +83,7 @@ const setArchived = (segment: SegmentListItem, archived: boolean): void => {
             >
                 <Link
                     :href="segmentsIndex().url"
-                    class="rounded-md px-3 py-1.5 font-medium transition-colors"
+                    class="inline-flex touch-target items-center rounded-md px-3 py-1.5 font-medium transition-colors"
                     :style="
                         !showingArchived
                             ? 'background-color: var(--bm-surface-2); color: var(--bm-text-1);'
@@ -99,7 +99,7 @@ const setArchived = (segment: SegmentListItem, archived: boolean): void => {
                 </Link>
                 <Link
                     :href="segmentsIndex({ query: { archived: 1 } }).url"
-                    class="rounded-md px-3 py-1.5 font-medium transition-colors"
+                    class="inline-flex touch-target items-center rounded-md px-3 py-1.5 font-medium transition-colors"
                     :style="
                         showingArchived
                             ? 'background-color: var(--bm-surface-2); color: var(--bm-text-1);'

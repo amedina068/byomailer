@@ -21,7 +21,11 @@ const createdLabel = computed(() => formatDate(props.tag.created_at));
 
 <template>
     <tr class="bg-card/50">
-        <td class="px-4 py-3 font-medium">{{ tag.name }}</td>
+        <td class="px-4 py-3 font-medium">
+            <span class="block max-w-48 wrap-break-word sm:max-w-xs">{{
+                tag.name
+            }}</span>
+        </td>
         <td class="px-4 py-3" style="font-family: var(--bm-font-mono)">
             {{ tag.contacts_count ?? 0 }}
         </td>
