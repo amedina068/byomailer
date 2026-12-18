@@ -103,11 +103,12 @@ const remove = (): void => {
 };
 
 /*
- * Each target is at least 24 px high, and 44 px on a touch screen. The label
- * stays on one line, so a narrow section cannot squeeze it.
+ * Each target is at least 24 px high, and 44 px on a touch screen. A button
+ * is never wider than the section header. If the label does not fit on one
+ * line, it wraps, so the button keeps the padding of the section box.
  */
 const BUTTON =
-    'inline-flex min-h-6 items-center rounded-[var(--bm-radius-md)] px-2 py-0.5 text-xs whitespace-nowrap text-[var(--bm-text-2)] transition hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11';
+    'inline-flex min-h-6 max-w-full items-center rounded-[var(--bm-radius-md)] px-2 py-0.5 text-left text-xs text-[var(--bm-text-2)] transition hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11';
 </script>
 
 <template>
