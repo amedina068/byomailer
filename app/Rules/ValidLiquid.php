@@ -10,6 +10,11 @@ use Illuminate\Translation\PotentiallyTranslatedString;
 /**
  * Refuses a value only when it has a `{%` tag and is not valid Liquid.
  *
+ * The field takes Liquid: `{{ variable }}` outputs with filters, for example
+ * `{{ name | default: "friend" }}`, and the `{% if %}`, `{% unless %}`,
+ * `{% case %}` and `{% for %}` tags. An output with an unknown filter, for
+ * example `{{ x | bad }}`, has no tag, so it saves and sends the old way.
+ *
  * Text from before Liquid, for example `{{ first name }}`, has no tag, so it
  * saves and sends the old way. An old draft with tag-like text, for example
  * `{% off %}`, also stays savable: when the stored value is not valid Liquid,

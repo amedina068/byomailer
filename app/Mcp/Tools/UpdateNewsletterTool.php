@@ -101,9 +101,9 @@ class UpdateNewsletterTool extends Tool
         return [
             'newsletter_id' => $schema->integer()->description('Id of the draft or scheduled newsletter to update. Use list-newsletters-tool to discover ids.')->required(),
             'title' => $schema->string()->description('Internal title for the newsletter.'),
-            'subject' => $schema->string()->description('Email subject line. Supports {{ variable }} template tags.'),
-            'preview_text' => $schema->string()->description('Inbox preview / preheader text.'),
-            'html_content' => $schema->string()->description('HTML body of the email. Plain-text is derived automatically. Send html_content or markdown_content, not both.'),
+            'subject' => $schema->string()->description('Email subject line. Supports {{ variable }} placeholders and Liquid, for example {{ name | default: "friend" }}.'),
+            'preview_text' => $schema->string()->description('Inbox preview / preheader text. Supports Liquid.'),
+            'html_content' => $schema->string()->description('HTML body of the email. Plain-text is derived automatically. Send html_content or markdown_content, not both. Supports Liquid, for example {% if %} and {% for %}. Put content in a conditional section, <div data-bm-condition=\'[...]\'>, to show it only to the contacts that match. The server instructions give the format. A save refuses only an invalid {% %} tag or an invalid condition. Content with Liquid tags or a section sends one email to each contact, so it sends more slowly than plain content.'),
             'markdown_content' => $this->markdownContentSchema($schema),
             'email_identity_id' => $schema->integer()->description('Verified sender identity id to send from. Required before the draft can be scheduled or test-mailed.'),
             'email_template_id' => $schema->integer()->description('Optional email template id to wrap the content.'),

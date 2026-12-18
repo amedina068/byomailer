@@ -16,6 +16,14 @@ use Illuminate\Translation\PotentiallyTranslatedString;
  * AudienceFilters, and each tag, list, topic and segment in the client.
  * With a $refusal, the field cannot have a section (blocks and templates).
  *
+ * The format of a section:
+ * `<div data-bm-condition='[{"connector":"and","category":"tags","mode":"any","values":["vip"]}]'>`.
+ * The value is a JSON list of audience filters with the categories
+ * attributes, tags, lists and topics, or a segment condition
+ * `{"segment_id": n}`. The caps for one body are 10 distinct conditions, a
+ * depth of 3, 10 filters for each condition, 100 values for each filter,
+ * 4096 bytes for each value and 200 references.
+ *
  * The stored value comes from the record, never from the request. A value
  * whose sections equal the stored sections saves (R1). A section that the
  * stored value also has skips the reference checks, so a tag deleted after

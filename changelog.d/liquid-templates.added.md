@@ -1,0 +1,1 @@
+- Newsletters, sequence steps and opt-in emails can use Liquid conditions, loops and filters, and an email with Liquid sends one message to each contact. After you deploy and before you start the queue workers and the scheduler, run `php artisan messages:liquid-check` to list each unsent message whose output changes.

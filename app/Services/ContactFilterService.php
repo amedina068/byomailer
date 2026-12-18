@@ -24,6 +24,9 @@ use Illuminate\Support\Carbon;
  */
 class ContactFilterService
 {
+    /** The where clause of a filter that matches no contact. */
+    private const NO_CONTACT = '0 = 1';
+
     /**
      * @param  Builder<Contact>  $query
      * @param  array<int, AudienceFilter>  $filters
@@ -136,6 +139,30 @@ class ContactFilterService
     }
 
     /**
+     * The positions, from 1, of the stored filters that cannot be read, so
+     * each one matches no contact. The same builders as a send decide it.
+     * The method builds one query for each filter and runs none.
+     *
+     * @param  array<array-key, mixed>  $filters
+     * @return list<int>
+     */
+    public function unreadableFilters(array $filters): array
+    {
+        $positions = [];
+
+        foreach (array_values($filters) as $index => $filter) {
+            $query = Contact::query();
+            $this->applyFilterToQuery($query, is_array($filter) ? $filter : []);
+
+            if (in_array(self::NO_CONTACT, array_column($query->getQuery()->wheres, 'sql'), true)) {
+                $positions[] = $index + 1;
+            }
+        }
+
+        return $positions;
+    }
+
+    /**
      * @param  Builder<Contact>  $query
      * @param  AudienceFilter  $filter
      */
@@ -181,7 +208,7 @@ class ContactFilterService
      */
     private function matchNoContact(Builder $query): void
     {
-        $query->whereRaw('0 = 1');
+        $query->whereRaw(self::NO_CONTACT);
     }
 
     /**
