@@ -93,7 +93,10 @@ const onRowClick = (event: MouseEvent, id: number): void => {
 <template>
     <div class="space-y-5">
         <!-- Header + stats -->
-        <div v-if="hasStatCards || $slots.header" class="space-y-4">
+        <div
+            v-if="hasStatCards || $slots.header || $slots['after-stats']"
+            class="space-y-4"
+        >
             <slot name="header" />
 
             <div v-if="hasStatCards" class="grid gap-3 sm:grid-cols-3">
@@ -131,6 +134,8 @@ const onRowClick = (event: MouseEvent, id: number): void => {
                     </div>
                 </div>
             </div>
+
+            <slot name="after-stats" />
         </div>
 
         <!-- Table card -->

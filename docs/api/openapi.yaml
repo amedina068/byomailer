@@ -6879,6 +6879,24 @@ components:
           type:
             - integer
             - 'null'
+        email_template:
+          type:
+            - object
+            - 'null'
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            html_content:
+              type: string
+            is_default:
+              type: boolean
+          required:
+            - id
+            - name
+            - html_content
+            - is_default
         sender:
           type:
             - object
@@ -6934,6 +6952,7 @@ components:
         - template_slot_content
         - email_identity_id
         - email_template_id
+        - email_template
         - sender
         - stats
       title: VisualAutomationEmailResource

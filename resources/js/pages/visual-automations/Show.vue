@@ -21,6 +21,7 @@ import {
     type BuilderContext,
     builderKey,
 } from '@/components/visual-automations/builderContext';
+import { emailNodeContext } from '@/components/visual-automations/emailNode';
 import {
     calculatePlaceholders,
     layoutWorkflow,
@@ -36,11 +37,15 @@ import TriggerNode from '@/components/visual-automations/nodes/TriggerNode.vue';
 import ReentryPanel from '@/components/visual-automations/ReentryPanel.vue';
 import type {
     ActionType,
+    AutomationEmail,
+    EmailIdentityOption,
     ReentryMode,
     SelectOption,
     WorkflowNodeType,
 } from '@/components/visual-automations/types';
 import {
+    ADDABLE_STEPS,
+    type AddableStep,
     buildDefaultWorkflow,
     createNode,
     newEdgeId,
@@ -99,6 +104,8 @@ const props = defineProps<{
     segments?: SelectOption[];
     attributes?: string[];
     nodeStepCounts?: Record<string, number>;
+    emails?: Record<string, AutomationEmail>;
+    emailIdentities?: EmailIdentityOption[];
 }>();
 
 const nodeTypes: NodeTypesObject = {
@@ -272,10 +279,14 @@ watchEffect(() => {
 
 // --- node CRUD ---
 
-const addNode = (type: WorkflowNodeType, context: AddStepContext) => {
+const addNode = (
+    type: WorkflowNodeType,
+    context: AddStepContext,
+    data?: Record<string, unknown>,
+) => {
     if (!isEditable.value) return;
 
-    const node = createNode(type, catalogs());
+    const node = createNode(type, catalogs(), undefined, data);
     const next = context.insertOnEdgeId
         ? insertNodeOnEdge(
               currentWorkflow(),
@@ -375,34 +386,11 @@ const closeAddStepModal = () => {
     isAddStepModalOpen.value = false;
 };
 
-const addNodeFromModal = (type: Exclude<WorkflowNodeType, 'trigger'>) => {
+const addNodeFromModal = (option: AddableStep) => {
     if (!pendingAddContext.value) return;
-    addNode(type, pendingAddContext.value);
+    addNode(option.type, pendingAddContext.value, option.data);
     closeAddStepModal();
 };
-
-const addableStepOptions: Array<{
-    type: Exclude<WorkflowNodeType, 'trigger'>;
-    title: string;
-    description: string;
-}> = [
-    {
-        type: 'action',
-        title: 'Action',
-        description: 'Add, remove, or unsubscribe contacts automatically.',
-    },
-    {
-        type: 'delay',
-        title: 'Delay',
-        description: 'Pause the workflow for minutes, hours, or days.',
-    },
-    {
-        type: 'condition',
-        title: 'Condition',
-        description:
-            'Split contacts by membership, engagement, attributes, segments or a percent.',
-    },
-];
 
 // --- provide builder context ---
 
@@ -444,6 +432,7 @@ provide<BuilderContext>(builderKey, {
     get isEditable() {
         return isEditable.value;
     },
+    emailNodes: emailNodeContext(() => props),
     nodeContactsUrl: props.automation
         ? (nodeId: string) =>
               nodeContacts.index([props.automation!.id, nodeId]).url
@@ -776,11 +765,11 @@ const submit = () => {
                 </DialogHeader>
                 <div class="mt-4 grid gap-3">
                     <Button
-                        v-for="option in addableStepOptions"
-                        :key="option.type"
+                        v-for="option in ADDABLE_STEPS"
+                        :key="option.key"
                         variant="outline"
                         class="flex h-auto flex-col items-start gap-1 text-left"
-                        @click="addNodeFromModal(option.type)"
+                        @click="addNodeFromModal(option)"
                     >
                         <span class="text-sm font-semibold text-foreground">
                             {{ option.title }}

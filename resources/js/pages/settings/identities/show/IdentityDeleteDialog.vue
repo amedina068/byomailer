@@ -15,6 +15,7 @@ import {
 import { edit as listEdit } from '@/routes/lists';
 import { show as newsletterShow } from '@/routes/newsletters';
 import { show as sequenceShow } from '@/routes/sequences';
+import { show as visualAutomationShow } from '@/routes/visual-automations';
 
 export interface UsageItem {
     id: number;
@@ -25,6 +26,7 @@ export interface IdentityUsage {
     newsletters: UsageItem[];
     sequences: UsageItem[];
     lists: UsageItem[];
+    visual_automations?: UsageItem[];
 }
 
 const props = defineProps<{
@@ -53,6 +55,11 @@ const usageGroups = computed(() =>
             label: 'Lists that send an opt-in email',
             items: props.usage.lists,
             href: (id: number) => listEdit.url(id),
+        },
+        {
+            label: 'Live visual automations',
+            items: props.usage.visual_automations ?? [],
+            href: (id: number) => visualAutomationShow.url(id),
         },
     ].filter((group) => group.items.length > 0),
 );
@@ -89,9 +96,10 @@ const confirmDelete = (): void => {
                 <DialogTitle>Remove email identity?</DialogTitle>
                 <DialogDescription v-if="isInUse">
                     These items send from
-                    <span class="font-mono break-all">{{ identityEmail }}</span
-                    >. Change their sender or stop them before you remove this
-                    email identity.
+                    <span class="font-mono break-all">{{
+                        identityEmail
+                    }}</span>. Change their sender or stop them before you
+                    remove this email identity.
                 </DialogDescription>
                 <DialogDescription v-else>
                     This removes
