@@ -402,7 +402,7 @@ class NewsletterManagementTest extends TestCase
         $this->assertSame(NewsletterStatus::Draft, $newsletter->status);
         $this->assertNotNull($newsletter->message);
 
-        $response->assertRedirect(route('newsletters.variables.show', $newsletter));
+        $response->assertRedirect(route('newsletters.content.show', $newsletter));
     }
 
     public function test_content_step_shows_lists_tags_and_email_identities(): void

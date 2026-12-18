@@ -136,6 +136,8 @@ class NewsletterController extends Controller
 
     /**
      * The first save of a new newsletter creates the draft and its message.
+     * It opens the content step of the draft in place of the new page, and
+     * the client then opens the next step. Back then opens the saved draft.
      */
     public function store(NewsletterContentRequest $request, UpdateNewsletterContent $updateNewsletterContent): RedirectResponse
     {
@@ -149,7 +151,7 @@ class NewsletterController extends Controller
             $request->contentChanges(),
         ));
 
-        return to_route('newsletters.variables.show', $newsletter);
+        return to_route('newsletters.content.show', $newsletter);
     }
 
     public function showContent(Request $request, $newsletterId): Response

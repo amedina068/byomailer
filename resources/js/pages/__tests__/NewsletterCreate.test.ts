@@ -383,7 +383,7 @@ describe('Newsletter wizard for a new newsletter', () => {
         expect(wrapper.find('[data-test="dialog"]').exists()).toBe(false);
     });
 
-    it('creates the draft on the first save and replaces the new page in the history', async () => {
+    it('creates the draft on the first save, then opens the next step', async () => {
         const wrapper = mountWizard('content', null);
 
         await wrapper.find('#subject').setValue('Hello');
@@ -392,12 +392,26 @@ describe('Newsletter wizard for a new newsletter', () => {
         expect(formVisit).toHaveBeenCalledTimes(1);
         const [url, options] = formVisit.mock.calls[0] as [
             string,
-            { method: string; replace: boolean; data: { subject: string } },
+            {
+                method: string;
+                replace: boolean;
+                data: { subject: string };
+                onSuccess: (page: unknown) => void;
+            },
         ];
+        // The server opens the content step of the new draft in place of
+        // the new page. Then the next step gets its own history entry.
         expect(url).toBe('/newsletters');
         expect(options.method).toBe('post');
         expect(options.replace).toBe(true);
         expect(options.data.subject).toBe('Hello');
+        expect(visit).not.toHaveBeenCalled();
+
+        options.onSuccess({ props: { draftNewsletter: { id: 9 } } });
+
+        expect(visit).toHaveBeenCalledTimes(1);
+        expect(visit).toHaveBeenCalledWith('/newsletters/9/variables');
+        expect(linkVisit('/newsletters/9/variables')).toBe(true);
     });
 
     it('saves a saved draft to its own content step', async () => {
@@ -407,11 +421,18 @@ describe('Newsletter wizard for a new newsletter', () => {
 
         const [url, options] = formVisit.mock.calls[0] as [
             string,
-            { method: string; replace: boolean },
+            {
+                method: string;
+                replace: boolean;
+                onSuccess?: (page: unknown) => void;
+            },
         ];
         expect(url).toBe('/newsletters/5/content');
         expect(options.method).toBe('patch');
         expect(options.replace).toBe(false);
+
+        options.onSuccess?.({ props: { draftNewsletter: savedDraft } });
+        expect(visit).not.toHaveBeenCalled();
     });
 
     it('keeps the other steps closed until the first save', async () => {

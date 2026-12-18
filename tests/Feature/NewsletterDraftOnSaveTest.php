@@ -49,7 +49,7 @@ class NewsletterDraftOnSaveTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->has('newsletters', 0));
     }
 
-    public function test_the_first_save_creates_one_draft_with_its_message_and_opens_the_next_step(): void
+    public function test_the_first_save_creates_one_draft_with_its_message_and_opens_its_content_step(): void
     {
         $user = User::factory()->create();
         User::factory()->create();
@@ -62,7 +62,7 @@ class NewsletterDraftOnSaveTest extends TestCase
         ]);
 
         $newsletter = Newsletter::withoutGlobalScopes()->sole();
-        $response->assertRedirect(route('newsletters.variables.show', $newsletter));
+        $response->assertRedirect(route('newsletters.content.show', $newsletter));
 
         $this->assertSame($user->client_id, $newsletter->client_id);
         $this->assertSame($user->id, $newsletter->user_id);
