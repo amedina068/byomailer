@@ -94,7 +94,10 @@ class VisualAutomationEngine
         'start_automation' => VisualAutomation::class,
     ];
 
-    public function __construct(private readonly VisualAutomationActions $actions) {}
+    public function __construct(
+        private readonly VisualAutomationActions $actions,
+        private readonly VisualAutomationConditionEvaluator $conditions,
+    ) {}
 
     /**
      * Enroll a contact into a visual automation and start at the trigger's first child node.
@@ -823,7 +826,9 @@ class VisualAutomationEngine
         $conditionType = $data['condition_type'] ?? '';
         $value = $data['value'] ?? null;
 
-        $result = $this->evaluateCondition($contact, $conditionType, $value);
+        $result = $this->conditions->handles($conditionType)
+            ? $this->conditions->evaluate($conditionType, $contact, $data, $enrollment, $node['id'])
+            : $this->evaluateCondition($contact, $conditionType, $value);
         $branch = $result ? 'yes' : 'no';
 
         $step->update([

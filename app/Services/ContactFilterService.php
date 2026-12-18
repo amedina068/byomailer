@@ -12,6 +12,7 @@ use App\Support\Filters\FilterSchema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Applies stored audience filters to a contacts query. The filters come from
@@ -23,6 +24,98 @@ use Illuminate\Support\Carbon;
  */
 class ContactFilterService
 {
+    /**
+     * The clause that makes a filter that the app cannot read match no contact.
+     */
+    private const NO_CONTACT_SQL = '0 = 1';
+
+    /**
+     * The table and the column of the records that a "none" filter names, by category.
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    private const NONE_REFERENCES = [
+        'tags' => ['tags', 'name'],
+        'lists' => ['lists', 'id'],
+        'topics' => ['topics', 'id'],
+    ];
+
+    /**
+     * Whether the app can read each stored filter in full. A filter that the
+     * app cannot read matches no contact. That is safe for "in the audience",
+     * but a check of "not in the audience" must not trust it. A "none" filter
+     * that names a deleted tag, list or topic also matches no contact, so it
+     * counts as a filter that the app cannot read.
+     *
+     * @param  array<array-key, mixed>  $filters
+     */
+    public function canReadFilters(int $clientId, array $filters): bool
+    {
+        foreach ($filters as $filter) {
+            if (! is_array($filter)) {
+                return false;
+            }
+        }
+
+        /** @var array<int, AudienceFilter> $filters */
+        $query = $this->applyFiltersToQuery(Contact::withoutGlobalScopes(), $filters);
+
+        return ! $this->hasNoContactClause($query->getQuery()->wheres)
+            && ! $this->namesMissingReference($clientId, $filters);
+    }
+
+    /**
+     * @param  array<int, mixed>  $wheres
+     */
+    private function hasNoContactClause(array $wheres): bool
+    {
+        foreach ($wheres as $where) {
+            $type = $where['type'] ?? null;
+
+            if ($type === 'raw' && ($where['sql'] ?? null) === self::NO_CONTACT_SQL) {
+                return true;
+            }
+
+            if ($type === 'Nested' && $where['query'] instanceof QueryBuilder && $this->hasNoContactClause($where['query']->wheres)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether a "none" filter names a tag, list or topic that does not exist
+     * in the client. The values are read as requireEachReferenceToExist reads them.
+     *
+     * @param  array<int, AudienceFilter>  $filters
+     */
+    private function namesMissingReference(int $clientId, array $filters): bool
+    {
+        foreach ($filters as $filter) {
+            $category = FilterCategory::fromStored($filter['category'] ?? null);
+            $reference = $category ? (self::NONE_REFERENCES[$category->value] ?? null) : null;
+
+            if ($category === null || $reference === null || $category->storedMode($filter['mode'] ?? null) !== FilterMode::None) {
+                continue;
+            }
+
+            [$table, $column] = $reference;
+            $values = collect($filter['values'] ?? [])
+                ->filter(fn ($value) => $column === 'name' ? (bool) $value : is_numeric($value) && $value > 0)
+                ->map(fn ($value) => $column === 'name' ? $value : (int) $value)
+                ->unique();
+
+            foreach ($values as $value) {
+                if (! DB::table($table)->where('client_id', $clientId)->where($column, $value)->exists()) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     /**
      * @param  Builder<Contact>  $query
      * @param  array<int, AudienceFilter>  $filters
@@ -178,7 +271,7 @@ class ContactFilterService
      */
     private function matchNoContact(Builder $query): void
     {
-        $query->whereRaw('0 = 1');
+        $query->whereRaw(self::NO_CONTACT_SQL);
     }
 
     /**
