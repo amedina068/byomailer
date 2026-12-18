@@ -31,6 +31,9 @@ describe('Email templates guide', () => {
         const text = mount(EmailTemplates).text();
 
         expect(text).toContain('Show only to…');
+        expect(text).toContain(
+            'Show a VIP thank-you only to contacts with the tag vip. Contacts who match see the text. Other contacts see nothing in its place.',
+        );
         expect(text).toContain('Who sees this section?');
         expect(text).toContain(
             `<div data-bm-condition='[{"category":"tags","mode":"any","values":["vip"]}]'>`,

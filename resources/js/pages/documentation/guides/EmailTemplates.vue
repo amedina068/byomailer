@@ -154,11 +154,15 @@ const { activeSection, sidebarItems } = useDocumentationSidebar('email-templates
                 Show a section to some contacts only
             </h2>
             <p class="mb-4 text-muted-foreground">
-                A conditional section is a part of the email that only the
-                matching contacts see. The other contacts get the email without
-                it. Newsletters (both A/B variants, also with an email
-                template), sequence steps and opt-in emails can have conditional
-                sections. Blocks and email templates cannot.
+                Use a conditional section for text that only some contacts must
+                get. For example: Show a VIP thank-you only to contacts with the
+                tag vip. Contacts who match see the text. Other contacts see
+                nothing in its place.
+            </p>
+            <p class="mb-4 text-muted-foreground">
+                Newsletters (both A/B variants, also with an email template),
+                sequence steps and opt-in emails can have conditional sections.
+                Blocks and email templates cannot.
             </p>
 
             <h3 class="mb-2 text-lg font-semibold">In the editor</h3>
