@@ -105,7 +105,7 @@ class ConventionsTest extends TestCase
         'resources/js/components/TiptapEditor.vue' => 783,
         'resources/js/pages/contacts/Show.vue' => 1453,
         'resources/js/pages/Dashboard.vue' => 1035,
-        'resources/js/pages/documentation/api/Newsletters.vue' => 1129,
+        'resources/js/pages/documentation/api/Newsletters.vue' => 1101,
         'resources/js/pages/documentation/Api.vue' => 737,
         'resources/js/pages/newsletters/Create.vue' => 1526,
         'resources/js/pages/newsletters/Show.vue' => 983,
