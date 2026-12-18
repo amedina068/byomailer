@@ -94,24 +94,30 @@ class ContentConditionsEndToEndTest extends TestCase
         $html = str_replace(self::VIP, htmlspecialchars((string) json_encode($condition), ENT_QUOTES), $fixture);
         $this->assertSame($category === 'tag', $html === $fixture);
 
-        $newsletter = Newsletter::factory()->for($this->user)->create();
-        $this->actingAs($this->user)
-            ->patch(route('newsletters.content.update', $newsletter), ['title' => 'News', 'subject' => 'News', 'html_content' => $html])
-            ->assertValid();
-        $this->assertSame($html, $newsletter->message()->value('html_content'));
-
         [$member, $other] = Contact::factory()->count(2)->for($this->user)->create();
         $join($member);
-        $this->sendChunk($newsletter, $member, $other);
-
-        [$toMember, $toOther] = Mail::mailer('array')->getSymfonyTransport()->messages()
-            ->map(fn (SentMessage $sent): string => $sent->getOriginalMessage()->getHtmlBody().'|'.$sent->getOriginalMessage()->getTextBody())
-            ->all();
+        [$toMember, $toOther] = $this->saveAndSend($html, $member, $other);
 
         foreach (['Hello everyone.', 'Footer for everyone.', ...self::SECTION_TEXT] as $text) {
             $this->assertSame(2, substr_count($toMember, $text), "{$text} in the HTML and the text to the member");
             $this->assertSame(in_array($text, self::SECTION_TEXT, true) ? 0 : 2, substr_count($toOther, $text), "{$text} to the other contact");
         }
+    }
+
+    /**
+     * The nested section has mode "none" for the tag 'Tom & "Jerry" <3 🎉'.
+     * A VIP who has that tag gets the outer section without the nested one.
+     */
+    public function test_a_vip_with_the_excluded_tag_does_not_get_the_nested_section(): void
+    {
+        $contact = Contact::factory()->for($this->user)->create();
+        $contact->tags()->attach(Tag::query()->pluck('id'));
+
+        [$toContact] = $this->saveAndSend(self::fixture(), $contact);
+
+        $this->assertSame(2, substr_count($toContact, 'VIP-only text'), 'in the HTML and the text');
+        $this->assertSame(2, substr_count($toContact, 'VIP perk'), 'in the HTML and the text');
+        $this->assertSame(0, substr_count($toContact, 'Nested text'));
     }
 
     /**
@@ -130,6 +136,28 @@ class ContentConditionsEndToEndTest extends TestCase
 
         $this->actingAs($this->user, 'web')->post(route('newsletters.test-mail', $newsletter))
             ->assertSessionHas('success', "Test sent to {$this->user->email}. 1 of 3 conditional sections is hidden in this test, because your contact record does not match it.");
+    }
+
+    /**
+     * Save the HTML through the dashboard content step, check that it is
+     * stored byte for byte, and send it to the contacts with the chunk job.
+     *
+     * @return list<string> the HTML part and the text part of each mail, in contact order
+     */
+    private function saveAndSend(string $html, Contact ...$contacts): array
+    {
+        $newsletter = Newsletter::factory()->for($this->user)->create();
+        $this->actingAs($this->user)
+            ->patch(route('newsletters.content.update', $newsletter), ['title' => 'News', 'subject' => 'News', 'html_content' => $html])
+            ->assertValid();
+        $this->assertSame($html, $newsletter->message()->value('html_content'));
+
+        $this->sendChunk($newsletter, ...$contacts);
+
+        return Mail::mailer('array')->getSymfonyTransport()->messages()
+            ->map(fn (SentMessage $sent): string => $sent->getOriginalMessage()->getHtmlBody().'|'.$sent->getOriginalMessage()->getTextBody())
+            ->values()
+            ->all();
     }
 
     private function sendChunk(Newsletter $newsletter, Contact ...$contacts): void
