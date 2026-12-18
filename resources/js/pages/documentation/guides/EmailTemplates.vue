@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    Card,
+    CardContent,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import { useDocumentationSidebar } from '@/composables/useDocumentationSidebar';
 import DocumentationLayout from '@/layouts/documentation/DocumentationLayout.vue';
 
-const { activeSection, sidebarItems } =
-    useDocumentationSidebar('email-templates');
+const { activeSection, sidebarItems } = useDocumentationSidebar('email-templates');
 </script>
 
 <template>
@@ -18,10 +22,7 @@ const { activeSection, sidebarItems } =
         />
     </Head>
 
-    <DocumentationLayout
-        :active-section="activeSection"
-        :sidebar-items="sidebarItems"
-    >
+    <DocumentationLayout :active-section="activeSection" :sidebar-items="sidebarItems">
         <div class="mb-8">
             <h1 class="text-4xl font-bold tracking-tight">Email Templates</h1>
             <p class="mt-4 text-lg text-muted-foreground">
@@ -51,9 +52,7 @@ const { activeSection, sidebarItems } =
 
                 <Card>
                     <CardHeader>
-                        <CardTitle class="text-base"
-                            >Default template</CardTitle
-                        >
+                        <CardTitle class="text-base">Default template</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <p class="text-sm text-muted-foreground">
@@ -81,17 +80,13 @@ const { activeSection, sidebarItems } =
 
                 <Card>
                     <CardHeader>
-                        <CardTitle class="text-base"
-                            >Unsubscribe link</CardTitle
-                        >
+                        <CardTitle class="text-base">Unsubscribe link</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <p class="text-sm text-muted-foreground">
                             BYOMailer no longer appends an unsubscribe footer
                             automatically. Templates must include a
-                            <code
-                                >&#123;&#123; unsubscribe_url &#125;&#125;</code
-                            >
+                            <code>&#123;&#123; unsubscribe_url &#125;&#125;</code>
                             anchor. Saving without one triggers a deliverability
                             warning.
                         </p>
@@ -102,30 +97,12 @@ const { activeSection, sidebarItems } =
 
         <section class="mb-12">
             <h2 class="mb-4 text-2xl font-bold">Creating a template</h2>
-            <ol
-                class="ml-6 list-decimal space-y-2 text-sm text-muted-foreground"
-            >
-                <li>
-                    Go to <code>/email-templates</code> and click
-                    <strong>New template</strong>.
-                </li>
-                <li>
-                    Pick a starter or choose
-                    <strong>Start from scratch</strong>.
-                </li>
-                <li>
-                    Edit shell content freely. Use the placeholder button in the
-                    toolbar to insert
-                    <code>&#123;&#123; content &#125;&#125;</code> exactly once.
-                </li>
-                <li>
-                    Keep the unsubscribe + manage-preferences links at the
-                    bottom.
-                </li>
-                <li>
-                    Save. The first template you create becomes your default
-                    automatically.
-                </li>
+            <ol class="ml-6 list-decimal space-y-2 text-sm text-muted-foreground">
+                <li>Go to <code>/email-templates</code> and click <strong>New template</strong>.</li>
+                <li>Pick a starter or choose <strong>Start from scratch</strong>.</li>
+                <li>Edit shell content freely. Use the placeholder button in the toolbar to insert <code>&#123;&#123; content &#125;&#125;</code> exactly once.</li>
+                <li>Keep the unsubscribe + manage-preferences links at the bottom.</li>
+                <li>Save. The first template you create becomes your default automatically.</li>
             </ol>
         </section>
 
@@ -157,9 +134,7 @@ const { activeSection, sidebarItems } =
                 syntax used everywhere else. Variables resolve per recipient at
                 send time:
             </p>
-            <pre
-                class="rounded-md border border-border bg-muted p-4 text-sm"
-            ><code>&lt;h1&gt;Welcome, &#123;&#123; name &#125;&#125;!&lt;/h1&gt;
+            <pre class="rounded-md border border-border bg-muted p-4 text-sm"><code>&lt;h1&gt;Welcome, &#123;&#123; name &#125;&#125;!&lt;/h1&gt;
 &lt;p&gt;Thanks for signing up with &#123;&#123; email &#125;&#125;.&lt;/p&gt;
 &lt;p style="font-size:12px"&gt;
   &lt;a href="&#123;&#123; unsubscribe_url &#125;&#125;"&gt;Unsubscribe&lt;/a&gt; ·
@@ -167,13 +142,9 @@ const { activeSection, sidebarItems } =
 &lt;/p&gt;</code></pre>
             <p class="mt-4 text-muted-foreground">
                 Any contact attribute is available, plus
-                <code class="text-sm"
-                    >&#123;&#123; unsubscribe_url &#125;&#125;</code
-                >
+                <code class="text-sm">&#123;&#123; unsubscribe_url &#125;&#125;</code>
                 and
-                <code class="text-sm"
-                    >&#123;&#123; preferences_url &#125;&#125;</code
-                >
+                <code class="text-sm">&#123;&#123; preferences_url &#125;&#125;</code>
                 which are per-email signed URLs.
             </p>
         </section>
