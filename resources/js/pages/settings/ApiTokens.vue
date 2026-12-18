@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/AppLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
+import { fieldErrorAttrs } from '@/lib/fieldErrors';
 import { index } from '@/routes/api-tokens';
 import { postman as documentationPostman } from '@/routes/documentation';
 import { type BreadcrumbItem } from '@/types';
@@ -145,27 +146,30 @@ function downloadPostman() {
                     v-else
                     v-bind="ApiTokenController.store.form()"
                     class="space-y-4"
+                    novalidate
                     v-slot="{ errors, processing, recentlySuccessful }"
                 >
                     <div class="grid gap-2">
-                        <Label for="name">Token name</Label>
+                        <Label for="name" required>Token name</Label>
                         <Input
                             id="name"
                             name="name"
                             placeholder="e.g. My Integration"
                             required
+                            :error="errors.name"
                         />
-                        <InputError :message="errors.name" />
+                        <InputError field="name" :message="errors.name" />
                     </div>
 
                     <div class="grid gap-2">
-                        <Label for="access">Access</Label>
+                        <Label for="access" required>Access</Label>
                         <select
                             id="access"
                             name="access"
                             class="rounded-lg border border-border bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-70"
                             :disabled="processing"
                             required
+                            v-bind="fieldErrorAttrs('access', errors.access)"
                         >
                             <option value="read">Read only</option>
                             <option value="read_write">Read and write</option>
@@ -175,7 +179,7 @@ function downloadPostman() {
                             the MCP server. It cannot change anything or send
                             mail.
                         </p>
-                        <InputError :message="errors.access" />
+                        <InputError field="access" :message="errors.access" />
                     </div>
 
                     <div class="grid gap-2">
@@ -183,6 +187,12 @@ function downloadPostman() {
                         <select
                             id="expires_in_days"
                             name="expires_in_days"
+                            v-bind="
+                                fieldErrorAttrs(
+                                    'expires_in_days',
+                                    errors.expires_in_days,
+                                )
+                            "
                             class="rounded-lg border border-border bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-70"
                             :disabled="processing"
                         >
@@ -195,7 +205,10 @@ function downloadPostman() {
                                 After {{ days }} days
                             </option>
                         </select>
-                        <InputError :message="errors.expires_in_days" />
+                        <InputError
+                            field="expires_in_days"
+                            :message="errors.expires_in_days"
+                        />
                     </div>
 
                     <div class="flex items-center gap-4">

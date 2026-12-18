@@ -53,3 +53,19 @@ describe('text color tokens', () => {
         }
     }
 });
+
+describe('sidebar text color tokens', () => {
+    for (const text of [
+        'bm-sidebar-text-1',
+        'bm-sidebar-text-2',
+        'bm-sidebar-text-3',
+    ]) {
+        for (const background of ['bm-sidebar', 'bm-sidebar-surface']) {
+            it(`--${text} on --${background} reaches 4.5:1`, () => {
+                expect(
+                    contrast(token(text), token(background)),
+                ).toBeGreaterThanOrEqual(4.5);
+            });
+        }
+    }
+});

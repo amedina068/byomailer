@@ -3,13 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent } from 'vue';
 
 const role = { value: 'admin' };
+const formErrors = { value: {} as Record<string, string> };
 const routerDelete = vi.fn();
 
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ template: '<span />' }),
     Form: defineComponent({
+        setup: () => ({ formErrors }),
         template:
-            '<form><slot :errors="{}" :processing="false" :recently-successful="false" /></form>',
+            '<form><slot :errors="formErrors.value" :processing="false" :recently-successful="false" /></form>',
     }),
     usePage: () => ({ props: { auth: { user: { role: role.value } } } }),
     router: { delete: (...args: unknown[]) => routerDelete(...args) },
@@ -115,5 +117,32 @@ describe('API tokens page', () => {
             ApiTokenController.destroy.url(1),
             expect.anything(),
         );
+    });
+});
+
+describe('API token form', () => {
+    beforeEach(() => {
+        role.value = 'admin';
+        formErrors.value = {};
+    });
+
+    it('lets the server show the error in the page, not the browser bubble', () => {
+        expect(mountPage().get('form').attributes('novalidate')).toBeDefined();
+    });
+
+    it('marks the token name as required like other forms', () => {
+        const label = mountPage().get('label[for="name"]');
+
+        expect(label.find('[data-slot="required-marker"]').exists()).toBe(true);
+    });
+
+    it('links the token name error to the field', () => {
+        formErrors.value = { name: 'The name field is required.' };
+        const wrapper = mountPage();
+
+        const name = wrapper.get('input#name');
+        expect(name.attributes('aria-invalid')).toBe('true');
+        expect(name.attributes('aria-describedby')).toBe('name-error');
+        expect(wrapper.get('#name-error').attributes('role')).toBe('alert');
     });
 });

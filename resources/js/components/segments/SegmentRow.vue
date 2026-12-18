@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import { PhArchive, PhArrowCounterClockwise } from '@phosphor-icons/vue';
 import { computed } from 'vue';
 
@@ -89,18 +89,16 @@ const countLabel = computed((): string =>
     props.count === undefined ? '' : props.count.toLocaleString(),
 );
 
-const navigate = (): void => {
-    router.visit(props.viewUrl);
-};
-
-/** Opens the segment only when the key event starts on the row itself. */
-const navigateFromRow = (event: KeyboardEvent): void => {
-    if (event.target !== event.currentTarget) {
+/**
+ * A click anywhere on the row opens the segment, for the mouse. Keyboard
+ * users open it from the name link. A click on the link does its own visit.
+ */
+const navigateFromRow = (event: MouseEvent): void => {
+    if ((event.target as HTMLElement).closest('a')) {
         return;
     }
 
-    event.preventDefault();
-    navigate();
+    router.visit(props.viewUrl);
 };
 
 const onHover = (event: Event, on: boolean): void => {
@@ -124,24 +122,21 @@ const onArchiveAction = (event: Event): void => {
 
 <template>
     <tr
-        class="group cursor-pointer transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        class="group cursor-pointer transition-colors"
         style="border-bottom: 1px solid var(--bm-border)"
-        tabindex="0"
-        role="button"
-        @click="navigate"
-        @keydown.enter="navigateFromRow"
-        @keydown.space="navigateFromRow"
+        @click="navigateFromRow"
         @mouseenter="(e) => onHover(e, true)"
         @mouseleave="(e) => onHover(e, false)"
     >
         <td class="px-4 py-3">
             <div class="flex flex-col gap-0.5">
-                <span
-                    class="truncate text-[13px] font-medium"
+                <Link
+                    :href="viewUrl"
+                    class="truncate rounded-[var(--bm-radius-sm)] text-[13px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     style="color: var(--bm-text-1)"
                 >
                     {{ segment.name }}
-                </span>
+                </Link>
                 <span
                     v-if="segment.description"
                     class="truncate text-xs"

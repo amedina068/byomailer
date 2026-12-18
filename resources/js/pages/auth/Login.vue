@@ -47,6 +47,7 @@ defineProps<{
                         <Label for="email">Email address</Label>
                         <Input
                             id="email"
+                            :error="errors.email"
                             type="email"
                             name="email"
                             required
@@ -55,7 +56,7 @@ defineProps<{
                             autocomplete="email"
                             placeholder="email@example.com"
                         />
-                        <InputError :message="errors.email" />
+                        <InputError field="email" :message="errors.email" />
                     </div>
 
                     <div class="grid gap-2">
@@ -72,6 +73,7 @@ defineProps<{
                         </div>
                         <Input
                             id="password"
+                            :error="errors.password"
                             type="password"
                             name="password"
                             required
@@ -79,7 +81,10 @@ defineProps<{
                             autocomplete="current-password"
                             placeholder="Password"
                         />
-                        <InputError :message="errors.password" />
+                        <InputError
+                            field="password"
+                            :message="errors.password"
+                        />
                     </div>
 
                     <div class="flex items-center justify-between">

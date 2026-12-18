@@ -94,12 +94,12 @@ const hasSnsPayload = computed(() => props.emailLog.sns_payload !== null);
                 <div class="flex items-center justify-between">
                     <div class="space-y-1">
                         <div class="flex items-center gap-3">
-                            <h2 class="text-xl font-semibold text-foreground">
+                            <h1 class="text-xl font-semibold text-foreground">
                                 Email Log
                                 <span class="font-mono text-muted-foreground"
                                     >#{{ emailLog.id }}</span
                                 >
-                            </h2>
+                            </h1>
                             <span
                                 class="inline-flex items-center rounded-md px-2 py-0.5 font-mono text-xs font-medium"
                                 :class="statusColor(emailLog.status)"

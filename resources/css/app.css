@@ -152,7 +152,7 @@ body {
     --bm-sidebar-border:  #2A2A30;
     --bm-sidebar-text-1:  #ECECEC;
     --bm-sidebar-text-2:  #888888;
-    --bm-sidebar-text-3:  #555555;
+    --bm-sidebar-text-3:  #828282;    /* 4.9:1 on --bm-sidebar, 4.5:1 on --bm-sidebar-surface */
 }
 
 /* ─── Marketing (light, cohesive) flagship utilities ─────
