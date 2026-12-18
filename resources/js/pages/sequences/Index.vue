@@ -151,7 +151,7 @@ const filteredSequences = computed(() => {
                     border-radius: var(--bm-radius-md);
                 "
             >
-                <div class="flex flex-wrap items-center gap-1">
+                <div class="flex flex-wrap items-center gap-1 touch:gap-2">
                     <button
                         v-for="tab in statusTabs"
                         :key="tab.value"

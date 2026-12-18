@@ -121,3 +121,58 @@ describe('List page imports', () => {
         expect(cells[5].text()).toBe('3');
     });
 });
+
+describe('List page topics', () => {
+    beforeEach(() => {
+        poll.usePoll.mockReturnValue({ start: poll.start, stop: poll.stop });
+    });
+
+    function mountWithTopic() {
+        return mount(ListShow, {
+            props: {
+                list: {
+                    id: 7,
+                    uuid: 'list-uuid',
+                    name: 'Weekly',
+                    contacts_count: 100,
+                    topics_count: 1,
+                    created_at: '2026-11-01T10:00:00Z',
+                },
+                imports: [],
+                importStatuses,
+                topics: [
+                    {
+                        id: 3,
+                        list_id: 7,
+                        name: 'Product news',
+                        description: null,
+                        subscribed_count: 12,
+                    },
+                ],
+            },
+            global: {
+                stubs: { TopicModal: true, ConfirmDialog: true },
+            },
+        });
+    }
+
+    it('uses the shared table header, as the imports table does', () => {
+        const wrapper = mountWithTopic();
+        const [topicsHead, importsHead] = wrapper.findAll('thead');
+
+        expect(topicsHead.classes()).toContain('bm-table-head');
+        expect(importsHead.classes()).toContain('bm-table-head');
+        expect(
+            topicsHead.findAll('th').map((th) => th.attributes('scope')),
+        ).toEqual(['col', 'col', 'col', 'col']);
+    });
+
+    it('shows Delete in the destructive color', () => {
+        const wrapper = mountWithTopic();
+        const remove = wrapper
+            .findAll('tbody button')
+            .find((button) => button.text() === 'Delete')!;
+
+        expect(remove.classes()).toContain('text-destructive');
+    });
+});

@@ -35,10 +35,10 @@ The tokens are CSS variables on `:root` (light) and `.dark` (dark) in `resources
 | `--bm-accent-text` | `#FFFFFF` | `#0A0A0B` | Text on the accent color |
 | `--bm-accent-bright` | `#6AAF00` | `#C8FF00` | Badges and highlights, and the accent on the dark sidebar |
 | `--bm-accent-dim`, `--bm-accent-border` | `rgba(74, 122, 0, 0.06)`, `rgba(74, 122, 0, 0.12)` | `rgba(200, 255, 0, 0.08)`, `rgba(200, 255, 0, 0.18)` | Accent tint, and the hairline border of accent chips |
-| `--bm-success` / `-light` | `#1A8A4A` / `#E8F5EE` | `#3DD68C` / `#0F2A1C` | Sent, delivered, passed checks, the cost banner |
-| `--bm-error` / `-light` | `#DC3030` / `#FDF0F0` | `#FF7A7A` / `#2E1515` | Bounced, failed, destructive actions |
-| `--bm-warning` / `-light` | `#A86E00` / `#FFF8EB` | `#F0B54A` / `#2E2410` | Scheduled, pending |
-| `--bm-info` / `-light` | `#2563EB` / `#EFF4FF` | `#7AB0FF` / `#14223D` | Active, new subscribers |
+| `--bm-success` / `-light` | `#177941` / `#E8F5EE` | `#3DD68C` / `#0F2A1C` | Sent, delivered, passed checks, the cost banner |
+| `--bm-error` / `-light` | `#C92C2C` / `#FDF0F0` | `#FF7A7A` / `#2E1515` | Bounced, failed, destructive actions |
+| `--bm-warning` / `-light` | `#915F00` / `#FFF8EB` | `#F0B54A` / `#2E2410` | Scheduled, pending |
+| `--bm-info` / `-light` | `#2461E6` / `#EFF4FF` | `#7AB0FF` / `#14223D` | Active, new subscribers |
 | `--bm-text-1` | `#111118` | `#ECECEC` | Headings, values |
 | `--bm-text-2` | `#555566` | `#A8A8B4` | Body text, descriptions |
 | `--bm-text-3` | `#626273` | `#9898A4` | Labels, hints |
@@ -53,7 +53,7 @@ Each semantic color also has a `-dim` token with a low alpha, for example `--bm-
 **Rules**
 
 - The sidebar uses only the `--bm-sidebar-*` tokens and `--bm-accent-bright`. It never uses the light content tokens.
-- The shadcn-vue variables (`--background`, `--primary`, `--border`, `--ring` and more) use the same values. In the light theme, `--primary` and `--ring` are `#4A7A00` and `--destructive` is `#DC3030`. In the dark theme, `--primary` and `--ring` are `#C8FF00` and `--destructive` is `#FF6B6B`.
+- The shadcn-vue variables (`--background`, `--primary`, `--border`, `--ring` and more) use the same values. In the light theme, `--primary` and `--ring` are `#4A7A00` and `--destructive` is `#C92C2C`. In the dark theme, `--primary` and `--ring` are `#C8FF00` and `--destructive` is `#FF6B6B`.
 - `:root, .light` in `app.css` holds the light values. `.dark` holds the dark values. The appearance setting puts the `dark` class on `<html>`. The server also adds it from the `appearance` cookie, so the first paint has the correct theme.
 - Each color token of the light theme must have a dark value. Radius, fonts and the sidebar tokens are the same in both themes. `resources/js/__tests__/darkTheme.test.ts` makes sure of this.
 - The `dark:` variant of Tailwind follows the `dark` class, not the OS setting.
@@ -110,7 +110,7 @@ The base components are shadcn-vue components in `resources/js/components/ui`: a
 
 The dashboard shows the SES setup steps first (`components/dashboard/SesSetupSteps.vue`). Each step shows its state: done, current or to do.
 
-The HTTP error pages (`resources/views/errors/`) load no build assets. `errors/layout.blade.php` copies the token values that it needs into an inline `<style>`. If you change a token in `app.css`, change it there too.
+The HTTP error pages (`resources/views/errors/`) load no build assets. `errors/layout.blade.php` copies the light and the dark token values that it needs into an inline `<style>`. If you change a token in `app.css`, change it there too. The error pages follow the appearance setting, as `app.blade.php` does, and load the app fonts.
 
 ## Spacing & Layout
 

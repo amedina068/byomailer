@@ -578,7 +578,7 @@ watch(
 
             <!-- Metrics -->
             <div
-                class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8"
+                class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-8"
             >
                 <div
                     v-for="card in metricCards"
@@ -591,7 +591,7 @@ watch(
                     "
                 >
                     <p
-                        class="truncate text-[10px] font-semibold tracking-widest uppercase"
+                        class="text-[10px] font-semibold tracking-widest wrap-break-word uppercase"
                         style="color: var(--bm-text-3)"
                     >
                         {{ card.label }}
