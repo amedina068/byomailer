@@ -5,6 +5,9 @@ namespace App\Services;
 use App\Models\ContactMail;
 use App\Models\VisualAutomation;
 use App\Models\VisualAutomationContactStep;
+use App\Models\VisualAutomationEmail;
+use App\Support\VisualAutomationEmailRules;
+use App\Support\VisualAutomationWorkflowValidator;
 
 /**
  * The mail numbers of each send_email node of a visual automation.
@@ -14,6 +17,7 @@ use App\Models\VisualAutomationContactStep;
  * mail for each enrollment, but counts one time.
  *
  * @phpstan-type EmailStats array{sent: int, delivered: int, opened: int, clicked: int, bounced: int, unsubscribed: int, failed: int}
+ * @phpstan-type EmailNodeReport array{node_id: string, step: int, email_id: int|null, subject: string|null, stats: EmailStats}
  */
 class VisualAutomationEmailStats
 {
@@ -57,6 +61,43 @@ class VisualAutomationEmailStats
             ->get()
             ->mapWithKeys(fn (object $row): array => [(string) $row->node_id => self::numbers($row)])
             ->all();
+    }
+
+    /**
+     * One row for each send_email node of the workflow, in node order, with
+     * the subject of its email and its numbers. A node with no mail has zeros.
+     *
+     * @return list<EmailNodeReport>
+     */
+    public function nodeReport(VisualAutomation $automation): array
+    {
+        $stats = $this->forAutomation($automation);
+        $emails = VisualAutomationEmail::withoutGlobalScopes()
+            ->with(['message' => fn ($query) => $query->withoutGlobalScopes()])
+            ->where('visual_automation_id', $automation->id)
+            ->where('client_id', $automation->client_id)
+            ->get()
+            ->keyBy('node_id');
+        $rows = [];
+
+        foreach (array_values(array_filter($automation->workflow['nodes'] ?? [], is_array(...))) as $index => $node) {
+            if (! VisualAutomationEmailRules::handles(VisualAutomationWorkflowValidator::kindOf($node))) {
+                continue;
+            }
+
+            $nodeId = (string) ($node['id'] ?? '');
+            $email = $emails->get($nodeId);
+
+            $rows[] = [
+                'node_id' => $nodeId,
+                'step' => $index + 1,
+                'email_id' => $email?->id,
+                'subject' => $email?->message?->subject,
+                'stats' => $stats[$nodeId] ?? self::empty(),
+            ];
+        }
+
+        return $rows;
     }
 
     /**
