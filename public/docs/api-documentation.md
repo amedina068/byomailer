@@ -965,9 +965,9 @@ When `status` is `"live"`, the response has `meta.warnings`: a list of complianc
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `title` | string | No | Newsletter title. Defaults to `"Untitled newsletter"`. |
-| `subject` | string | required\_if `status=live` | Email subject. May contain `{{ variables }}`. |
-| `preview_text` | string | No | Optional inbox preheader (max 255 chars). Shown next to the subject in clients like Gmail and Apple Mail. May contain `{{ variables }}`. |
-| `html_content` | string | required\_if `status=live` and no `markdown_content` | HTML body. Validated against the `SafeHtml` rule. Stored as sent. |
+| `subject` | string | required\_if `status=live` | Email subject. Supports Liquid, for example `{{ name }}`. |
+| `preview_text` | string | No | Optional inbox preheader (max 255 chars). Shown next to the subject in clients like Gmail and Apple Mail. Supports Liquid, for example `{{ name }}`. |
+| `html_content` | string | required\_if `status=live` and no `markdown_content` | HTML body. Validated against the `SafeHtml` rule. Stored as sent. Supports Liquid and conditional sections. Only a `{% %}` tag that is not valid, or a condition that is not valid, returns 422. See "Liquid and conditional sections" below. |
 | `markdown_content` | string | No | Body as GitHub-flavored Markdown, in place of `html_content`. Do not send both. See "Markdown body" below. |
 | `status` | string | No | `"draft"` (default) or `"live"`. |
 | `scheduled_at` | string | required\_if `status=live` | ISO 8601 datetime in **UTC**. Required when `status` is `"live"`; prohibited otherwise. Must be at-or-after the current time (60s clock-skew tolerance). |
@@ -976,7 +976,7 @@ When `status` is `"live"`, the response has `meta.warnings`: a list of complianc
 | `ab_test_enabled` | boolean | No | When `true`, `subject_b` and `html_content_b` are required. |
 | `subject_b` | string | required\_if `ab_test_enabled=true` | Subject for the B variant. |
 | `preview_text_b` | string | No | Optional preheader for the B variant (max 255). |
-| `html_content_b` | string | required\_if `ab_test_enabled=true` and no `markdown_content_b` | HTML body for the B variant. |
+| `html_content_b` | string | required\_if `ab_test_enabled=true` and no `markdown_content_b` | HTML body for the B variant. The same Liquid and condition rules as `html_content`. |
 | `markdown_content_b` | string | No | Markdown body for the B variant, in place of `html_content_b`. Do not send both. |
 | `content_variables` | object | No | Map of `{{ variable }}` defaults: `{ "first_name": "Friend" }`. |
 | `filters` | array | No | Audience filters. See the Filters reference. Max 20. |
@@ -987,11 +987,34 @@ When `status` is `"live"`, the response has `meta.warnings`: a list of complianc
 Send `markdown_content` to write the body in Markdown. The server converts it to HTML and adds the default inline styles of the dashboard editor to `p`, `h1`, `h2`, `h3`, `ul`, `ol`, `blockquote` and `a`. You do not write inline styles. The server stores only the HTML, so the response and the dashboard show `html_content`.
 
 - A request that sends `markdown_content` and `html_content` together returns **422**: `The markdown content field prohibits html content from being present.`
-- `{{ variable }}` placeholders stay as they are, also in a link: `[Unsubscribe]({{ unsubscribe_url }})`.
+- `{{ variable }}` placeholders and `{% %}` tags stay as they are, also in a link: `[Unsubscribe]({{ unsubscribe_url }})`.
 - Raw HTML in the Markdown stays. The converted HTML must pass the `SafeHtml` rule. A `<script>` tag becomes text. A link with an unsafe scheme, for example `javascript:`, loses its `href`.
 - The Markdown and the converted HTML have the same limit as `html_content`: 524288 characters.
 - With an `email_template_id`, the converted HTML goes into the `{{ content }}` slot of the template.
 - `html_content` that you send is stored as it is. The server adds no styles to it.
+
+**Liquid and conditional sections**
+
+The subject, the preview text and the body of each variant support Liquid: `{{ name }}` placeholders, filters, and tags such as `{% if %}` and `{% for %}`. Each `{{ }}` output in the body is HTML-escaped.
+
+To show a part of the body only to some contacts, put it in a `div` with a `data-bm-condition` attribute. The value is a JSON list of audience filters with the categories `attributes`, `tags`, `lists` and `topics`, or `{"segment_id": n}` for one segment. Put the value in single quotes. In double quotes, write each `"` as `&quot;`.
+
+```html
+<div data-bm-condition='[{"category":"tags","mode":"any","values":["vip"]}]'>
+  <p>Thanks for being a VIP.</p>
+</div>
+<div data-bm-condition='{"segment_id": 4}'>
+  <p>Your early access code is below.</p>
+</div>
+```
+
+- Only a `{% %}` tag that is not valid, or a condition that is not valid, returns **422**. Other text saves and sends the old way. Content that uses only `{{ variable }}` placeholders sends the same as before.
+- A condition that refers to a tag, list, topic or segment that does not exist in the account returns **422**. Tag names match without regard to case.
+- Limits: 10 different conditions in one email, 3 levels of nested sections, 10 filters in one condition, 100 values in one filter, 4096 bytes in one value, and 200 references to tags, lists, topics and segments in one email.
+- Blocks and email templates cannot have a conditional section.
+- If a tag, list, topic or segment is deleted after the save, its section is hidden, and the email still goes out. A section that BYOMailer cannot read is also hidden.
+- A newsletter with Liquid or a conditional section sends one email for each contact. It sends more slowly than a plain newsletter.
+- The `render`, `include`, `echo`, `liquid`, `cycle` and `ifchanged` tags are not available.
 
 Body (Markdown)
 
@@ -1142,7 +1165,7 @@ Body (minimal draft — title auto-generated)
 
 ### PATCH `/api/v1/newsletters/{newsletterId}`
 
-Update an existing draft or scheduled newsletter. Queued, ab\_testing, sent, or failed newsletters return **422** with a `status` validation error (not 404). A request with only `title` and `project_ids` changes these labels in any status. A change to a scheduled newsletter must keep a subject and a body, or it returns **422**. Sending `filters` removes a saved segment from the newsletter. All fields are optional but at least one must be provided. When setting `status` to `"live"`, the newsletter must have `subject`, `html_content`, and a verified `email_identity_id` — either provided in this request or already saved on the newsletter. To replace the body with Markdown, send `markdown_content` (or `markdown_content_b`) in place of `html_content` (or `html_content_b`). The rules are the same as in "Markdown body" of the create endpoint. `scheduled_at` is rejected unless `status` is `"live"`. Setting `status` to `"draft"`, or `scheduled_at` to `null` with no `status`, returns a scheduled newsletter to draft and clears `scheduled_at`. If the send started first, a `"draft"` or `"live"` request returns **422** with a `status` validation error and nothing changes. A `"live"` request returns `meta.warnings`, the same as create. Disabling A/B (`ab_test_enabled=false`) deletes the variant-B message.
+Update an existing draft or scheduled newsletter. Queued, ab\_testing, sent, or failed newsletters return **422** with a `status` validation error (not 404). A request with only `title` and `project_ids` changes these labels in any status. A change to a scheduled newsletter must keep a subject and a body, or it returns **422**. Sending `filters` removes a saved segment from the newsletter. All fields are optional but at least one must be provided. When setting `status` to `"live"`, the newsletter must have `subject`, `html_content`, and a verified `email_identity_id` — either provided in this request or already saved on the newsletter. To replace the body with Markdown, send `markdown_content` (or `markdown_content_b`) in place of `html_content` (or `html_content_b`). The rules are the same as in "Markdown body" and "Liquid and conditional sections" of the create endpoint. `scheduled_at` is rejected unless `status` is `"live"`. Setting `status` to `"draft"`, or `scheduled_at` to `null` with no `status`, returns a scheduled newsletter to draft and clears `scheduled_at`. If the send started first, a `"draft"` or `"live"` request returns **422** with a `status` validation error and nothing changes. A `"live"` request returns `meta.warnings`, the same as create. Disabling A/B (`ab_test_enabled=false`) deletes the variant-B message.
 
 **Request**
 

@@ -4,6 +4,9 @@ import { Head } from '@inertiajs/vue3';
 import type { Endpoint } from '@/components/documentation/EndpointCard.vue';
 import EndpointCard from '@/components/documentation/EndpointCard.vue';
 import type { Field } from '@/components/documentation/FieldList.vue';
+import LiquidContentNote, {
+    liquidContentFields,
+} from '@/components/documentation/LiquidContentNote.vue';
 import { useDocumentationSidebar } from '@/composables/useDocumentationSidebar';
 import DocumentationLayout from '@/layouts/documentation/DocumentationLayout.vue';
 
@@ -439,24 +442,7 @@ const endpoints: Endpoint[] = [
                 description:
                     'The newsletter title. Max 255 characters. Defaults to "Untitled newsletter" if omitted.',
             },
-            {
-                name: 'subject',
-                type: 'string',
-                description:
-                    'The email subject line. Max 255 characters. Required when status is "live".',
-            },
-            {
-                name: 'preview_text',
-                type: 'string',
-                description:
-                    'Optional inbox preheader shown next to the subject in Gmail and Apple Mail. Max 255 characters. May contain {{ variables }}.',
-            },
-            {
-                name: 'html_content',
-                type: 'string',
-                description:
-                    'Valid HTML content of the newsletter. Automatically converted to plain text. Required when status is "live".',
-            },
+            ...liquidContentFields('Required when status is "live".'),
             {
                 name: 'status',
                 type: 'string',
@@ -490,19 +476,19 @@ const endpoints: Endpoint[] = [
                 name: 'subject_b',
                 type: 'string',
                 description:
-                    'Subject for the B variant. Required when ab_test_enabled is true.',
+                    'Subject for the B variant. Supports Liquid. Required when ab_test_enabled is true.',
             },
             {
                 name: 'preview_text_b',
                 type: 'string',
                 description:
-                    'Optional inbox preheader for the B variant. Max 255 characters.',
+                    'Optional inbox preheader for the B variant. Max 255 characters. Supports Liquid.',
             },
             {
                 name: 'html_content_b',
                 type: 'string',
                 description:
-                    'HTML body for the B variant. Required when ab_test_enabled is true.',
+                    'HTML body for the B variant. Supports Liquid and conditional sections. Required when ab_test_enabled is true.',
             },
             {
                 name: 'content_variables',
@@ -722,24 +708,9 @@ const endpoints: Endpoint[] = [
                 type: 'string',
                 description: 'The new newsletter title. Max 255 characters.',
             },
-            {
-                name: 'subject',
-                type: 'string',
-                description:
-                    'The new email subject line. Max 255 characters. Must exist (in request or on record) when setting status to "live".',
-            },
-            {
-                name: 'preview_text',
-                type: 'string',
-                description:
-                    'Optional inbox preheader. Max 255 characters. May contain {{ variables }}.',
-            },
-            {
-                name: 'html_content',
-                type: 'string',
-                description:
-                    'Valid HTML content. Must exist (in request or on record) when setting status to "live".',
-            },
+            ...liquidContentFields(
+                'Must exist (in request or on record) when setting status to "live".',
+            ),
             {
                 name: 'status',
                 type: 'string',
@@ -1116,6 +1087,8 @@ const { activeSection, sidebarItems } =
                 without sending, or "live" to send immediately.
             </p>
         </div>
+
+        <LiquidContentNote />
 
         <div class="space-y-10">
             <EndpointCard
