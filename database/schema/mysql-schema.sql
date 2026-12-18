@@ -933,15 +933,17 @@ CREATE TABLE `visual_automation_enrollments` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `visual_automation_id` bigint unsigned NOT NULL,
   `contact_id` bigint unsigned NOT NULL,
+  `active_contact_id` bigint unsigned DEFAULT NULL,
   `status` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'active',
   `enrolled_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `completed_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `va_enrollments_automation_contact_unique` (`visual_automation_id`,`contact_id`),
+  UNIQUE KEY `va_enrollments_automation_active_contact_unique` (`visual_automation_id`,`active_contact_id`),
   KEY `visual_automation_enrollments_contact_id_foreign` (`contact_id`),
   KEY `visual_automation_enrollments_status_index` (`status`),
+  KEY `va_enrollments_automation_contact_index` (`visual_automation_id`,`contact_id`),
   CONSTRAINT `visual_automation_enrollments_contact_id_foreign` FOREIGN KEY (`contact_id`) REFERENCES `contacts` (`id`) ON DELETE CASCADE,
   CONSTRAINT `visual_automation_enrollments_visual_automation_id_foreign` FOREIGN KEY (`visual_automation_id`) REFERENCES `visual_automations` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -956,6 +958,8 @@ CREATE TABLE `visual_automations` (
   `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `status` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'draft',
   `workflow` json NOT NULL,
+  `reentry` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'never',
+  `reentry_wait_days` smallint unsigned DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -1140,3 +1144,4 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (112,'2026_11_17_00
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (113,'2026_11_18_000001_add_client_foreign_keys',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (114,'2026_11_19_171019_add_last_dispatched_contact_id_to_newsletters_table',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (115,'2026_12_17_000001_add_next_check_at_to_visual_automation_contact_steps_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (116,'2026_12_17_100000_add_reentry_to_visual_automations',1);

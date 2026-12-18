@@ -1,0 +1,1 @@
+- A visual automation has a re-entry setting. With "Again after the contact leaves", a contact can enter the automation again after the earlier run ends, after an optional wait of 0 to 365 days. The default stays "Only one time".

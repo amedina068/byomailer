@@ -63,16 +63,22 @@ class VisualAutomationContactController extends Controller
     }
 
     /**
+     * The counts of contacts, not of enrollments. A contact that entered the
+     * automation again has several enrollments. Only the newest one can be
+     * active, so a contact with no active enrollment is completed.
+     *
      * @return array{contacts: int, completed: int, active: int}
      */
     private function stats(VisualAutomation $automation): array
     {
         $enrollments = $automation->enrollments();
+        $contacts = (clone $enrollments)->distinct()->count('contact_id');
+        $active = (clone $enrollments)->where('status', 'active')->count();
 
         return [
-            'contacts' => (clone $enrollments)->count(),
-            'completed' => (clone $enrollments)->where('status', 'completed')->count(),
-            'active' => (clone $enrollments)->where('status', 'active')->count(),
+            'contacts' => $contacts,
+            'completed' => $contacts - $active,
+            'active' => $active,
         ];
     }
 
@@ -87,10 +93,12 @@ class VisualAutomationContactController extends Controller
 
         $scope = fn ($q) => $q->where('visual_automation_id', $automation->id);
 
+        // A contact that is in the automation again is active, not completed.
         if ($filter === 'completed') {
-            return $query->whereHas('visualAutomationEnrollments', function ($q) use ($scope): void {
-                $scope($q)->where('status', 'completed');
-            });
+            return $query->whereHas('visualAutomationEnrollments', $scope)
+                ->whereDoesntHave('visualAutomationEnrollments', function ($q) use ($scope): void {
+                    $scope($q)->where('status', 'active');
+                });
         }
 
         if ($filter === 'active') {
