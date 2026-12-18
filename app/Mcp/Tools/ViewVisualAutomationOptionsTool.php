@@ -28,14 +28,16 @@ class ViewVisualAutomationOptionsTool extends Tool
      * @var list<string>
      */
     private const GRAPH_RULES = [
-        'A workflow has exactly one trigger node.',
-        'Each connection goes from a step to a next step. Nothing connects back to the trigger.',
+        'A workflow has 1 to 5 trigger nodes. Each trigger is an entry point with its own path. A contact enters through the first trigger, in node order, that matches the event.',
+        'Each connection goes from a step to a next step. Nothing connects back to a trigger.',
         'Each step has at most one step before it. Two paths cannot join, and the workflow cannot loop.',
         'A connection from a condition starts at its "yes" or its "no" branch (sourceHandle). Other connections have no sourceHandle.',
-        'Each action and condition points to a record with "value". Only an action with no record kind (for example unsubscribe_contact) has no value.',
+        'Each action and condition points to a record with "value". A kind with no record has no value: the unsubscribe_contact, exit_automation, webhook and set_attribute actions, and the attribute and random_split conditions. For opened_email and clicked_email, the sequence is optional.',
+        'Only the set_attribute action, the attribute condition and the attribute_changed trigger can have "attribute_key". set_attribute needs a value of 1 to 255 characters and cannot use "name" or "email". The attribute condition allows letters, numbers, spaces, dots, dashes and underscores in the name, and a value of at most 1000 characters.',
         'A trigger with no value starts for each record of its kind, for example each list.',
         'A delay waits "duration" times "unit". It can be at most 365 days, 8760 hours or 525600 minutes.',
-        'A draft can be saved with draft sequences. To go live, the trigger needs a next step, and each "add_sequence" sequence must be live.',
+        'A draft can be saved with draft sequences. To go live, each trigger needs a next step, and each "add_sequence" sequence must be live.',
+        'The "reentry" setting of the automation (not of a step) decides if a contact can enter again: "never" (the default) or "after_exit", with "reentry_wait_days" from 0 to 365.',
     ];
 
     public function handle(Request $request): Response|ResponseFactory

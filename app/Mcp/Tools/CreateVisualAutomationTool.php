@@ -15,7 +15,7 @@ use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 
-#[Description('Create a visual automation for the authenticated account: a workflow graph that starts with one trigger and continues with actions, delays and yes/no conditions. It is always saved as a draft, so it enrolls no contact. The save runs the same checks as the dashboard. If a check fails, nothing is saved and the error names each step with a problem. Call view-visual-automation-options first for the node types, their settings and the record ids. Switch it on with set-visual-automation-status after the user confirms. Returns the new automation.')]
+#[Description('Create a visual automation for the authenticated account: a workflow graph that starts with 1 to 5 triggers and continues with actions, delays and yes/no conditions. Set reentry to let a contact enter again after it leaves. It is always saved as a draft, so it enrolls no contact. The save runs the same checks as the dashboard. If a check fails, nothing is saved and the error names each step with a problem. Call view-visual-automation-options first for the node types, their settings and the record ids. Switch it on with set-visual-automation-status after the user confirms. Returns the new automation.')]
 class CreateVisualAutomationTool extends Tool
 {
     use HandlesVisualAutomations;

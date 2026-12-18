@@ -5,6 +5,7 @@ namespace App\Mcp\Concerns;
 use App\Models\User;
 use App\Models\VisualAutomation;
 use App\Services\VisualAutomationStatusService;
+use App\Support\VisualAutomationReentry;
 use App\Support\VisualAutomationWorkflowCatalog;
 use App\Support\VisualAutomationWorkflowValidator;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -32,7 +33,7 @@ trait HandlesVisualAutomations
     }
 
     /**
-     * @return array{id: int, name: string, status: string, enrolled_count: int, active_count: int, project_ids: list<int>, created_at: ?string, updated_at: ?string}
+     * @return array{id: int, name: string, status: string, reentry: string, reentry_wait_days: int|null, enrolled_count: int, active_count: int, project_ids: list<int>, created_at: ?string, updated_at: ?string}
      */
     protected function formatVisualAutomation(VisualAutomation $automation): array
     {
@@ -40,7 +41,9 @@ trait HandlesVisualAutomations
             'id' => $automation->id,
             'name' => $automation->name,
             'status' => $automation->status,
-            'enrolled_count' => (int) ($automation->enrollments_count ?? $automation->enrollments()->count()),
+            'reentry' => $automation->reentry ?? VisualAutomationReentry::NEVER,
+            'reentry_wait_days' => $automation->reentry_wait_days,
+            'enrolled_count' => (int) ($automation->enrollments_count ?? $automation->enrollments()->distinct()->count('contact_id')),
             'active_count' => (int) ($automation->active_enrollments_count ?? $automation->enrollments()->where('status', 'active')->count()),
             'project_ids' => $automation->projects->pluck('id')->map(fn ($id): int => (int) $id)->values()->all(),
             'created_at' => $automation->created_at?->toIso8601String(),
@@ -50,16 +53,25 @@ trait HandlesVisualAutomations
 
     /**
      * The saved fields that a tool reads from its arguments. A missing field
-     * keeps the value of the stored automation.
+     * keeps the value of the stored automation. A new automation without
+     * `reentry` gets the default "never".
      *
      * @return array<string, mixed>
      */
     protected function visualAutomationInput(Request $request, ?VisualAutomation $automation = null): array
     {
-        return [
+        $input = [
             'name' => $request->get('name', $automation?->name),
             'workflow' => $request->get('workflow', $automation?->workflow),
+            'reentry' => $request->get('reentry', $automation?->reentry),
+            'reentry_wait_days' => $request->get('reentry_wait_days', $automation?->reentry_wait_days),
         ];
+
+        if ($input['reentry'] === null) {
+            unset($input['reentry']);
+        }
+
+        return $input;
     }
 
     /**
@@ -72,6 +84,7 @@ trait HandlesVisualAutomations
         return [
             'name' => ['required', 'string', 'max:255'],
             ...VisualAutomationWorkflowValidator::rules(),
+            ...VisualAutomationReentry::rules(),
         ];
     }
 
@@ -86,13 +99,15 @@ trait HandlesVisualAutomations
         return [
             'name' => $validated['name'],
             'workflow' => $validated['workflow'],
+            ...VisualAutomationReentry::attributes($validated),
         ];
     }
 
     /**
      * Validate the input with the rules of the dashboard. On failure, return
      * an error that names the step of each problem, for example
-     * "Step 3 (Delay): ...".
+     * "Step 3 (Delay): ...". On an update, the id of the automation stops a
+     * step that starts its own automation.
      *
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>|Response
@@ -102,10 +117,14 @@ trait HandlesVisualAutomations
         array $input,
         VisualAutomationWorkflowValidator $workflowValidator,
         VisualAutomationStatusService $statusService,
+        ?int $automationId = null,
     ): array|Response {
-        $validator = Validator::make($input, $this->visualAutomationRules(), VisualAutomationWorkflowValidator::messages());
+        $validator = Validator::make($input, $this->visualAutomationRules(), [
+            ...VisualAutomationWorkflowValidator::messages(),
+            ...VisualAutomationReentry::messages(),
+        ]);
 
-        $validator->after(fn (ValidatorContract $validator) => $workflowValidator->validate($validator, $input['workflow'] ?? null, $user->client_id));
+        $validator->after(fn (ValidatorContract $validator) => $workflowValidator->validate($validator, $input['workflow'] ?? null, $user->client_id, $automationId));
 
         if ($validator->fails()) {
             $problems = $statusService->describeProblems($validator->errors(), $input['workflow'] ?? null);
@@ -136,7 +155,7 @@ trait HandlesVisualAutomations
                         'data' => $schema->object()
                             ->description('The settings of the step. The keys depend on the node type: view-visual-automation-options lists them.'),
                     ]))
-                    ->description('The steps. A workflow has exactly one trigger.'),
+                    ->description('The steps. A workflow has 1 to '.VisualAutomationWorkflowValidator::MAX_TRIGGERS.' triggers. Each trigger is an entry point with its own path.'),
                 'edges' => $schema->array()
                     ->items($schema->object([
                         'id' => $schema->string()->description('A unique id of the connection, for example "edge-1".')->required(),
@@ -147,6 +166,10 @@ trait HandlesVisualAutomations
                     ]))
                     ->description('The connections between the steps. Send an empty array for a workflow with only a trigger.'),
             ])->description('The whole workflow graph. It replaces the stored workflow. Call view-visual-automation-options for the node types, their settings and the record ids.'),
+            'reentry' => $schema->string()->enum(VisualAutomationReentry::MODES)
+                ->description('Can a contact enter the automation again? "never" (the default): one time only. "after_exit": again after the earlier run ends. If you do not send it, the stored setting stays.'),
+            'reentry_wait_days' => $schema->integer()->min(0)->max(VisualAutomationReentry::MAX_WAIT_DAYS)
+                ->description('Only for "after_exit": the minimum number of days since the earlier run ended, from 0 to '.VisualAutomationReentry::MAX_WAIT_DAYS.'. 0 or null means at once. A save of "never" clears it.'),
         ];
     }
 }

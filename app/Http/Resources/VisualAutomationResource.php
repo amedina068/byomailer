@@ -25,6 +25,7 @@ class VisualAutomationResource extends JsonResource
             'status' => $this->status,
             /** @var array{nodes: list<array<string, mixed>>, edges: list<array<string, mixed>>} */
             'workflow' => $this->workflow,
+            /** @var 'never'|'after_exit' */
             'reentry' => $this->reentry ?? VisualAutomationReentry::NEVER,
             'reentry_wait_days' => $this->reentry_wait_days,
             /** @var int */
