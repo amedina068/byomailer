@@ -1,0 +1,1 @@
+- An Editor or a Viewer no longer sees links to the admin-only pages on the dashboard, in the Setup Guide, on the list edit page, in the SES permission banner and on the Reputation page. In their place, a short text tells them to ask an admin of the account.
