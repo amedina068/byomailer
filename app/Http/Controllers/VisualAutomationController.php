@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\DeleteVisualAutomation;
 use App\Actions\UpdateVisualAutomation;
 use App\Http\Controllers\Concerns\SyncsProjectAssignments;
 use App\Http\Requests\StoreVisualAutomationRequest;
@@ -15,6 +16,7 @@ use App\Models\Topic;
 use App\Models\VisualAutomation;
 use App\Models\VisualAutomationContactStep;
 use App\Support\VisualAutomationReentry;
+use App\Support\Webhooks\VisualAutomationWebhookSecret;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -81,12 +83,13 @@ class VisualAutomationController extends Controller
             ->pluck('count', 'node_id')
             ->all();
 
-        $catalogs = $this->catalogOptions($request);
+        $catalogs = $this->catalogOptions($request, $automation->id);
 
         return Inertia::render('visual-automations/Show', [
             'mode' => 'edit',
             'automation' => VisualAutomationResource::make($automation)->resolve($request),
             'nodeStepCounts' => $nodeStepCounts,
+            'webhookSecret' => VisualAutomationWebhookSecret::for($automation->id),
             ...$catalogs,
         ]);
     }
@@ -108,11 +111,9 @@ class VisualAutomationController extends Controller
         return back();
     }
 
-    public function destroy(Request $request, $visualAutomationId): RedirectResponse
+    public function destroy(Request $request, $visualAutomationId, DeleteVisualAutomation $deleteVisualAutomation): RedirectResponse
     {
-        VisualAutomation::query()
-            ->findOrFail($visualAutomationId)
-            ->delete();
+        $deleteVisualAutomation->handle(VisualAutomation::query()->findOrFail($visualAutomationId));
 
         return to_route('visual-automations.index');
     }
@@ -121,10 +122,11 @@ class VisualAutomationController extends Controller
      * @return array{
      *     lists: array<int, array{id: int, name: string}>,
      *     tags: array<int, array{id: int, name: string}>,
-     *     sequences: array<int, array{id: int, name: string, status: string}>
+     *     sequences: array<int, array{id: int, name: string, status: string}>,
+     *     automations: array<int, array{id: int, name: string, status: string}>
      * }
      */
-    private function catalogOptions(Request $request): array
+    private function catalogOptions(Request $request, ?int $exceptAutomationId = null): array
     {
         $lists = MailList::query()->orderBy('name')->get(['id', 'name']);
         $tags = Tag::query()->orderBy('name')->get(['id', 'name']);
@@ -133,6 +135,11 @@ class VisualAutomationController extends Controller
             ->orderBy('name')
             ->get();
         $sequences = Sequence::query()->orderBy('name')->get(['id', 'name', 'status']);
+        $automations = VisualAutomation::query()
+            ->when($exceptAutomationId !== null, fn ($query) => $query->whereKeyNot($exceptAutomationId))
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get(['id', 'name', 'status']);
 
         return [
             'lists' => $lists->map(fn ($list) => ['id' => $list->id, 'name' => $list->name])->all(),
@@ -142,6 +149,11 @@ class VisualAutomationController extends Controller
                 'id' => $sequence->id,
                 'name' => $sequence->name,
                 'status' => $sequence->status->value,
+            ])->all(),
+            'automations' => $automations->map(fn (VisualAutomation $automation) => [
+                'id' => $automation->id,
+                'name' => $automation->name,
+                'status' => $automation->status,
             ])->all(),
         ];
     }

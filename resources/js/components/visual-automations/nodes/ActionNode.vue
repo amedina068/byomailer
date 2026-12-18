@@ -4,9 +4,12 @@ import type { NodeProps } from '@vue-flow/core';
 import { Handle, Position } from '@vue-flow/core';
 import { computed, inject } from 'vue';
 
+import { CLEARED_SETTINGS } from '../actionSettings';
 import { builderKey } from '../builderContext';
+import AttributeFields from '../parts/AttributeFields.vue';
 import NodeCard from '../parts/NodeCard.vue';
 import NodeTargetField from '../parts/NodeTargetField.vue';
+import WebhookFields from '../parts/WebhookFields.vue';
 import { ACTION_LABELS, type ActionType, type SelectOption } from '../types';
 import { firstValueFor } from '../workflowDefaults';
 
@@ -14,6 +17,9 @@ const props = defineProps<
     NodeProps<{
         action_type?: ActionType;
         value?: number | null;
+        url?: string;
+        attribute_key?: string;
+        attribute_value?: string;
         contactCount?: number;
         errors?: string[];
     }>
@@ -26,6 +32,7 @@ const catalogs = () => ({
     tags: builder.tags,
     topics: builder.topics ?? [],
     sequences: builder.sequences,
+    automations: builder.automations ?? [],
 });
 
 const actionType = computed(() => props.data.action_type ?? 'add_tag');
@@ -35,11 +42,25 @@ const actionType = computed(() => props.data.action_type ?? 'add_tag');
 const actionTypes = Object.keys(ACTION_LABELS) as ActionType[];
 
 const isAddSequence = computed(() => actionType.value === 'add_sequence');
+const isStartAutomation = computed(
+    () => actionType.value === 'start_automation',
+);
 
 const optionLabel = (option: SelectOption): string =>
-    isAddSequence.value && option.status
+    (isAddSequence.value || isStartAutomation.value) && option.status
         ? `${option.name} (${option.status})`
         : option.name;
+
+// The engine skips a start of an automation that is not live.
+const draftAutomationWarning = computed(() => {
+    const selected = isStartAutomation.value
+        ? builder.automations?.find((option) => option.id === props.data.value)
+        : null;
+
+    return selected?.status && selected.status !== 'live'
+        ? 'This automation is a draft. Contacts skip this step until it is live.'
+        : null;
+});
 
 const draftSequenceWarning = computed(() => {
     if (!isAddSequence.value || props.data.value == null) {
@@ -60,6 +81,7 @@ const draftSequenceWarning = computed(() => {
 const setActionType = (event: Event) => {
     const value = (event.target as HTMLSelectElement).value as ActionType;
     builder.updateNodeData(props.id, {
+        ...CLEARED_SETTINGS,
         action_type: value,
         value: firstValueFor(value, catalogs()),
     });
@@ -67,6 +89,9 @@ const setActionType = (event: Event) => {
 
 const setActionValue = (value: number | null) =>
     builder.updateNodeData(props.id, { value });
+
+const setSettings = (updates: Record<string, unknown>) =>
+    builder.updateNodeData(props.id, updates);
 </script>
 
 <template>
@@ -120,10 +145,30 @@ const setActionValue = (value: number | null) =>
             @change="setActionValue"
         />
         <p
-            v-if="draftSequenceWarning"
+            v-if="draftSequenceWarning || draftAutomationWarning"
             class="mt-2 text-xs font-medium text-rose-500"
         >
-            {{ draftSequenceWarning }}
+            {{ draftSequenceWarning ?? draftAutomationWarning }}
+        </p>
+        <WebhookFields
+            v-if="actionType === 'webhook'"
+            :node-id="id"
+            :url="data.url"
+            @change="(url) => setSettings({ url })"
+        />
+        <AttributeFields
+            v-if="actionType === 'set_attribute'"
+            :node-id="id"
+            :attribute-key="data.attribute_key"
+            :attribute-value="data.attribute_value"
+            @change="setSettings"
+        />
+        <p
+            v-if="actionType === 'exit_automation'"
+            class="mt-3 text-xs text-muted-foreground"
+        >
+            The contact leaves this automation here. The other open steps of the
+            contact stop.
         </p>
     </NodeCard>
 </template>

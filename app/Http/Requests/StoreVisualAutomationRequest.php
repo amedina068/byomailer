@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Http\Requests\Concerns\ValidatesProjectIds;
 use App\Support\VisualAutomationReentry;
 use App\Support\VisualAutomationWorkflowValidator;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -52,14 +53,26 @@ class StoreVisualAutomationRequest extends FormRequest
         ];
     }
 
-    public function withValidator(Validator $validator): void
+    /**
+     * The workflow checks run after the field rules. On an update, the route
+     * holds the id of the automation, so a step cannot start its own automation.
+     *
+     * @return list<Closure(Validator): void>
+     */
+    public function after(VisualAutomationWorkflowValidator $workflowValidator): array
     {
-        $validator->after(function (Validator $validator): void {
+        return [function (Validator $validator) use ($workflowValidator): void {
             $user = $this->user();
+            $automationId = $this->route('visualAutomation');
 
             if ($user !== null) {
-                (new VisualAutomationWorkflowValidator)->validate($validator, $this->input('workflow'), $user->client_id);
+                $workflowValidator->validate(
+                    $validator,
+                    $this->input('workflow'),
+                    $user->client_id,
+                    is_numeric($automationId) ? (int) $automationId : null,
+                );
             }
-        });
+        }];
     }
 }
