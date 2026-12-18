@@ -30,6 +30,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Mockery;
@@ -815,11 +816,13 @@ class SendNewsletterChunkJobTest extends TestCase
 
     /**
      * A limiter release is not a failure. A real exception still fails the
-     * chunk at once, and `failed()` marks its mails `failed`.
+     * chunk at once, and `failed()` marks its mails `failed`. The rows get
+     * a fixed text, and only the log keeps the text of the exception.
      */
     public function test_a_chunk_that_throws_after_limiter_releases_fails_and_marks_its_mails_failed(): void
     {
-        [$job, $contacts] = $this->chunkJobForNewContacts(2);
+        Log::spy();
+        [$job, $contacts, $newsletter] = $this->chunkJobForNewContacts(2);
 
         $transport = Mockery::mock(NewsletterTransport::class);
         $transport->shouldReceive('sendBatch')->once()->andThrow(new RuntimeException('SES is down'));
@@ -838,8 +841,13 @@ class SendNewsletterChunkJobTest extends TestCase
         $this->assertSame(2, ContactMail::query()
             ->whereIn('contact_id', $contacts->modelKeys())
             ->where('status', 'failed')
-            ->where('failure_reason', 'SES is down')
+            ->where('failure_reason', 'The email could not be sent (RuntimeException). See the log.')
             ->count());
+        Log::shouldHaveReceived('error')->with('SendNewsletterChunkJob failed', Mockery::on(
+            fn (array $context): bool => $context['newsletter_id'] === $newsletter->id
+                && $context['contact_ids'] === $contacts->modelKeys()
+                && $context['error'] === 'SES is down',
+        ));
     }
 
     public function test_ses_sending_rate_limiter_is_registered(): void

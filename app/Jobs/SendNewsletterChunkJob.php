@@ -186,11 +186,16 @@ class SendNewsletterChunkJob implements ShouldQueue
         return User::query()->whereKey($this->user->id)->whereNotNull('deactivated_at')->exists();
     }
 
+    /**
+     * The exception text can quote contact data or transport data, so the
+     * rows get a fixed text. The log keeps the full text with the ids.
+     */
     public function failed(?Throwable $exception): void
     {
         Log::error('SendNewsletterChunkJob failed', [
             'newsletter_id' => $this->newsletter->id,
             'contact_ids' => $this->contactIds,
+            'exception' => $exception ? $exception::class : null,
             'error' => $exception?->getMessage(),
         ]);
 
@@ -201,7 +206,7 @@ class SendNewsletterChunkJob implements ShouldQueue
             ->where('status', 'pending')
             ->update([
                 'status' => 'failed',
-                'failure_reason' => $exception?->getMessage() ?? 'Chunk job failed',
+                'failure_reason' => $exception ? NewsletterTransport::failureReason($exception) : 'Chunk job failed',
             ]);
     }
 
