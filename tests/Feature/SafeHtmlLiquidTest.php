@@ -69,7 +69,7 @@ class SafeHtmlLiquidTest extends TestCase
         Sanctum::actingAs($user, ['*']);
 
         $this->postJson('/api/v1/newsletters', ['title' => 'Quote', 'markdown_content' => '[x](u{% if "a" %})', 'status' => 'draft'])
-            ->assertJsonValidationErrors(['markdown_content' => 'The markdown content is not valid Liquid on line 1. Check that each {% if %} and {% for %} has its closing tag.']);
+            ->assertJsonValidationErrors(['markdown_content' => 'The email content is not valid Liquid on line 1. A {% if %} tag has no closing {% endif %} tag.']);
 
         $html = $this->postJson('/api/v1/newsletters', ['title' => 'Quote', 'markdown_content' => '[x](u{% if "a" %}v{% endif %})', 'status' => 'draft'])
             ->assertCreated()->json('data.html_content');

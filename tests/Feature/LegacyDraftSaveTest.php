@@ -68,7 +68,7 @@ class LegacyDraftSaveTest extends TestCase
 
     private const TEMPLATE = '<a href="{{ unsubscribe_url }}">Unsubscribe</a>{{ content }}';
 
-    private const HINT = 'Check that each {% if %} and {% for %} has its closing tag.';
+    private const UNCLOSED_IF = 'A {% if %} tag has no closing {% endif %} tag.';
 
     /**
      * @return array<string, array{string, string}>
@@ -85,8 +85,14 @@ class LegacyDraftSaveTest extends TestCase
         $user = User::factory()->create();
         $creates = str_contains($path, 'create');
         $broken = $this->value($path, '{% if a %}x');
-        $message = 'The '.str_replace('_', ' ', $field).' is not valid Liquid'
-            .(str_contains($field, 'content') ? ' on line 1. ' : '. ').self::HINT;
+        $part = match (true) {
+            str_contains($field, 'subject') => 'subject',
+            str_contains($field, 'preview_text') => 'preview text',
+            default => 'email content',
+        };
+        // The dashboard editors have no line numbers. The API and MCP keep the line.
+        $line = str_contains($field, 'content') && ! str_starts_with($path, 'dashboard');
+        $message = "The {$part} is not valid Liquid".($line ? ' on line 1. ' : '. ').self::UNCLOSED_IF;
 
         // Checks 1 and 2: an old draft saves unchanged, and with an edit of other fields and of the text around its tags.
         foreach ($creates ? ['Hi {{ first name }}'] : ['Hi {{ first name }}', '50{% off %} today'] as $old) {
@@ -213,6 +219,11 @@ class LegacyDraftSaveTest extends TestCase
         $named = ['name' => $name, ...$fields];
         $mcp = ByoMailerServer::actingAs($user);
         $web = $this->actingAs($user);
+
+        // The dashboard sends each save as an Inertia request.
+        if (str_starts_with($path, 'dashboard')) {
+            $web->withHeader('X-Inertia', 'true');
+        }
 
         if (str_starts_with($path, 'api')) {
             Sanctum::actingAs($user, ['*']);
