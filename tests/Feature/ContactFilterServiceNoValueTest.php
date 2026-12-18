@@ -150,7 +150,7 @@ class ContactFilterServiceNoValueTest extends TestCase
         $this->assertMatches([$contact->id], ['category' => 'date', 'operator' => 'between', 'values' => ['from' => '2000-01-01', 'to' => '2099-01-01']]);
     }
 
-    public function test_a_tag_filter_uses_only_its_usable_values(): void
+    public function test_a_tag_filter_drops_unusable_values_only_in_mode_any(): void
     {
         $vip = Tag::factory()->for($this->user)->create(['name' => 'vip']);
         $tagged = Contact::factory()->for($this->user)->create();
@@ -158,21 +158,25 @@ class ContactFilterServiceNoValueTest extends TestCase
         $other = Contact::factory()->for($this->user)->create();
 
         $this->assertMatches([$tagged->id], ['category' => 'tags', 'mode' => 'any', 'values' => ['vip', '', null]]);
-        $this->assertMatches([$other->id], ['category' => 'tags', 'mode' => 'none', 'values' => ['vip', '']]);
+        $this->assertMatches([], ['category' => 'tags', 'mode' => 'all', 'values' => ['vip', '0']]);
+        $this->assertMatches([], ['category' => 'tags', 'mode' => 'none', 'values' => ['vip', '']]);
+        $this->assertMatches([$other->id], ['category' => 'tags', 'mode' => 'none', 'values' => ['vip']]);
     }
 
-    public function test_a_list_filter_uses_only_its_usable_values(): void
+    public function test_a_list_filter_drops_unusable_values_only_in_mode_any(): void
     {
         $list = MailList::factory()->for($this->user)->create();
         $member = Contact::factory()->for($this->user)->create();
         $member->lists()->attach($list);
         $other = Contact::factory()->for($this->user)->create();
 
-        $this->assertMatches([$member->id], ['category' => 'lists', 'mode' => 'all', 'values' => [$list->id, 'abc', 0]]);
-        $this->assertMatches([$other->id], ['category' => 'lists', 'mode' => 'none', 'values' => [$list->id, 'abc']]);
+        $this->assertMatches([$member->id], ['category' => 'lists', 'mode' => 'any', 'values' => [$list->id, 'abc']]);
+        $this->assertMatches([], ['category' => 'lists', 'mode' => 'all', 'values' => [(string) $list->id, 'abc']]);
+        $this->assertMatches([], ['category' => 'lists', 'mode' => 'none', 'values' => [$list->id, 0]]);
+        $this->assertMatches([$other->id], ['category' => 'lists', 'mode' => 'none', 'values' => [$list->id]]);
     }
 
-    public function test_a_topic_filter_uses_only_its_usable_values(): void
+    public function test_a_topic_filter_drops_unusable_values_only_in_mode_any(): void
     {
         $topic = Topic::factory()->for($this->user)->create();
         $subscriber = Contact::factory()->for($this->user)->create();
@@ -180,28 +184,34 @@ class ContactFilterServiceNoValueTest extends TestCase
         $other = Contact::factory()->for($this->user)->create();
 
         $this->assertMatches([$subscriber->id], ['category' => 'topics', 'mode' => 'any', 'values' => [$topic->id, 'abc']]);
-        $this->assertMatches([$other->id], ['category' => 'topics', 'mode' => 'none', 'values' => [$topic->id, 0]]);
+        $this->assertMatches([], ['category' => 'topics', 'mode' => 'all', 'values' => [$topic->id, -3]]);
+        $this->assertMatches([], ['category' => 'topics', 'mode' => 'none', 'values' => [$topic->id, 0]]);
+        $this->assertMatches([$other->id], ['category' => 'topics', 'mode' => 'none', 'values' => [$topic->id]]);
     }
 
-    public function test_an_attribute_filter_uses_only_its_usable_values(): void
+    public function test_an_attribute_filter_drops_unusable_values_only_in_mode_any(): void
     {
         $pro = Contact::factory()->for($this->user)->create(['extra_attributes' => ['plan' => 'pro']]);
         $free = Contact::factory()->for($this->user)->create(['extra_attributes' => ['plan' => 'free']]);
         $noPlan = Contact::factory()->for($this->user)->create();
-        $values = [['key' => 'plan', 'operator' => 'equals', 'value' => 'pro'], ['key' => ''], 'plan'];
+        $proCondition = ['key' => 'plan', 'operator' => 'equals', 'value' => 'pro'];
+        $values = [$proCondition, ['key' => ''], 'plan'];
 
-        $this->assertMatches([$pro->id], ['category' => 'attributes', 'mode' => 'all', 'values' => $values]);
-        $this->assertMatches([$free->id, $noPlan->id], ['category' => 'attributes', 'mode' => 'none', 'values' => $values]);
+        $this->assertMatches([$pro->id], ['category' => 'attributes', 'mode' => 'any', 'values' => $values]);
+        $this->assertMatches([], ['category' => 'attributes', 'mode' => 'all', 'values' => $values]);
+        $this->assertMatches([], ['category' => 'attributes', 'mode' => 'none', 'values' => $values]);
+        $this->assertMatches([$free->id, $noPlan->id], ['category' => 'attributes', 'mode' => 'none', 'values' => [$proCondition]]);
     }
 
-    public function test_a_location_filter_uses_only_its_usable_values(): void
+    public function test_a_location_filter_drops_unusable_values_only_in_mode_any(): void
     {
         $mexico = Contact::factory()->for($this->user)->inCountry('MX')->create();
         $usa = Contact::factory()->for($this->user)->inCountry('US')->create();
         $noCountry = Contact::factory()->for($this->user)->create();
 
         $this->assertMatches([$mexico->id], ['category' => 'location', 'field' => 'country', 'mode' => 'any', 'values' => ['MX', '', 5]]);
-        $this->assertMatches([$usa->id, $noCountry->id], ['category' => 'location', 'field' => 'country', 'mode' => 'none', 'values' => ['MX', '']]);
+        $this->assertMatches([], ['category' => 'location', 'field' => 'country', 'mode' => 'none', 'values' => ['MX', '']]);
+        $this->assertMatches([$usa->id, $noCountry->id], ['category' => 'location', 'field' => 'country', 'mode' => 'none', 'values' => ['MX']]);
     }
 
     public function test_a_stored_segment_with_an_empty_filter_gives_no_contact(): void

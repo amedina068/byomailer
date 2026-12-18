@@ -190,15 +190,19 @@ class ContactFilterService
      */
     private function applyAttributeFilterToQuery(Builder $query, array $filter, FilterMode $mode): void
     {
-        $values = collect($filter['values'] ?? [])
-            ->filter(fn ($value) => is_array($value) && isset($value['key']) && $value['key'] !== '')
-            ->values();
+        $usable = $this->usableValues(
+            (array) ($filter['values'] ?? []),
+            $mode,
+            fn ($value): bool => is_array($value) && isset($value['key']) && $value['key'] !== '',
+        );
 
-        if ($values->isEmpty()) {
+        if ($usable === null) {
             $this->matchNoContact($query);
 
             return;
         }
+
+        $values = collect($usable);
 
         if ($values->contains(fn (array $value): bool => $this->attributeOperator($value) === null)) {
             $this->matchNoContact($query);
@@ -314,12 +318,9 @@ class ContactFilterService
      */
     private function applyTagFilterToQuery(Builder $query, array $filter, FilterMode $mode): void
     {
-        $tagNames = collect($filter['values'] ?? [])
-            ->filter()
-            ->values()
-            ->all();
+        $tagNames = $this->usableValues((array) ($filter['values'] ?? []), $mode, fn ($value): bool => (bool) $value);
 
-        if (empty($tagNames)) {
+        if ($tagNames === null) {
             $this->matchNoContact($query);
 
             return;
@@ -343,17 +344,15 @@ class ContactFilterService
      */
     private function applyListFilterToQuery(Builder $query, array $filter, FilterMode $mode): void
     {
-        $listIds = collect($filter['values'] ?? [])
-            ->filter(fn ($value) => is_numeric($value) && $value > 0)
-            ->map(fn ($value) => (int) $value)
-            ->values()
-            ->all();
+        $listIds = $this->usableValues((array) ($filter['values'] ?? []), $mode, $this->isStoredId(...));
 
-        if (empty($listIds)) {
+        if ($listIds === null) {
             $this->matchNoContact($query);
 
             return;
         }
+
+        $listIds = array_map(intval(...), $listIds);
 
         if ($mode === FilterMode::None) {
             $query->whereDoesntHave('lists', fn (Builder $q) => $q->whereIn('lists.id', $listIds));
@@ -365,6 +364,35 @@ class ContactFilterService
         } else {
             $query->whereHas('lists', fn (Builder $q) => $q->whereIn('lists.id', $listIds)->confirmed());
         }
+    }
+
+    /**
+     * Keep the usable values of a stored filter. It gives null when the
+     * filter must match no contact: no value is usable, or the mode is all
+     * or none and one value is not usable. In mode all or none, a dropped
+     * value makes the audience larger. In mode any, it makes it smaller.
+     *
+     * @param  array<array-key, mixed>  $values
+     * @param  callable(mixed): bool  $isUsable
+     * @return list<mixed>|null
+     */
+    private function usableValues(array $values, FilterMode $mode, callable $isUsable): ?array
+    {
+        $usable = array_values(array_filter($values, $isUsable));
+
+        if ($usable === [] || ($mode !== FilterMode::Any && count($usable) !== count($values))) {
+            return null;
+        }
+
+        return $usable;
+    }
+
+    /**
+     * Whether a stored list or topic id is a positive number.
+     */
+    private function isStoredId(mixed $value): bool
+    {
+        return is_numeric($value) && $value > 0;
     }
 
     /**
@@ -400,17 +428,15 @@ class ContactFilterService
      */
     private function applyTopicFilterToQuery(Builder $query, array $filter, FilterMode $mode): void
     {
-        $topicIds = collect($filter['values'] ?? [])
-            ->filter(fn ($value) => is_numeric($value) && $value > 0)
-            ->map(fn ($value) => (int) $value)
-            ->values()
-            ->all();
+        $topicIds = $this->usableValues((array) ($filter['values'] ?? []), $mode, $this->isStoredId(...));
 
-        if (empty($topicIds)) {
+        if ($topicIds === null) {
             $this->matchNoContact($query);
 
             return;
         }
+
+        $topicIds = array_map(intval(...), $topicIds);
 
         if ($mode === FilterMode::None) {
             $query->whereDoesntHave('topics', fn (Builder $q) => $q
@@ -590,12 +616,9 @@ class ContactFilterService
             return;
         }
 
-        $values = collect($filter['values'] ?? [])
-            ->filter(fn ($value) => is_string($value) && $value !== '')
-            ->values()
-            ->all();
+        $values = $this->usableValues((array) ($filter['values'] ?? []), $mode, fn ($value): bool => is_string($value) && $value !== '');
 
-        if (empty($values)) {
+        if ($values === null) {
             $this->matchNoContact($query);
 
             return;
