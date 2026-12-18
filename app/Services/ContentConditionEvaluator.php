@@ -27,8 +27,9 @@ use WeakMap;
  * can name a tag, list or topic that does not exist in the client. Mode
  * "any" ignores such a value. In mode "all" or "none", it makes the filter
  * match nobody. A missing, foreign or archived segment matches nobody. A
- * filter with no usable value matches nobody. A query error hides the
- * section from each contact and does not stop the send.
+ * filter with no usable value and an empty filter list match nobody. A
+ * query error hides the section from each contact and does not stop the
+ * send.
  *
  * @phpstan-import-type Section from ContentConditions
  */
@@ -124,10 +125,12 @@ class ContentConditionEvaluator
 
         foreach ($sections as $section) {
             $condition = (array) $section['condition'];
-
-            $conditions[(string) $section['key']] = array_key_exists('segment_id', $condition)
+            $filters = array_key_exists('segment_id', $condition)
                 ? $segments[$condition['segment_id']] ?? null
                 : array_map(fn (array $filter): array => $this->usable($filter, $missing), $condition);
+
+            // ContactFilterService matches each contact for an empty list.
+            $conditions[(string) $section['key']] = $filters === [] ? null : $filters;
         }
 
         return $conditions;

@@ -131,6 +131,26 @@ class ContentConditionEvaluatorTest extends TestCase
         }
     }
 
+    /**
+     * An audience segment with no filters matches each contact. A section
+     * must not show to everyone by accident, so an empty filter list
+     * matches nobody. An old block can hold an empty condition: it has no
+     * valid key, so compile hides it and the evaluator never reads it.
+     */
+    public function test_an_empty_filter_list_matches_nobody(): void
+    {
+        $contact = Contact::factory()->for($this->user)->create();
+        $empty = Segment::factory()->create(['client_id' => $this->user->client_id, 'filters' => []]);
+
+        $this->assertMatches([], ['segment_id' => $empty->id], [$contact]);
+
+        $html = '<p>Hi</p><div data-bm-condition="[]"><p>Hidden text</p></div>';
+        $message = $this->message($html);
+        $this->assertNull(ContentConditions::parse($html)['sections'][0]['key']);
+        $this->assertSame([$contact->id => []], app(ContentConditionEvaluator::class)->forContacts($message, new Collection([$contact])));
+        $this->assertSame('<p>Hi</p>', $message->render($html, $message->resolveTemplateData($contact, new ContactMail)));
+    }
+
     public function test_a_foreign_list_and_topic_match_nobody(): void
     {
         $otherUser = User::factory()->create();
