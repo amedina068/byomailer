@@ -22,13 +22,15 @@ class VisualAutomationTriggerController extends Controller
      * workflow. Send the id of the contact in `contact_id` or the exact email
      * in `email`. The contact starts at the steps after the API trigger. If
      * the workflow has more than one API trigger, the first one starts.
-     * A contact enrolls in an automation one time. If the contact is already
-     * enrolled, the response is 200 and `enrolled` is false. The automation
+     * The re-entry setting of the automation decides if a contact can enter
+     * it again. If the contact is in the automation now, or the setting does
+     * not let it enter again, the response is 200 and `enrolled` is false.
+     * The automation
      * must be live and must have an API trigger, or the response is 422.
      * The limit is 60 requests each minute for each user.
      */
     #[Response(201, description: 'The contact is enrolled now.', type: 'array{data: array{enrolled: true, enrollment_id: int, contact_id: int, visual_automation_id: int}}')]
-    #[Response(200, description: 'The contact was enrolled before. Nothing changed.', type: 'array{data: array{enrolled: false, enrollment_id: int|null, contact_id: int, visual_automation_id: int}}')]
+    #[Response(200, description: 'The contact is in the automation, or the re-entry setting does not let it enter again now. Nothing changed. `enrollment_id` is the newest enrollment of the contact.', type: 'array{data: array{enrolled: false, enrollment_id: int|null, contact_id: int, visual_automation_id: int}}')]
     #[Response(422, description: 'The automation is not live or has no API trigger (`visual_automation`). No contact of your account has this id or email, or the contact is unsubscribed (`contact_id`, `email`).', type: 'array{message: string, errors: array{visual_automation?: list<string>, contact_id?: list<string>, email?: list<string>}}')]
     public function __invoke(Request $request, int $visualAutomationId, VisualAutomationEngine $engine): JsonResponse
     {
@@ -45,7 +47,7 @@ class VisualAutomationTriggerController extends Controller
 
         $enrollment = $engine->enroll($automation, $contact, $trigger);
         $enrolled = $enrollment !== null;
-        $enrollment ??= $automation->enrollments()->where('contact_id', $contact->id)->first();
+        $enrollment ??= $automation->enrollments()->where('contact_id', $contact->id)->latest('id')->first();
 
         return response()->json([
             'data' => [

@@ -7,6 +7,7 @@ use App\Models\Contact;
 use App\Models\User;
 use App\Models\VisualAutomation;
 use App\Models\VisualAutomationEnrollment;
+use App\Support\VisualAutomationReentry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
@@ -104,6 +105,42 @@ class VisualAutomationTriggerApiTest extends TestCase
             ->assertJsonPath('data.enrolled', false)
             ->assertJsonPath('data.enrollment_id', $this->enrollmentOf($automation, $this->contact)->id);
         $this->assertSame(1, VisualAutomationEnrollment::query()->where('visual_automation_id', $automation->id)->count());
+    }
+
+    private function endedEnrollment(VisualAutomation $automation, int $daysAgo): VisualAutomationEnrollment
+    {
+        return VisualAutomationEnrollment::query()->create([
+            'visual_automation_id' => $automation->id,
+            'contact_id' => $this->contact->id,
+            'status' => 'completed',
+            'enrolled_at' => now()->subDays($daysAgo + 1),
+            'completed_at' => now()->subDays($daysAgo),
+        ]);
+    }
+
+    public function test_a_blocked_call_returns_the_newest_enrollment(): void
+    {
+        $automation = $this->automation();
+        $this->endedEnrollment($automation, 5);
+        $newest = $this->endedEnrollment($automation, 1);
+
+        $this->trigger($automation, ['contact_id' => $this->contact->id])
+            ->assertOk()
+            ->assertJsonPath('data.enrolled', false)
+            ->assertJsonPath('data.enrollment_id', $newest->id);
+    }
+
+    public function test_re_entry_lets_the_api_trigger_enroll_the_contact_again(): void
+    {
+        $automation = $this->automation();
+        $automation->update(['reentry' => VisualAutomationReentry::AFTER_EXIT, 'reentry_wait_days' => 0]);
+        $ended = $this->endedEnrollment($automation, 1);
+
+        $response = $this->trigger($automation, ['contact_id' => $this->contact->id]);
+
+        $response->assertCreated()->assertJsonPath('data.enrolled', true);
+        $this->assertNotSame($ended->id, $response->json('data.enrollment_id'));
+        $this->assertSame(2, VisualAutomationEnrollment::query()->where('visual_automation_id', $automation->id)->count());
     }
 
     public function test_a_draft_automation_returns_422(): void

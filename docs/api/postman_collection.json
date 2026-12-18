@@ -23810,7 +23810,7 @@
                     "request": {
                         "name": "Start a visual automation for a contact",
                         "description": {
-                            "content": "Starts the automation for one contact through the API trigger of the\nworkflow. Send the id of the contact in `contact_id` or the exact email\nin `email`. The contact starts at the steps after the API trigger. If\nthe workflow has more than one API trigger, the first one starts.\nA contact enrolls in an automation one time. If the contact is already\nenrolled, the response is 200 and `enrolled` is false. The automation\nmust be live and must have an API trigger, or the response is 422.\nThe limit is 60 requests each minute for each user.",
+                            "content": "Starts the automation for one contact through the API trigger of the\nworkflow. Send the id of the contact in `contact_id` or the exact email\nin `email`. The contact starts at the steps after the API trigger. If\nthe workflow has more than one API trigger, the first one starts.\nThe re-entry setting of the automation decides if a contact can enter\nit again. If the contact is in the automation now, or the setting does\nnot let it enter again, the response is 200 and `enrolled` is false.\nThe automation\nmust be live and must have an API trigger, or the response is 422.\nThe limit is 60 requests each minute for each user.",
                             "type": "text/plain"
                         },
                         "url": {
@@ -23863,7 +23863,7 @@
                     },
                     "response": [
                         {
-                            "name": "The contact was enrolled before. Nothing changed.",
+                            "name": "The contact is in the automation, or the re-entry setting does not let it enter again now. Nothing changed. `enrollment_id` is the newest enrollment of the contact.",
                             "originalRequest": {
                                 "url": {
                                     "path": [
