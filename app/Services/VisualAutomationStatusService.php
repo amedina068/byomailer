@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\VisualAutomation;
 use App\Rules\SequenceMustBeLive;
+use App\Support\VisualAutomationEmailRules;
 use App\Support\VisualAutomationWorkflowValidator;
 use Illuminate\Contracts\Validation\Factory as ValidationFactory;
 use Illuminate\Contracts\Validation\Validator;
@@ -35,6 +36,7 @@ class VisualAutomationStatusService
     public function __construct(
         private readonly ValidationFactory $validationFactory,
         private readonly VisualAutomationWorkflowValidator $workflowValidator,
+        private readonly VisualAutomationEmailRules $emailRules,
     ) {}
 
     /**
@@ -63,6 +65,8 @@ class VisualAutomationStatusService
         if (! SequenceMustBeLive::allLive($this->sequenceIds($automation))) {
             $problems[] = SequenceMustBeLive::MESSAGE;
         }
+
+        array_push($problems, ...$this->emailRules->activationProblems($automation));
 
         return array_values(array_unique($problems));
     }

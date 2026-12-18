@@ -97,7 +97,7 @@ class EmailIdentityController extends Controller
 
             if (EmailIdentityUsage::isInUse(EmailIdentityUsage::of($emailIdentity))) {
                 throw ValidationException::withMessages([
-                    'identity' => 'Live newsletters, sequences or list opt-in emails send from this email identity. Change their sender or stop them, then remove the email identity.',
+                    'identity' => 'Live newsletters, sequences, visual automations or list opt-in emails send from this email identity. Change their sender or stop them, then remove the email identity.',
                 ]);
             }
 

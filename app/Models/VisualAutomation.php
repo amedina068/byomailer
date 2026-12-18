@@ -150,6 +150,16 @@ class VisualAutomation extends Model
     }
 
     /**
+     * The emails of the send_email nodes.
+     *
+     * @return HasMany<VisualAutomationEmail, $this>
+     */
+    public function emails(): HasMany
+    {
+        return $this->hasMany(VisualAutomationEmail::class);
+    }
+
+    /**
      * The first trigger node of the workflow graph.
      *
      * @return array<string, mixed>|null
