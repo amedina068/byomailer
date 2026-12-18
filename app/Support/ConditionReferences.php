@@ -96,20 +96,35 @@ class ConditionReferences
      * The references whose record does not exist in the client, in order.
      * One query per label, so at most 4 queries.
      *
-     * Tag names match without case, as the MySQL collation and the contact
-     * filters match them. lower() in SQLite changes ASCII letters only, so
-     * the query also matches the exact name.
-     *
      * @param  list<Reference>  $references
      * @return list<Reference>
      */
     public static function missing(int $clientId, array $references): array
     {
+        $existing = self::existing($clientId, $references);
+
+        return array_values(array_filter($references, fn (array $reference): bool => ! isset($existing[$reference[1]][self::normalized($reference[1], $reference[2])])));
+    }
+
+    /**
+     * The stored value of each reference that exists in the client, by label
+     * and by normalized value. A tag gives the name that the database holds,
+     * so a caller can filter by that name. One query per label.
+     *
+     * Tag names match without case, as the MySQL collation and the contact
+     * filters match them. lower() in SQLite changes ASCII letters only, so
+     * the query also matches the exact name.
+     *
+     * @param  list<Reference>  $references
+     * @return array<string, array<string, string>>
+     */
+    public static function existing(int $clientId, array $references): array
+    {
         $existing = [];
 
         foreach (self::MODELS as $label => [$model, $column]) {
             $wanted = array_values(array_unique(array_column(array_filter($references, fn (array $reference): bool => $reference[1] === $label), 2)));
-            $query = $model::query()->where('client_id', $clientId);
+            $query = $model::query()->where('client_id', $clientId)->orderBy('id');
 
             if ($label === 'tag') {
                 $lower = DB::raw('lower('.$query->getQuery()->getGrammar()->wrap($column).')');
@@ -118,13 +133,21 @@ class ConditionReferences
                 $query->whereIn($column, $wanted);
             }
 
-            $existing[$label] = $wanted === [] ? [] : array_map(fn (mixed $value): string => self::normalized($label, (string) $value), $query->pluck($column)->all());
+            $existing[$label] = [];
+
+            foreach ($wanted === [] ? [] : $query->pluck($column)->all() as $value) {
+                $existing[$label][self::normalized($label, (string) $value)] ??= (string) $value;
+            }
         }
 
-        return array_values(array_filter($references, fn (array $reference): bool => ! in_array(self::normalized($reference[1], $reference[2]), $existing[$reference[1]], true)));
+        return $existing;
     }
 
-    private static function normalized(string $label, string $value): string
+    /**
+     * The form in which two references are equal: a tag name in lower case,
+     * an id as it is.
+     */
+    public static function normalized(string $label, string $value): string
     {
         return $label === 'tag' ? mb_strtolower($value) : $value;
     }

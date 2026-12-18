@@ -121,18 +121,13 @@ class ContentConditionEvaluator
             ...array_filter($sections, fn (array $section): bool => ! array_key_exists('segment_id', (array) $section['condition'])),
             ...array_map(fn (array $filters): array => ['number' => 0, 'condition' => $filters], array_values($segments)),
         ];
-        $missing = [];
-
-        foreach (ConditionReferences::missing($message->client_id, ConditionReferences::collect($filterLists)) as [, $label, $value]) {
-            $missing[$label.':'.mb_strtolower($value)] = true;
-        }
-
+        $existing = ConditionReferences::existing($message->client_id, ConditionReferences::collect($filterLists));
         $conditions = [];
 
         foreach ($sections as $section) {
             $condition = (array) $section['condition'];
             $filters = array_key_exists('segment_id', $condition) ? $segments[$condition['segment_id']] ?? null : $condition;
-            $filters = $filters === null ? null : array_map(fn (array $filter): array => $this->usable($filter, $missing), $filters);
+            $filters = $filters === null ? null : array_map(fn (array $filter): array => $this->usable($filter, $existing), $filters);
 
             // ContactFilterService matches each contact for an empty list.
             $conditions[(string) $section['key']] = $filters === [] ? null : $filters;
@@ -168,13 +163,14 @@ class ContentConditionEvaluator
 
     /**
      * The filter with only the values that exist in the client, or a filter
-     * that matches nobody.
+     * that matches nobody. Each tag name becomes the stored name, so the
+     * filter matches without case on each database engine.
      *
      * @param  array<string, mixed>  $filter
-     * @param  array<string, true>  $missing
+     * @param  array<string, array<string, string>>  $existing
      * @return array<string, mixed>
      */
-    private function usable(array $filter, array $missing): array
+    private function usable(array $filter, array $existing): array
     {
         $category = FilterCategory::fromStored($filter['category'] ?? null);
         $mode = $category?->storedMode($filter['mode'] ?? null);
@@ -187,7 +183,10 @@ class ContentConditionEvaluator
         $values = (array) ($filter['values'] ?? []);
         $label = ConditionReferences::label($filter['category'] ?? null);
         $usable = match (true) {
-            $label !== null => array_filter(ConditionReferences::values($filter), fn (string $value): bool => ! isset($missing[$label.':'.mb_strtolower($value)])),
+            $label !== null => array_filter(array_map(
+                fn (string $value): ?string => $existing[$label][ConditionReferences::normalized($label, $value)] ?? null,
+                ConditionReferences::values($filter),
+            ), fn (?string $value): bool => $value !== null),
             $category === FilterCategory::Location => array_filter($values, fn (mixed $value): bool => is_string($value) && $value !== ''),
             default => array_filter($values, $this->isUsableAttribute(...)),
         };

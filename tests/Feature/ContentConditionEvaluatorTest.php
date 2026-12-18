@@ -106,6 +106,23 @@ class ContentConditionEvaluatorTest extends TestCase
         $this->assertMatches([], [self::filter('tags', 'none', ['ghost'])], [$member, $other]);
     }
 
+    /**
+     * B-035: the save rule and the editor match tag names without case. The
+     * evaluator reads each name as the stored tag, so "VIP" matches the tag
+     * "vip" on each database engine.
+     */
+    public function test_a_tag_name_matches_without_case_in_each_mode(): void
+    {
+        $vip = Tag::factory()->for($this->user)->create(['name' => 'vip']);
+        $member = Contact::factory()->for($this->user)->create();
+        $member->tags()->attach($vip);
+        $other = Contact::factory()->for($this->user)->create();
+
+        $this->assertMatches([$member], [self::filter('tags', 'any', ['VIP'])], [$member, $other]);
+        $this->assertMatches([$member], [self::filter('tags', 'all', [' Vip '])], [$member, $other]);
+        $this->assertMatches([$other], [self::filter('tags', 'none', ['VIP'])], [$member, $other]);
+    }
+
     public function test_mode_none_keeps_contacts_with_no_tag(): void
     {
         $vip = Tag::factory()->for($this->user)->create(['name' => 'vip']);
