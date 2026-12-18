@@ -21,6 +21,11 @@ class VisualAutomation extends Model
     const STATUS_LIVE = 'live';
 
     /**
+     * The trigger types that start on each event of their type.
+     */
+    private const TRIGGERS_WITHOUT_VALUE = ['contact_subscribed', 'contact_resubscribed', 'api'];
+
+    /**
      * @var list<string>
      */
     protected $guarded = [];
@@ -45,18 +50,62 @@ class VisualAutomation extends Model
     }
 
     /**
-     * Whether the trigger has this type and matches one of the IDs. A trigger
+     * Whether a trigger has this type and matches one of the IDs. A trigger
      * without a value matches each ID.
      *
      * @param  array<int, int>  $ids
      */
     public function isTriggeredBy(string $triggerType, array $ids): bool
     {
-        $trigger = $this->triggerNode()['data'] ?? [];
-        $value = $trigger['value'] ?? null;
+        return $this->matchingTrigger($triggerType, $ids) !== null;
+    }
 
-        return ($trigger['trigger_type'] ?? null) === $triggerType
-            && ($value === null || in_array((int) $value, $ids, true));
+    /**
+     * The first trigger node, in the order of the workflow, that starts on
+     * this event. A contact enters the workflow through this trigger.
+     *
+     * The values are the ids of the tags, lists or sequences of the event,
+     * or the keys of the changed attributes. A trigger with no value or no
+     * attribute key matches each one. The subscribe, resubscribe and API
+     * triggers have no value.
+     *
+     * @param  array<int, int|string>  $values
+     * @return array<string, mixed>|null
+     */
+    public function matchingTrigger(string $triggerType, array $values = []): ?array
+    {
+        foreach ($this->triggerNodes() as $node) {
+            if (self::triggerMatches((array) ($node['data'] ?? []), $triggerType, $values)) {
+                return $node;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<int, int|string>  $values
+     */
+    private static function triggerMatches(array $data, string $triggerType, array $values): bool
+    {
+        if (($data['trigger_type'] ?? null) !== $triggerType) {
+            return false;
+        }
+
+        if (in_array($triggerType, self::TRIGGERS_WITHOUT_VALUE, true)) {
+            return true;
+        }
+
+        if ($triggerType === 'attribute_changed') {
+            $key = $data['attribute_key'] ?? null;
+
+            return $key === null || $key === '' || in_array($key, $values, true);
+        }
+
+        $value = $data['value'] ?? null;
+
+        return $value === null || in_array((int) $value, $values, true);
     }
 
     /**
@@ -84,21 +133,28 @@ class VisualAutomation extends Model
     }
 
     /**
-     * Find the trigger node from the workflow graph.
+     * The first trigger node of the workflow graph.
      *
      * @return array<string, mixed>|null
      */
     public function triggerNode(): ?array
     {
+        return $this->triggerNodes()[0] ?? null;
+    }
+
+    /**
+     * The trigger nodes of the workflow graph. Each trigger is an entry point.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function triggerNodes(): array
+    {
         $nodes = $this->workflow['nodes'] ?? [];
 
-        foreach ($nodes as $node) {
-            if (($node['type'] ?? '') === 'trigger') {
-                return $node;
-            }
-        }
-
-        return null;
+        return array_values(array_filter(
+            is_array($nodes) ? $nodes : [],
+            fn (mixed $node): bool => is_array($node) && ($node['type'] ?? '') === 'trigger',
+        ));
     }
 
     /**

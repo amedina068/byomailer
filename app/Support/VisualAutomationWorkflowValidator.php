@@ -44,7 +44,13 @@ class VisualAutomationWorkflowValidator
         'contact_added_to_list', 'removed_from_list',
         'tag_added', 'removed_tag',
         'added_to_sequence', 'sequence_finished',
+        'attribute_changed', 'contact_subscribed', 'contact_resubscribed', 'api',
     ];
+
+    /**
+     * The most triggers of one workflow. Each trigger is an entry point.
+     */
+    public const MAX_TRIGGERS = 5;
 
     public const ACTION_TYPES = [
         'add_tag', 'remove_tag',
@@ -140,6 +146,7 @@ class VisualAutomationWorkflowValidator
             'workflow.nodes.*.data.trigger_type' => ["required_if:{$nodeType},trigger", "prohibited_unless:{$nodeType},trigger", 'nullable', 'string', Rule::in(self::TRIGGER_TYPES)],
             'workflow.nodes.*.data.action_type' => ["required_if:{$nodeType},action", "prohibited_unless:{$nodeType},action", 'nullable', 'string', Rule::in(self::ACTION_TYPES)],
             'workflow.nodes.*.data.condition_type' => ["required_if:{$nodeType},condition", "prohibited_unless:{$nodeType},condition", 'nullable', 'string', Rule::in(self::CONDITION_TYPES)],
+            'workflow.nodes.*.data.attribute_key' => ['prohibited_unless:workflow.nodes.*.data.trigger_type,attribute_changed', 'nullable', 'string', 'max:255'],
             'workflow.nodes.*.data.value' => ['nullable', 'integer'],
             'workflow.nodes.*.data.duration' => ['nullable', 'integer', 'min:1'],
             'workflow.nodes.*.data.unit' => ['nullable', 'string', Rule::in(array_keys(self::MAX_DELAY))],
@@ -244,12 +251,8 @@ class VisualAutomationWorkflowValidator
     {
         $triggerCount = collect($nodes)->where('type', 'trigger')->count();
 
-        if ($triggerCount === 0) {
-            $validator->errors()->add('workflow.nodes', 'A workflow must have a trigger node.');
-        }
-
-        if ($triggerCount > 1) {
-            $validator->errors()->add('workflow.nodes', 'A workflow can only have one trigger node.');
+        if ($triggerCount === 0 || $triggerCount > self::MAX_TRIGGERS) {
+            $validator->errors()->add('workflow.nodes', 'A workflow must have 1 to '.self::MAX_TRIGGERS.' triggers.');
         }
     }
 

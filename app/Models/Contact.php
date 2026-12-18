@@ -84,7 +84,7 @@ class Contact extends Model
             return;
         }
 
-        if ($this->hasLiveAutomationsFor(['attribute_changed'])) {
+        if ($this->hasLiveAutomationsFor(['attribute_changed']) || $this->hasLiveVisualAutomations()) {
             ContactAttributesChanged::dispatch($this, $changes);
         }
     }
