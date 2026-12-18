@@ -14,9 +14,11 @@ use App\Models\User;
 use App\Services\UserMailerFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\PendingMail;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
+use Laravel\Sanctum\Sanctum;
 use Mockery;
 use ReflectionClass;
 use Symfony\Component\Mailer\SentMessage;
@@ -143,6 +145,7 @@ class ConditionalTestSendTest extends TestCase
      */
     public function test_a_liquid_render_error_names_the_part_and_the_line(): void
     {
+        Exceptions::fake();
         $this->recipient->update(['extra_attributes' => ['count' => 0]]);
         $section = self::section('vip', 'VIP code');
         $cases = [
@@ -159,6 +162,21 @@ class ConditionalTestSendTest extends TestCase
         }
 
         $this->assertCount(0, Mail::mailer('array')->getSymfonyTransport()->messages());
+        // A Liquid error is an error in the content, not in the app.
+        Exceptions::assertNothingReported();
+    }
+
+    public function test_the_api_returns_a_render_error_in_the_send_field(): void
+    {
+        $this->recipient->update(['extra_attributes' => ['count' => 0]]);
+        $newsletter = Newsletter::factory()->for($this->user)->create();
+        $this->useContent($newsletter->message, ['html_content' => '<p>{{ 10 | divided_by: count }}</p>'.self::section('vip', 'VIP code')]);
+        Sanctum::actingAs($this->user, ['*']);
+
+        $this->postJson("/api/v1/newsletters/{$newsletter->id}/test-mail")
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.send', ['Failed to send test email. The error is in the content. Liquid error. Correct the content and send again.'])
+            ->assertJsonMissingPath('errors.email_identity_id');
     }
 
     /**
