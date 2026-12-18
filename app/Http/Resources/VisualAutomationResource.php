@@ -23,11 +23,16 @@ class VisualAutomationResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'status' => $this->status,
+            /** @var array{nodes: list<array<string, mixed>>, edges: list<array<string, mixed>>} */
             'workflow' => $this->workflow,
             'reentry' => $this->reentry ?? VisualAutomationReentry::NEVER,
             'reentry_wait_days' => $this->reentry_wait_days,
+            /** @var int */
             'enrollments_count' => $this->when(isset($this->enrollments_count), fn () => $this->enrollments_count, 0),
+            'active_enrollments_count' => $this->whenCounted('active_enrollments'),
             'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
+            /** @var list<int> */
             'project_ids' => $this->whenLoaded('projects', fn () => $this->projects->pluck('id')->all()),
         ];
     }
