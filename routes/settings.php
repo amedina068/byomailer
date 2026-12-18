@@ -24,6 +24,7 @@ use App\Http\Controllers\Settings\WebhookStatusController;
 use App\Http\Controllers\Settings\WebhookTestController;
 use App\Http\Middleware\EnforceAccessLevel;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\EnsureUserIsAdmin;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -55,43 +56,56 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'verified', EnforceAccessL
     Route::get('settings/two-factor', [TwoFactorAuthenticationController::class, 'show'])
         ->name('two-factor.show');
 
-    Route::get('settings/identities', [EmailIdentityController::class, 'index'])
-        ->name('identities.index');
-    Route::get('settings/identities/create', [EmailIdentityController::class, 'create'])
-        ->name('identities.create');
-    Route::get('settings/identities/aws-list', AwsIdentityListController::class)
-        ->name('identities.aws-list');
-    Route::get('settings/identities/aws-details', AwsIdentityDetailsController::class)
-        ->name('identities.aws-details');
-    Route::post('settings/identities', [EmailIdentityController::class, 'store'])
-        ->name('identities.store');
-    Route::get('settings/identities/{emailIdentity}', [EmailIdentityController::class, 'show'])
-        ->name('identities.show');
-    Route::delete('settings/identities/{emailIdentity}', [EmailIdentityController::class, 'destroy'])
-        ->name('identities.destroy');
-    Route::patch('settings/identities/{emailIdentity}/refresh', EmailIdentityRefreshController::class)
-        ->name('identities.refresh');
-    Route::put('settings/identities/{emailIdentity}/tracking', EmailIdentityTrackingController::class)
-        ->name('identities.update-tracking');
-    Route::put('settings/identities/{emailIdentity}/reply-to', EmailIdentityReplyToController::class)
-        ->name('identities.update-reply-to');
-    Route::put('settings/identities/{emailIdentity}/custom-tracking-domain', [CustomTrackingDomainController::class, 'update'])
-        ->name('identities.update-custom-tracking-domain');
-    Route::post('settings/identities/{emailIdentity}/custom-tracking-domain/check', CustomTrackingDomainCheckController::class)
-        ->name('identities.check-custom-tracking-domain');
-    Route::put('settings/identities/{emailIdentity}/custom-link-domain', [CustomLinkDomainController::class, 'update'])
-        ->name('identities.update-custom-link-domain');
-    Route::post('settings/identities/{emailIdentity}/custom-link-domain/check', CustomLinkDomainCheckController::class)
-        ->name('identities.check-custom-link-domain');
+    // The AWS keys, the storage bucket and the sending identities belong to
+    // the whole account. Only an admin opens or changes them.
+    Route::middleware(EnsureUserIsAdmin::class)->group(function () {
+        Route::get('settings/identities', [EmailIdentityController::class, 'index'])
+            ->name('identities.index');
+        Route::get('settings/identities/create', [EmailIdentityController::class, 'create'])
+            ->name('identities.create');
+        Route::get('settings/identities/aws-list', AwsIdentityListController::class)
+            ->name('identities.aws-list');
+        Route::get('settings/identities/aws-details', AwsIdentityDetailsController::class)
+            ->name('identities.aws-details');
+        Route::post('settings/identities', [EmailIdentityController::class, 'store'])
+            ->name('identities.store');
+        Route::get('settings/identities/{emailIdentity}', [EmailIdentityController::class, 'show'])
+            ->name('identities.show');
+        Route::delete('settings/identities/{emailIdentity}', [EmailIdentityController::class, 'destroy'])
+            ->name('identities.destroy');
+        Route::patch('settings/identities/{emailIdentity}/refresh', EmailIdentityRefreshController::class)
+            ->name('identities.refresh');
+        Route::put('settings/identities/{emailIdentity}/tracking', EmailIdentityTrackingController::class)
+            ->name('identities.update-tracking');
+        Route::put('settings/identities/{emailIdentity}/reply-to', EmailIdentityReplyToController::class)
+            ->name('identities.update-reply-to');
+        Route::put('settings/identities/{emailIdentity}/custom-tracking-domain', [CustomTrackingDomainController::class, 'update'])
+            ->name('identities.update-custom-tracking-domain');
+        Route::post('settings/identities/{emailIdentity}/custom-tracking-domain/check', CustomTrackingDomainCheckController::class)
+            ->name('identities.check-custom-tracking-domain');
+        Route::put('settings/identities/{emailIdentity}/custom-link-domain', [CustomLinkDomainController::class, 'update'])
+            ->name('identities.update-custom-link-domain');
+        Route::post('settings/identities/{emailIdentity}/custom-link-domain/check', CustomLinkDomainCheckController::class)
+            ->name('identities.check-custom-link-domain');
 
-    Route::get('settings/email-credentials', [EmailCredentialController::class, 'index'])
-        ->name('email-credentials.index');
-    Route::post('settings/email-credentials', [EmailCredentialController::class, 'store'])
-        ->name('email-credentials.store');
-    Route::post('settings/email-credentials/refresh-quota', [EmailCredentialController::class, 'refreshQuota'])
-        ->name('email-credentials.refresh-quota');
-    Route::post('settings/email-credentials/recheck-permissions', [EmailCredentialController::class, 'recheckPermissions'])
-        ->name('email-credentials.recheck-permissions');
+        Route::get('settings/email-credentials', [EmailCredentialController::class, 'index'])
+            ->name('email-credentials.index');
+        Route::post('settings/email-credentials', [EmailCredentialController::class, 'store'])
+            ->name('email-credentials.store');
+        Route::post('settings/email-credentials/refresh-quota', [EmailCredentialController::class, 'refreshQuota'])
+            ->name('email-credentials.refresh-quota');
+        Route::post('settings/email-credentials/recheck-permissions', [EmailCredentialController::class, 'recheckPermissions'])
+            ->name('email-credentials.recheck-permissions');
+
+        Route::get('settings/storage', [StorageSettingController::class, 'index'])
+            ->name('storage-setting.index');
+        Route::post('settings/storage', [StorageSettingController::class, 'store'])
+            ->name('storage-setting.store');
+        Route::post('settings/storage/test', [StorageSettingController::class, 'testConnection'])
+            ->name('storage-setting.test');
+        Route::delete('settings/storage', [StorageSettingController::class, 'destroy'])
+            ->name('storage-setting.destroy');
+    });
 
     Route::get('settings/api-tokens', [ApiTokenController::class, 'index'])
         ->name('api-tokens.index');
@@ -100,15 +114,6 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'verified', EnforceAccessL
     Route::delete('settings/api-tokens/{tokenId}', [ApiTokenController::class, 'destroy'])
         ->withoutMiddleware(EnforceAccessLevel::class)
         ->name('api-tokens.destroy');
-
-    Route::get('settings/storage', [StorageSettingController::class, 'index'])
-        ->name('storage-setting.index');
-    Route::post('settings/storage', [StorageSettingController::class, 'store'])
-        ->name('storage-setting.store');
-    Route::post('settings/storage/test', [StorageSettingController::class, 'testConnection'])
-        ->name('storage-setting.test');
-    Route::delete('settings/storage', [StorageSettingController::class, 'destroy'])
-        ->name('storage-setting.destroy');
 
     Route::get('settings/webhooks', [WebhookController::class, 'index'])->name('webhooks.index');
     Route::post('settings/webhooks', [WebhookController::class, 'store'])->name('webhooks.store');

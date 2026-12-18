@@ -65,10 +65,17 @@ const sidebarNavItems: NavItem[] = [
 const page = usePage();
 const isAdmin = computed(() => page.props.auth.user?.role === 'admin');
 
-// The webhook pages refuse a user who is not an admin.
+// These pages refuse a user who is not an admin.
+const adminOnlyUrls = [
+    emailIdentities().url,
+    emailCredentials().url,
+    storageSetting().url,
+    webhooks().url,
+];
+
 const visibleNavItems = computed(() =>
     sidebarNavItems.filter(
-        (item) => isAdmin.value || toUrl(item.href) !== webhooks().url,
+        (item) => isAdmin.value || !adminOnlyUrls.includes(toUrl(item.href)),
     ),
 );
 
