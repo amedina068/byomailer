@@ -170,7 +170,8 @@ const { activeSection, sidebarItems } = useDocumentationSidebar('email-templates
                 class="mb-4 ml-6 list-decimal space-y-2 text-sm text-muted-foreground"
             >
                 <li>
-                    Select the blocks to limit, or put the cursor in one block.
+                    Select the blocks to show only to some contacts, or put the
+                    cursor in one block.
                 </li>
                 <li>Click <strong>Show only to…</strong> in the toolbar.</li>
                 <li>
@@ -184,7 +185,7 @@ const { activeSection, sidebarItems } = useDocumentationSidebar('email-templates
                 <li>Click <strong>Apply</strong>.</li>
             </ol>
             <p class="mb-4 text-muted-foreground">
-                To change a condition, click
+                To change who sees a section, click
                 <strong>Edit who sees this</strong> on the section. You can also
                 put the cursor in the section and click
                 <strong>Show only to…</strong>. To show the section to all
