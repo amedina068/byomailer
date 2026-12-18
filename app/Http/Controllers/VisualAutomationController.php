@@ -14,6 +14,7 @@ use App\Models\Tag;
 use App\Models\Topic;
 use App\Models\VisualAutomation;
 use App\Models\VisualAutomationContactStep;
+use App\Support\VisualAutomationReentry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -53,7 +54,10 @@ class VisualAutomationController extends Controller
     {
         $data = $request->validated();
 
-        $automation = $request->user()->visualAutomations()->create(Arr::except($data, ['project_ids']));
+        $automation = $request->user()->visualAutomations()->create([
+            ...Arr::except($data, ['project_ids']),
+            ...VisualAutomationReentry::attributes($data),
+        ]);
 
         $this->syncProjectsWhenPresent($automation, $data);
 
@@ -94,7 +98,10 @@ class VisualAutomationController extends Controller
 
         $data = $request->validated();
 
-        $updateVisualAutomation->handle($automation, Arr::only($data, ['name', 'workflow']));
+        $updateVisualAutomation->handle($automation, [
+            ...Arr::only($data, ['name', 'workflow']),
+            ...VisualAutomationReentry::attributes($data),
+        ]);
 
         $this->syncProjectsWhenPresent($automation, $data);
 

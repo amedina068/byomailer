@@ -32,6 +32,7 @@ class VisualAutomation extends Model
     {
         return [
             'workflow' => 'array',
+            'reentry_wait_days' => 'integer',
         ];
     }
 
