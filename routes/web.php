@@ -74,6 +74,8 @@ use App\Http\Controllers\TopicController;
 use App\Http\Controllers\UnsubscribeController;
 use App\Http\Controllers\VisualAutomationContactController;
 use App\Http\Controllers\VisualAutomationController;
+use App\Http\Controllers\VisualAutomationEmailController;
+use App\Http\Controllers\VisualAutomationEmailTestMailController;
 use App\Http\Controllers\VisualAutomationNodeContactController;
 use App\Http\Controllers\VisualAutomationProjectController;
 use App\Http\Controllers\VisualAutomationStatusController;
@@ -338,6 +340,11 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'verified', EnforceAccessL
         ->name('visual-automations.contacts.index');
     Route::get('visual-automations/{visualAutomation}/nodes/{nodeId}/contacts', [VisualAutomationNodeContactController::class, 'index'])
         ->name('visual-automations.nodes.contacts.index');
+    Route::put('visual-automations/{visualAutomation}/emails/{nodeId}', [VisualAutomationEmailController::class, 'update'])
+        ->name('visual-automations.emails.update');
+    Route::post('visual-automations/{visualAutomation}/emails/{nodeId}/test-mail', VisualAutomationEmailTestMailController::class)
+        ->middleware('throttle:newsletter-test-mail')
+        ->name('visual-automations.emails.test-mail');
     Route::post('visual-automations/{visualAutomation}/projects', [VisualAutomationProjectController::class, 'sync'])->name('visual-automations.projects.sync');
     Route::patch('visual-automations/{visualAutomation}/status', VisualAutomationStatusController::class)->name('visual-automations.status.update');
     Route::delete('visual-automations/{visualAutomation}', [VisualAutomationController::class, 'destroy'])->name('visual-automations.destroy');
