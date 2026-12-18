@@ -16,6 +16,21 @@ const idParam: Field[] = [
     },
 ];
 
+const reentryFields: Field[] = [
+    {
+        name: 'reentry',
+        type: 'string',
+        description:
+            '"never" (the default): a contact enters one time only. "after_exit": a contact can enter again after the earlier run ends.',
+    },
+    {
+        name: 'reentry_wait_days',
+        type: 'integer',
+        description:
+            'Only for "after_exit": the minimum number of days since the earlier run ended, from 0 to 365. Null or 0 means at once. A save of "never" clears it.',
+    },
+];
+
 const automationFields: Field[] = [
     { name: 'id', type: 'integer', description: 'The visual automation ID.' },
     { name: 'name', type: 'string', description: 'The name.' },
@@ -25,6 +40,7 @@ const automationFields: Field[] = [
         type: 'object',
         description: 'The workflow graph: "nodes" and "edges".',
     },
+    ...reentryFields,
     {
         name: 'enrollments_count',
         type: 'integer',
@@ -62,7 +78,7 @@ const workflowField: Field = {
             type: 'array',
             required: true,
             description:
-                'The steps. Each step has an "id", a "type" (trigger, action, condition or delay), a "position" ({x, y} on the canvas) and "data". A trigger has "trigger_type" and an optional "value". An action has "action_type" and a "value". A condition has "condition_type" and a "value". A delay has "duration" and "unit" (minutes, hours or days). Exactly one step is a trigger.',
+                'The steps. Each step has an "id", a "type" (trigger, action, condition or delay), a "position" ({x, y} on the canvas) and "data". A trigger has "trigger_type" and an optional "value". An action has "action_type" and a "value". A condition has "condition_type" and a "value". A delay has "duration" and "unit" (minutes, hours or days). A workflow has 1 to 5 triggers. Each trigger is an entry point with its own path.',
         },
         {
             name: 'edges',
@@ -106,6 +122,8 @@ const automationExample = {
     name: 'Welcome flow',
     status: 'draft',
     workflow: workflowExample,
+    reentry: 'never',
+    reentry_wait_days: null,
     enrollments_count: 0,
     active_enrollments_count: 0,
     created_at: '2026-12-01T10:00:00.000000Z',
@@ -169,6 +187,7 @@ const endpoints: Endpoint[] = [
                 description: 'The name. Max 255 characters.',
             },
             { ...workflowField, required: true },
+            ...reentryFields,
             {
                 name: 'project_ids',
                 type: 'array',
@@ -179,15 +198,26 @@ const endpoints: Endpoint[] = [
         requestExample: {
             name: 'Welcome flow',
             workflow: workflowExample,
+            reentry: 'after_exit',
+            reentry_wait_days: 30,
             project_ids: [2],
         },
-        response: { status: 201, body: { data: automationExample } },
+        response: {
+            status: 201,
+            body: {
+                data: {
+                    ...automationExample,
+                    reentry: 'after_exit',
+                    reentry_wait_days: 30,
+                },
+            },
+        },
     },
     {
         method: 'PATCH',
         path: '/api/v1/visual-automations/{visualAutomationId}',
         description:
-            'Change the fields that you send. A live automation cannot be changed: the response is 422. Pause it with the status endpoint first. Only project_ids can change on a live automation.',
+            'Change the fields that you send. A field that you do not send keeps its value. A live automation cannot be changed: the response is 422. Pause it with the status endpoint first. Only project_ids can change on a live automation.',
         pathParams: idParam,
         bodyFields: [
             {
@@ -196,6 +226,7 @@ const endpoints: Endpoint[] = [
                 description: 'The new name. Max 255 characters.',
             },
             workflowField,
+            ...reentryFields,
             {
                 name: 'project_ids',
                 type: 'array',
@@ -235,9 +266,41 @@ const endpoints: Endpoint[] = [
         method: 'DELETE',
         path: '/api/v1/visual-automations/{visualAutomationId}',
         description:
-            'Delete the automation. The contacts in it stop at their current step.',
+            'Delete the automation. The contacts in it stop at their current step. If another automation starts this automation, the response is 422 and errors.automation names it. Remove that start_automation step first.',
         pathParams: idParam,
         response: { status: 204, body: {} },
+    },
+    {
+        method: 'POST',
+        path: '/api/v1/visual-automations/{visualAutomationId}/trigger',
+        description:
+            'Start a live automation for one contact through its first API trigger. Send contact_id or an exact email, not both. The response is 201 when the contact enters now. It is 200 with enrolled false when the contact is in the automation, or when the re-entry setting does not let it enter again. The limit is 60 requests each minute for each user.',
+        pathParams: idParam,
+        bodyFields: [
+            {
+                name: 'contact_id',
+                type: 'integer',
+                description: 'The ID of the contact. Send this or email.',
+            },
+            {
+                name: 'email',
+                type: 'string',
+                description:
+                    'The exact email of the contact. Send this or contact_id.',
+            },
+        ],
+        requestExample: { contact_id: 12 },
+        response: {
+            status: 201,
+            body: {
+                data: {
+                    enrolled: true,
+                    enrollment_id: 31,
+                    contact_id: 12,
+                    visual_automation_id: 4,
+                },
+            },
+        },
     },
 ];
 
@@ -264,7 +327,7 @@ const { activeSection, sidebarItems } = useDocumentationSidebar(
                 Visual Automations
             </h1>
             <p class="mt-4 text-lg text-muted-foreground">
-                A visual automation is a workflow graph: one trigger, then
+                A visual automation is a workflow graph: 1 to 5 triggers, then
                 actions, delays and yes or no conditions. A new automation is a
                 draft. A live automation cannot be changed. Pause it with the
                 status endpoint, change it, then switch it on again.

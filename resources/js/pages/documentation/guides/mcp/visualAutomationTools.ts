@@ -23,6 +23,16 @@ const summaryFields: Field[] = [
         description: 'The contacts in the automation now.',
     },
     {
+        name: 'reentry',
+        type: 'string',
+        description: '"never" or "after_exit".',
+    },
+    {
+        name: 'reentry_wait_days',
+        type: 'integer',
+        description: 'The days to wait before a contact can enter again.',
+    },
+    {
         name: 'project_ids',
         type: 'array',
         description: 'The ids of the projects of the automation.',
@@ -36,6 +46,18 @@ const definitionArguments: Field[] = [
         type: 'object',
         description:
             'The whole workflow graph: "nodes" (id, type, position, data) and "edges" (id, source, target, and sourceHandle "yes" or "no" from a condition). It replaces the stored workflow. view-visual-automation-options lists the node types and their settings.',
+    },
+    {
+        name: 'reentry',
+        type: 'string',
+        description:
+            'Optional. "never" (the default): a contact enters one time only. "after_exit": a contact can enter again after the earlier run ends. If you do not send it, the stored setting stays.',
+    },
+    {
+        name: 'reentry_wait_days',
+        type: 'integer',
+        description:
+            'Optional. Only for "after_exit": the minimum number of days since the earlier run ended, from 0 to 365. A save of "never" clears it.',
     },
 ];
 
@@ -61,6 +83,8 @@ const summaryExample = {
     id: 9,
     name: 'VIP welcome',
     status: 'draft',
+    reentry: 'never',
+    reentry_wait_days: null,
     enrolled_count: 0,
     active_count: 0,
     project_ids: [],
@@ -222,7 +246,7 @@ export const visualAutomationTools: McpTool[] = [
             'Save a new visual automation as a draft, with the same checks as the dashboard. If a check fails, nothing is saved and the error names each step with a problem.',
         arguments: definitionArguments.map((field) => ({
             ...field,
-            required: true,
+            required: !field.name.startsWith('reentry'),
         })),
         returns: [
             ...summaryFields,
@@ -243,7 +267,7 @@ export const visualAutomationTools: McpTool[] = [
         id: 'tool-update-visual-automation',
         name: 'update-visual-automation',
         description:
-            'Change the name or the workflow of a draft. A live automation cannot be changed: pause it with set-visual-automation-status first.',
+            'Change the name, the workflow or the re-entry setting of a draft. A live automation cannot be changed: pause it with set-visual-automation-status first.',
         arguments: [idArgument, ...definitionArguments],
         returns: [
             ...summaryFields,
