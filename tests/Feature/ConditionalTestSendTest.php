@@ -107,6 +107,21 @@ class ConditionalTestSendTest extends TestCase
     }
 
     /**
+     * The contact row of the test recipient has only the tag gold, so the
+     * vip section is hidden.
+     */
+    public function test_a_recipient_with_a_tag_that_does_not_match_does_not_get_the_section(): void
+    {
+        $this->recipient->tags()->sync([Tag::query()->where('name', 'gold')->sole()->id]);
+
+        $this->sendNewsletter('<p>Hi</p>'.self::section('vip', 'VIP code'))
+            ->assertSessionHas('success', "Test sent to {$this->user->email}. 1 of 1 conditional section is hidden in this test, because your contact record does not match it.");
+
+        $this->assertStringContainsString('Hi', $this->sentHtml());
+        $this->assertStringNotContainsString('VIP code', $this->sentHtml());
+    }
+
+    /**
      * With no contact row for the address of the user, the test send uses
      * a new contact with no tags. It sees no section.
      */
