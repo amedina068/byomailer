@@ -227,7 +227,7 @@ class DocumentationPostmanController extends Controller
                     'List Projects',
                     'GET',
                     'api/v1/projects',
-                    'Retrieve all projects for the authenticated client. Cursor-paginated (per_page up to 100, cursor for next/previous page; response includes meta.next_cursor / meta.prev_cursor). Each project includes newsletters_count, sequences_count, automations_count, and visual_automations_count.'
+                    'Retrieve all projects for the authenticated client. Cursor-paginated (per_page from 1 to 100, cursor for next/previous page; response includes meta.next_cursor / meta.prev_cursor). Each project includes newsletters_count, sequences_count, automations_count, and visual_automations_count.'
                 ),
                 $this->buildRequest(
                     'Get Project',
@@ -276,7 +276,7 @@ class DocumentationPostmanController extends Controller
                     'Get All Topics',
                     'GET',
                     'api/v1/lists/:listId/topics',
-                    'Retrieve all topics for a given list. Cursor-paginated (per_page up to 100, cursor for next/previous page; response includes meta.next_cursor / meta.prev_cursor).'
+                    'Retrieve all topics for a given list, newest first. The list is not paginated.'
                 ),
                 $this->buildRequest(
                     'Create Topic',
@@ -386,7 +386,7 @@ class DocumentationPostmanController extends Controller
                     'Get All Lists',
                     'GET',
                     'api/v1/lists',
-                    'Retrieve all mailing lists for the authenticated client. Cursor-paginated (per_page up to 100, cursor for next/previous page; response includes meta.next_cursor / meta.prev_cursor).'
+                    'Retrieve all mailing lists for the authenticated client. Cursor-paginated (per_page from 1 to 100, cursor for next/previous page; response includes meta.next_cursor / meta.prev_cursor).'
                 ),
                 $this->buildRequest(
                     'Create List',
@@ -472,7 +472,7 @@ class DocumentationPostmanController extends Controller
                     'Get All Blocks',
                     'GET',
                     'api/v1/blocks',
-                    'Retrieve all blocks for the authenticated client. Cursor-paginated (per_page up to 100, cursor for next/previous page; response includes meta.next_cursor / meta.prev_cursor).'
+                    'Retrieve all blocks for the authenticated client, newest first. The list is not paginated.'
                 ),
                 $this->buildRequest(
                     'Get Block',
@@ -734,7 +734,7 @@ class DocumentationPostmanController extends Controller
                     'List Email Identities',
                     'GET',
                     'api/v1/email-identities',
-                    'Retrieve all email identities for the authenticated client. Cursor-paginated (per_page up to 100, cursor for next/previous page; response includes meta.next_cursor / meta.prev_cursor). Filter by ?identity_status=verified|pending|failed.'
+                    'Retrieve all email identities for the authenticated client. Cursor-paginated (per_page from 1 to 100, cursor for next/previous page; response includes meta.next_cursor / meta.prev_cursor). Filter by ?identity_status=verified|pending|failed.'
                 ),
                 $this->buildRequest(
                     'Get Email Identity',
@@ -759,7 +759,7 @@ class DocumentationPostmanController extends Controller
                     'List Email Templates',
                     'GET',
                     'api/v1/email-templates',
-                    'Retrieve email templates for the authenticated client. Cursor-paginated (per_page up to 100, cursor for next/previous page; response includes meta.next_cursor / meta.prev_cursor). Returns active templates by default; pass ?archived=true for archived templates. Each item exposes is_default and is_system flags.'
+                    'Retrieve email templates for the authenticated client. Cursor-paginated (per_page from 1 to 100, cursor for next/previous page; response includes meta.next_cursor / meta.prev_cursor). Returns active templates by default; pass ?archived=true for archived templates. Each item exposes is_default and is_system flags.'
                 ),
                 $this->buildRequest(
                     'Get Default Template',

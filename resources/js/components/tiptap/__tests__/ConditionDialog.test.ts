@@ -271,6 +271,46 @@ describe('ConditionDialog', () => {
         expect(document.activeElement).toBe(button('Add filter'));
     });
 
+    // QA-mobile-6: at 360 x 440 Apply was below the fold.
+    it('keeps Apply and Cancel in a footer that stays at the bottom', async () => {
+        await render();
+
+        const footer = body().querySelector<HTMLElement>(
+            '[data-slot="dialog-footer"]',
+        )!;
+        const content = body().querySelector<HTMLElement>(
+            '[data-slot="dialog-content"]',
+        )!;
+
+        expect(footer.contains(button('Apply'))).toBe(true);
+        expect(footer.contains(button('Cancel'))).toBe(true);
+        expect(footer.className).toContain('sticky');
+        expect(footer.className).toContain('bottom-0');
+        expect(footer.className).toContain('bg-background');
+        expect(content.className).toContain('overflow-y-auto');
+        expect(content.className).toContain('max-h-[90dvh]');
+    });
+
+    // QA-a11y-7a: a plain "Remove" read like a remove of the whole condition.
+    it('names the value that each value Remove button removes', async () => {
+        await render({
+            initial: [
+                {
+                    connector: 'and',
+                    category: 'tags',
+                    mode: 'any',
+                    values: ['vip'],
+                },
+            ],
+        });
+
+        const names = [...body().querySelectorAll('button')]
+            .filter((element) => element.textContent?.trim() === 'Remove')
+            .map((element) => element.getAttribute('aria-label'));
+
+        expect(names).toEqual(['Remove tag vip']);
+    });
+
     it('announces the loading text', async () => {
         get.mockReturnValue(new Promise(() => {}));
         await render();

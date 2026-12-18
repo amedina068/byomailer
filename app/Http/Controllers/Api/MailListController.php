@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\MailListRequest;
 use App\Http\Resources\MailListResource;
 use App\Models\MailList;
+use App\Rules\ValidCursor;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
@@ -28,12 +29,13 @@ class MailListController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $request->validate([
-            'per_page' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'cursor' => ['sometimes', 'nullable', 'string', new ValidCursor('id')],
         ]);
 
         $lists = MailList::query()
             ->latest('id')
-            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+            ->cursorPaginate($request->integer('per_page', 25));
 
         return MailListResource::collection($lists);
     }

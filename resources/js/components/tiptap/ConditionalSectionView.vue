@@ -102,8 +102,12 @@ const remove = (): void => {
     }
 };
 
+/*
+ * Each target is at least 24 px high, and 44 px on a touch screen. The label
+ * stays on one line, so a narrow section cannot squeeze it.
+ */
 const BUTTON =
-    'rounded-[var(--bm-radius-md)] px-2 py-0.5 text-xs text-[var(--bm-text-2)] transition hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
+    'inline-flex min-h-6 items-center rounded-[var(--bm-radius-md)] px-2 py-0.5 text-xs whitespace-nowrap text-[var(--bm-text-2)] transition hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11';
 </script>
 
 <template>
@@ -112,53 +116,65 @@ const BUTTON =
         :aria-label="groupName"
         class="my-2 rounded-[var(--bm-radius-md)] border border-dashed border-[var(--bm-border)] px-3 py-2"
     >
+        <!--
+            The section width sets the layout, so a nested section stacks
+            the sentence above the buttons.
+        -->
         <div
             contenteditable="false"
-            class="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--bm-text-3)] select-none"
+            class="@container mb-1 text-xs text-[var(--bm-text-3)] select-none"
         >
-            <PhFunnel
-                weight="regular"
-                class="h-3.5 w-3.5 shrink-0"
-                aria-hidden="true"
-            />
-            <span>
-                <template v-if="!isInvalid">Shown only if: </template>
-                <span
-                    v-for="(part, index) in parts"
-                    :key="index"
-                    :class="
-                        part.flagged || isInvalid
-                            ? 'font-medium text-[var(--bm-warning)]'
-                            : undefined
-                    "
-                    >{{ part.text }}</span
-                >
-            </span>
-            <span v-if="isInvalid">{{ INVALID_NEXT_STEP }}</span>
-            <span
-                v-if="matchesNobody"
-                class="font-medium text-[var(--bm-warning)]"
-                >{{ NOBODY }}</span
+            <div
+                class="flex flex-col gap-1 @lg:flex-row @lg:items-center @lg:gap-2"
             >
-            <span class="ml-auto flex gap-1">
-                <button
-                    type="button"
-                    :class="BUTTON"
-                    :aria-label="`Edit who sees this: ${sentence}`"
-                    @click="edit"
+                <div
+                    class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1"
                 >
-                    Edit who sees this
-                </button>
-                <button
-                    type="button"
-                    :class="BUTTON"
-                    :aria-label="`Remove (show to everyone): ${sentence}`"
-                    title="Show this text to everyone. Your text stays."
-                    @click="remove"
-                >
-                    Remove (show to everyone)
-                </button>
-            </span>
+                    <PhFunnel
+                        weight="regular"
+                        class="h-3.5 w-3.5 shrink-0"
+                        aria-hidden="true"
+                    />
+                    <span>
+                        <template v-if="!isInvalid">Shown only if: </template>
+                        <span
+                            v-for="(part, index) in parts"
+                            :key="index"
+                            :class="
+                                part.flagged || isInvalid
+                                    ? 'font-medium text-[var(--bm-warning)]'
+                                    : undefined
+                            "
+                            >{{ part.text }}</span
+                        >
+                    </span>
+                    <span v-if="isInvalid">{{ INVALID_NEXT_STEP }}</span>
+                    <span
+                        v-if="matchesNobody"
+                        class="font-medium text-[var(--bm-warning)]"
+                        >{{ NOBODY }}</span
+                    >
+                </div>
+                <span class="flex shrink-0 flex-wrap gap-2">
+                    <button
+                        type="button"
+                        :class="BUTTON"
+                        :aria-label="`Edit who sees this: ${sentence}`"
+                        @click="edit"
+                    >
+                        Edit who sees this
+                    </button>
+                    <button
+                        type="button"
+                        :class="BUTTON"
+                        :aria-label="`Remove (show to everyone): ${sentence}`"
+                        title="Show this text to everyone. Your text stays."
+                        @click="remove"
+                    >
+                        Remove (show to everyone)
+                    </button>
+                </span>
+            </div>
         </div>
         <NodeViewContent />
     </NodeViewWrapper>

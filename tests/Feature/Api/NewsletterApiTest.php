@@ -1021,7 +1021,7 @@ class NewsletterApiTest extends TestCase
             ->assertJsonValidationErrors('email_identity_id');
     }
 
-    public function test_index_caps_per_page_at_100(): void
+    public function test_index_refuses_a_per_page_above_100(): void
     {
         $user = User::factory()->create();
         Sanctum::actingAs($user, ['*']);
@@ -1029,8 +1029,8 @@ class NewsletterApiTest extends TestCase
 
         $response = $this->getJson('/api/v1/newsletters?per_page=5000');
 
-        $response->assertOk()
-            ->assertJsonPath('meta.per_page', 100);
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['per_page']);
     }
 
     public function test_index_returns_pagination_envelope(): void
