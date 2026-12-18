@@ -1,13 +1,28 @@
 @use('Inertia\Ssr\SsrState')
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ($appearance ?? 'system') === 'dark'])>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
+        {{-- Set the theme before the first paint. HandleAppearance allows only light, dark or system. --}}
+        <script>
+            (function () {
+                const appearance = '{{ $appearance ?? 'system' }}';
+
+                if (appearance === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    document.documentElement.classList.add('dark');
+                }
+            })();
+        </script>
+
         <style>
             html {
                 background-color: #F4F4F6;
+            }
+
+            html.dark {
+                background-color: #0A0A0B;
             }
 
             body {
