@@ -4,8 +4,8 @@ namespace App\Concerns;
 
 use App\Models\MailList;
 use App\Models\Message;
-use App\Rules\ValidContentConditions;
-use App\Rules\ValidLiquid;
+use App\Rules\ContentFieldRules;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\Rules\Unique;
@@ -39,14 +39,14 @@ trait MailListValidationRules
      * needs a subject, a body and a sender identity of the client. $stored is
      * the opt-in email that the list has now.
      *
-     * @return array<string, array<int, Exists|ValidContentConditions|ValidLiquid|string>>
+     * @return array<string, array<int, Exists|ValidationRule|string>>
      */
     protected function mailListOptInRules(int $clientId, ?Message $stored = null): array
     {
         return [
             'opt_in_enabled' => ['boolean'],
-            'opt_in_subject' => ['required_if:opt_in_enabled,true', 'nullable', 'string', 'max:255', new ValidLiquid($stored?->subject, showsLine: false)],
-            'opt_in_html_content' => ['required_if:opt_in_enabled,true', 'nullable', 'string', new ValidLiquid($stored?->html_content), new ValidContentConditions($stored?->html_content)],
+            'opt_in_subject' => ['required_if:opt_in_enabled,true', 'nullable', 'string', 'max:255', ...ContentFieldRules::subject($stored?->subject)],
+            'opt_in_html_content' => ['required_if:opt_in_enabled,true', 'nullable', 'string', ...ContentFieldRules::liquidBody($stored?->html_content)],
             'opt_in_email_identity_id' => [
                 'required_if:opt_in_enabled,true',
                 'nullable',

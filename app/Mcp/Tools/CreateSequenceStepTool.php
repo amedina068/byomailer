@@ -9,9 +9,7 @@ use App\Mcp\Concerns\DescribesMarkdownContent;
 use App\Models\EmailIdentity;
 use App\Models\Sequence;
 use App\Models\User;
-use App\Rules\SafeHtml;
-use App\Rules\ValidContentConditions;
-use App\Rules\ValidLiquid;
+use App\Rules\ContentFieldRules;
 use App\Support\EmailMarkdown;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Validation\Rule;
@@ -40,9 +38,9 @@ class CreateSequenceStepTool extends Tool
                 'required', 'integer',
                 Rule::exists('email_identities', 'id')->where('client_id', $user->client_id),
             ],
-            'subject' => ['sometimes', 'nullable', 'string', 'max:255', new ValidLiquid(showsLine: false)],
-            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml, new ValidLiquid(showsLine: false)],
-            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeHtml, new ValidLiquid, new ValidContentConditions],
+            'subject' => ['sometimes', 'nullable', 'string', 'max:255', ...ContentFieldRules::subject()],
+            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', ...ContentFieldRules::previewText()],
+            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', ...ContentFieldRules::htmlBody()],
             'markdown_content' => EmailMarkdown::rules('markdown_content'),
             ...$this->filterValidationRules(),
         ]));

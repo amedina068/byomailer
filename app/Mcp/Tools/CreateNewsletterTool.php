@@ -9,10 +9,7 @@ use App\Mcp\Concerns\DescribesMarkdownContent;
 use App\Mcp\Concerns\HandlesContentVariables;
 use App\Models\Newsletter;
 use App\Models\User;
-use App\Rules\SafeHtml;
-use App\Rules\SafeTemplatedHtml;
-use App\Rules\ValidContentConditions;
-use App\Rules\ValidLiquid;
+use App\Rules\ContentFieldRules;
 use App\Support\ContentVariables;
 use App\Support\EmailMarkdown;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -39,9 +36,9 @@ class CreateNewsletterTool extends Tool
 
         $validated = EmailMarkdown::resolve($request->validate([
             'title' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'subject' => ['sometimes', 'nullable', 'string', 'max:255', new ValidLiquid(showsLine: false)],
-            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml, new ValidLiquid(showsLine: false)],
-            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml, new ValidLiquid, new ValidContentConditions],
+            'subject' => ['sometimes', 'nullable', 'string', 'max:255', ...ContentFieldRules::subject()],
+            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', ...ContentFieldRules::previewText()],
+            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', ...ContentFieldRules::htmlBody(templated: true)],
             'markdown_content' => EmailMarkdown::rules('markdown_content'),
             'email_identity_id' => [
                 'sometimes', 'nullable', 'integer',
