@@ -182,8 +182,8 @@ The `mailable` of a contact mail is a `Newsletter`, a `SequenceStep`, a `MailLis
 
 ```
 automations: id, client_id (FK), user_id (FK), name, type, condition (JSON), actions (JSON), is_live
-visual_automations: id, client_id (FK), user_id (FK), name, status, workflow (JSON)
-visual_automation_enrollments: id, visual_automation_id (FK), contact_id (FK), status, enrolled_at, completed_at
+visual_automations: id, client_id (FK), user_id (FK), name, status, workflow (JSON), reentry, reentry_wait_days
+visual_automation_enrollments: id, visual_automation_id (FK), contact_id (FK), active_contact_id, status, enrolled_at, completed_at
 visual_automation_contact_steps: id, enrollment_id (FK), node_id, status, wait_until, next_check_at, processed_at
 ```
 
@@ -479,6 +479,10 @@ A **visual automation** stores a workflow graph in `workflow` (JSON). Its nodes 
 The engine enrolls a contact only in a live automation of the same client, and only when the contact is subscribed. One run processes the pending steps until a delay, a sequence wait, or the end of the workflow stops it. A delay step waits until `wait_until`. An `add_sequence` step waits until the contact finishes the sequence. The `ContactSequenceFinished` listener advances that step at once. As a safety net, the cron polls the step again after `next_check_at`, one hour later plus a random delay of up to 10 minutes. If the node names no sequence, the step advances. If the tag, list, or sequence of an action no longer exists, the engine skips the action and continues the workflow. The engine also limits a delay to one year, because an old workflow can hold a longer delay. Before a worker runs a pending step, it moves the step to `processing` in one UPDATE. Two workers on the same enrollment then cannot run the same step two times. If the step fails, it goes back to `pending`. If a worker dies while a step is in `processing`, the next cron run after 15 minutes sets the step back to `pending`.
 
 A visual automation workflow has one trigger and at most 200 nodes and 200 edges. Each node has at most one incoming edge, and the graph has no cycle, because the engine does not join two paths. An edge from a condition starts at its `yes` or `no` branch. Each action and condition points to a tag, a list, a topic or a sequence of the account. Only `unsubscribe_contact` has no value. A trigger with no value starts for each record. A delay is one year at most. A live visual automation cannot be saved. Pause it first. The activation checks the stored workflow again: the same rules, a first step after the trigger, and live target sequences. A tag, a list or a topic that an automation uses cannot be deleted.
+
+The re-entry setting of a visual automation controls if a contact can enter it again. `VisualAutomationReentry` holds the rules and the check. `reentry` is `never` (the default) or `after_exit`. With `never`, any earlier enrollment of the contact stops a new enrollment. With `after_exit`, only an active enrollment stops it. `reentry_wait_days` (0 to 365, or null for 0) is the minimum number of days since the newest `completed_at` of the contact. A save of `never` clears the wait.
+
+A contact has at most one active enrollment in an automation. `active_contact_id` holds the contact id while the enrollment is active, and is NULL after it ends. The unique index on `(visual_automation_id, active_contact_id)` refuses a second active enrollment, also when two workers enroll at the same time. A `saving` hook on `VisualAutomationEnrollment` sets the column from `status`, so each end path clears it: completion, cancel and the unsubscribe action. Ended enrollments stay as history, and each enrollment has its own steps. The contacts page shows each contact one time with the status of its newest enrollment, and its counts are counts of contacts.
 
 ---
 
