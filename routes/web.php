@@ -123,6 +123,7 @@ Route::prefix('documentation/api')->name('documentation.api.')->group(function (
     Route::get('email-templates', [DocumentationApiController::class, 'emailTemplates'])->name('email-templates');
     Route::get('email-logs', [DocumentationApiController::class, 'emailLogs'])->name('email-logs');
     Route::get('webhooks', [DocumentationApiController::class, 'webhooks'])->name('webhooks');
+    Route::get('visual-automations', [DocumentationApiController::class, 'visualAutomations'])->name('visual-automations');
 });
 Route::get('documentation/postman', DocumentationPostmanController::class)->name('documentation.postman');
 Route::get('documentation/openapi', DocumentationOpenApiController::class)->name('documentation.openapi');
