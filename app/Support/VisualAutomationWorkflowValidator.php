@@ -121,6 +121,15 @@ class VisualAutomationWorkflowValidator
 
     public const MAX_SET_ATTRIBUTE_VALUE_LENGTH = 255;
 
+    /**
+     * The node types that can have an `attribute_key`. For the
+     * attribute_changed trigger, the name is optional and has no character
+     * rule, because it must match the name of an attribute that exists.
+     */
+    public const ATTRIBUTE_KEY_KINDS = ['set_attribute', 'attribute', 'attribute_changed'];
+
+    public const ATTRIBUTE_KEY_OWNER_MESSAGE = 'Only the attribute trigger, the attribute condition and the "Set attribute" action can have an attribute name.';
+
     public const MAX_URL_LENGTH = 2048;
 
     public const SELF_START_MESSAGE = 'An automation cannot start itself. Select another automation.';
@@ -146,7 +155,6 @@ class VisualAutomationWorkflowValidator
             'workflow.nodes.*.data.trigger_type' => ["required_if:{$nodeType},trigger", "prohibited_unless:{$nodeType},trigger", 'nullable', 'string', Rule::in(self::TRIGGER_TYPES)],
             'workflow.nodes.*.data.action_type' => ["required_if:{$nodeType},action", "prohibited_unless:{$nodeType},action", 'nullable', 'string', Rule::in(self::ACTION_TYPES)],
             'workflow.nodes.*.data.condition_type' => ["required_if:{$nodeType},condition", "prohibited_unless:{$nodeType},condition", 'nullable', 'string', Rule::in(self::CONDITION_TYPES)],
-            'workflow.nodes.*.data.attribute_key' => ['prohibited_unless:workflow.nodes.*.data.trigger_type,attribute_changed', 'nullable', 'string', 'max:255'],
             'workflow.nodes.*.data.value' => ['nullable', 'integer'],
             'workflow.nodes.*.data.duration' => ['nullable', 'integer', 'min:1'],
             'workflow.nodes.*.data.unit' => ['nullable', 'string', Rule::in(array_keys(self::MAX_DELAY))],
@@ -240,6 +248,7 @@ class VisualAutomationWorkflowValidator
         $this->validateEdges($validator, $nodes, $edges);
         $this->validateNodeData($validator, $nodes);
         $this->validateActionSettings($validator, $nodes, $automationId);
+        $this->validateAttributeKeyOwners($validator, $nodes);
         VisualAutomationConditionRules::validate($validator, $nodes);
         $this->validateReferences($validator, $nodes, $clientId);
     }
@@ -415,6 +424,24 @@ class VisualAutomationWorkflowValidator
                 'start_automation' => $this->validateStartTarget($validator, $prefix, data_get($node, 'data.value'), $automationId),
                 default => null,
             };
+        }
+    }
+
+    /**
+     * The field rules check the type and the length of `attribute_key`. Each
+     * attribute node type adds its own rules. The other node types cannot
+     * have the field.
+     *
+     * @param  array<int|string, array<mixed>>  $nodes
+     */
+    private function validateAttributeKeyOwners(Validator $validator, array $nodes): void
+    {
+        foreach ($nodes as $index => $node) {
+            $key = data_get($node, 'data.attribute_key');
+
+            if ($key !== null && $key !== '' && ! in_array(self::kindOf($node), self::ATTRIBUTE_KEY_KINDS, true)) {
+                $validator->errors()->add("workflow.nodes.{$index}.data.attribute_key", self::ATTRIBUTE_KEY_OWNER_MESSAGE);
+            }
         }
     }
 
