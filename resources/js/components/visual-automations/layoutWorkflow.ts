@@ -6,6 +6,7 @@
  * 2. Calculating subtree widths bottom-up
  * 3. Assigning positions top-down
  */
+import { branchLabel } from './conditionRules';
 
 export interface WorkflowNode {
     id: string;
@@ -300,9 +301,7 @@ export function calculatePlaceholders(
                 sourceHandle: handle,
                 label:
                     node.type === 'condition'
-                        ? handle === 'yes'
-                            ? 'Yes'
-                            : 'No'
+                        ? branchLabel(node.data, handle)
                         : null,
                 position: {
                     x: placeholderX,

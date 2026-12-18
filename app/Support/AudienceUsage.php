@@ -19,7 +19,8 @@ use Illuminate\Support\Collection;
  * newsletters, sequences, sequence steps and segments, and the triggers,
  * conditions and actions of automations. When the list or the topic goes
  * away, these items select a different audience or fail. Sent newsletters
- * do not count. For a tag, it finds only the automations (ofTag).
+ * do not count. For a tag, it finds only the automations (ofTag). For a
+ * segment, it finds the items that target or read the segment (ofSegment).
  *
  * @phpstan-type UsageItem array{id: int, name: string}
  * @phpstan-type Usage array{newsletters: list<UsageItem>, sequences: list<UsageItem>, segments: list<UsageItem>, automations: list<UsageItem>, visual_automations: list<UsageItem>}
@@ -37,6 +38,7 @@ class AudienceUsage
         'topics' => ['subscribed_to_topic', 'not_subscribed_to_topic'],
         'tags' => ['tag_added', 'removed_tag', 'add_tag', 'remove_tag', 'has_tag', 'not_has_tag'],
         'visual_automations' => ['start_automation'],
+        'segments' => ['in_segment', 'not_in_segment'],
     ];
 
     /**
@@ -99,6 +101,37 @@ class AudienceUsage
                 $usage['visual_automations'],
                 fn (array $item): bool => $item['id'] !== $automation->id,
             )),
+        ];
+    }
+
+    /**
+     * Find the newsletters and sequences that target the segment, and the
+     * visual automations whose conditions read it. Segment filters cannot
+     * name a segment, so the segment list stays empty. Sent newsletters do
+     * not count.
+     *
+     * @return Usage
+     */
+    public static function ofSegment(Segment $segment): array
+    {
+        $newsletters = Newsletter::query()
+            ->where('segment_id', $segment->id)
+            ->whereIn('status', NewsletterStatus::unfinished())
+            ->orderBy('id')
+            ->get(['id', 'title'])
+            ->map(fn (Newsletter $newsletter): array => ['id' => $newsletter->id, 'name' => (string) $newsletter->title]);
+
+        $sequences = Sequence::query()
+            ->where('segment_id', $segment->id)
+            ->orderBy('id')
+            ->get(['id', 'name'])
+            ->map(fn (Sequence $sequence): array => ['id' => $sequence->id, 'name' => (string) $sequence->name]);
+
+        return [
+            'newsletters' => self::items($newsletters),
+            'sequences' => self::items($sequences),
+            'segments' => [],
+            ...self::automationUsage(['segments' => [$segment->id]]),
         ];
     }
 

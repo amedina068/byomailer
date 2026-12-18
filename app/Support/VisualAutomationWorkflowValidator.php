@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\MailList;
+use App\Models\Segment;
 use App\Models\Sequence;
 use App\Models\Tag;
 use App\Models\Topic;
@@ -58,6 +59,10 @@ class VisualAutomationWorkflowValidator
         'in_list', 'not_in_list',
         'subscribed_to_topic', 'not_subscribed_to_topic',
         'in_sequence', 'not_in_sequence',
+        'opened_email', 'clicked_email',
+        'attribute',
+        'in_segment', 'not_in_segment',
+        'random_split',
     ];
 
     /**
@@ -76,8 +81,9 @@ class VisualAutomationWorkflowValidator
         'tag' => ['add_tag', 'remove_tag', 'has_tag', 'not_has_tag', 'tag_added', 'removed_tag'],
         'list' => ['add_list', 'remove_list', 'in_list', 'not_in_list', 'contact_added_to_list', 'removed_from_list'],
         'topic' => ['subscribed_to_topic', 'not_subscribed_to_topic'],
-        'sequence' => ['add_sequence', 'in_sequence', 'not_in_sequence', 'added_to_sequence', 'sequence_finished', 'remove_from_sequence'],
+        'sequence' => ['add_sequence', 'in_sequence', 'not_in_sequence', 'added_to_sequence', 'sequence_finished', 'remove_from_sequence', 'opened_email', 'clicked_email'],
         'automation' => ['start_automation'],
+        'segment' => ['in_segment', 'not_in_segment'],
     ];
 
     /**
@@ -89,6 +95,7 @@ class VisualAutomationWorkflowValidator
         'topic' => Topic::class,
         'sequence' => Sequence::class,
         'automation' => VisualAutomation::class,
+        'segment' => Segment::class,
     ];
 
     /**
@@ -96,6 +103,17 @@ class VisualAutomationWorkflowValidator
      * columns of the contact, not custom attributes.
      */
     public const RESERVED_ATTRIBUTE_KEYS = ['name', 'email'];
+
+    /**
+     * The attribute fields have one field rule for every node type. It
+     * allows the longest value of all types: the value of an attribute
+     * condition. The node checks add the rules of each type: the
+     * set_attribute action (validateAttribute) and the attribute condition
+     * (VisualAutomationConditionRules).
+     */
+    public const MAX_ATTRIBUTE_KEY_LENGTH = 255;
+
+    public const MAX_SET_ATTRIBUTE_VALUE_LENGTH = 255;
 
     public const MAX_URL_LENGTH = 2048;
 
@@ -126,14 +144,15 @@ class VisualAutomationWorkflowValidator
             'workflow.nodes.*.data.duration' => ['nullable', 'integer', 'min:1'],
             'workflow.nodes.*.data.unit' => ['nullable', 'string', Rule::in(array_keys(self::MAX_DELAY))],
             'workflow.nodes.*.data.url' => ['nullable', 'string', 'max:'.self::MAX_URL_LENGTH],
-            'workflow.nodes.*.data.attribute_key' => ['nullable', 'string', 'max:255'],
-            'workflow.nodes.*.data.attribute_value' => ['nullable', 'string', 'max:255'],
+            'workflow.nodes.*.data.attribute_key' => ['nullable', 'string', 'max:'.self::MAX_ATTRIBUTE_KEY_LENGTH],
+            'workflow.nodes.*.data.attribute_value' => ['nullable', 'string', 'max:'.VisualAutomationConditionRules::MAX_ATTRIBUTE_VALUE],
             'workflow.edges' => ['present', 'array', 'max:'.self::MAX_EDGES],
             'workflow.edges.*.id' => ['required', 'string', 'max:255', 'distinct'],
             'workflow.edges.*.source' => ['required', 'string', 'max:255'],
             'workflow.edges.*.target' => ['required', 'string', 'max:255'],
             'workflow.edges.*.sourceHandle' => ['nullable', 'string', Rule::in(['yes', 'no'])],
             'workflow.edges.*.targetHandle' => ['nullable', 'string', 'max:255'],
+            ...VisualAutomationConditionRules::rules(),
         ];
     }
 
@@ -147,6 +166,7 @@ class VisualAutomationWorkflowValidator
             'workflow.edges.max' => 'A workflow can have at most '.self::MAX_EDGES.' connections.',
             'workflow.nodes.*.id.distinct' => 'Each step must have a different id.',
             'workflow.edges.*.id.distinct' => 'Each connection must have a different id.',
+            ...VisualAutomationConditionRules::messages(),
         ];
 
         foreach (self::TYPE_KEYS as $nodeType => $key) {
@@ -213,6 +233,7 @@ class VisualAutomationWorkflowValidator
         $this->validateEdges($validator, $nodes, $edges);
         $this->validateNodeData($validator, $nodes);
         $this->validateActionSettings($validator, $nodes, $automationId);
+        VisualAutomationConditionRules::validate($validator, $nodes);
         $this->validateReferences($validator, $nodes, $clientId);
     }
 
@@ -345,9 +366,10 @@ class VisualAutomationWorkflowValidator
     }
 
     /**
-     * An action or a condition must point to a record. Only the
-     * "unsubscribe_contact" action has no record. A trigger with no value
-     * starts for each record.
+     * An action or a condition must point to a record. The
+     * "unsubscribe_contact" action, the attribute condition and the random
+     * split have no record. For an engagement condition, the sequence is
+     * optional. A trigger with no value starts for each record.
      *
      * @param  array<int|string, array<mixed>>  $nodes
      */
@@ -357,7 +379,7 @@ class VisualAutomationWorkflowValidator
             $type = $node['type'] ?? null;
             $record = $this->recordOf(self::kindOf($node));
 
-            if ($record !== null && $type !== 'trigger' && data_get($node, 'data.value') === null) {
+            if ($record !== null && $type !== 'trigger' && ! VisualAutomationConditionRules::valueIsOptional(self::kindOf($node)) && data_get($node, 'data.value') === null) {
                 $article = $record === 'automation' ? 'an' : 'a';
                 $validator->errors()->add("workflow.nodes.{$index}.data.value", "A step has no {$record}. Select {$article} {$record} in each step, or create one first.");
             }
@@ -408,7 +430,7 @@ class VisualAutomationWorkflowValidator
 
     /**
      * The same name and value rules as the custom attributes of a contact.
-     * The field rules check the type and the length.
+     * The field rules check the type and the length of the name.
      */
     private function validateAttribute(Validator $validator, string $prefix, mixed $key, mixed $value): void
     {
@@ -422,6 +444,8 @@ class VisualAutomationWorkflowValidator
 
         if ($value === null || $value === '') {
             $validator->errors()->add("{$prefix}.attribute_value", 'Enter the value of the attribute.');
+        } elseif (is_string($value) && mb_strlen($value) > self::MAX_SET_ATTRIBUTE_VALUE_LENGTH) {
+            $validator->errors()->add("{$prefix}.attribute_value", 'Enter a value of at most '.self::MAX_SET_ATTRIBUTE_VALUE_LENGTH.' characters.');
         }
     }
 
@@ -436,7 +460,7 @@ class VisualAutomationWorkflowValidator
     }
 
     /**
-     * Each tag, list, topic, sequence and automation of the workflow must exist in the account.
+     * Each tag, list, topic, sequence, automation and segment of the workflow must exist in the account.
      *
      * @param  array<int|string, array<mixed>>  $nodes
      */

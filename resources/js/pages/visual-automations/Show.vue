@@ -91,6 +91,8 @@ const props = defineProps<{
     sequences: SelectOption[];
     automations?: SelectOption[];
     webhookSecret?: string | null;
+    segments?: SelectOption[];
+    attributes?: string[];
     nodeStepCounts?: Record<string, number>;
 }>();
 
@@ -109,6 +111,7 @@ const catalogs = () => ({
     topics: props.topics ?? [],
     sequences: props.sequences,
     automations: props.automations ?? [],
+    segments: props.segments ?? [],
 });
 
 // --- workflow state ---
@@ -374,7 +377,8 @@ const addableStepOptions: Array<{
     {
         type: 'condition',
         title: 'Condition',
-        description: 'Split contacts based on tags, lists, or sequences.',
+        description:
+            'Split contacts by membership, engagement, attributes, segments or a percent.',
     },
 ];
 
@@ -398,6 +402,12 @@ provide<BuilderContext>(builderKey, {
     },
     get webhookSecret() {
         return props.webhookSecret ?? null;
+    },
+    get segments() {
+        return props.segments ?? [];
+    },
+    get attributes() {
+        return props.attributes ?? [];
     },
     get isEditable() {
         return isEditable.value;
