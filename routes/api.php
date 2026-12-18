@@ -21,6 +21,8 @@ use App\Http\Controllers\Api\SequenceStepStatsController;
 use App\Http\Controllers\Api\SequenceVariablesController;
 use App\Http\Controllers\Api\TagController;
 use App\Http\Controllers\Api\TopicController;
+use App\Http\Controllers\Api\VisualAutomationController;
+use App\Http\Controllers\Api\VisualAutomationStatusController;
 use App\Http\Controllers\Api\VisualAutomationTriggerController;
 use App\Http\Controllers\Api\WebhookEndpointController;
 use App\Http\Controllers\Api\WebhookEndpointDeliveryController;
@@ -44,6 +46,7 @@ Route::pattern('emailLogId', '[0-9]+');
 Route::pattern('sequenceId', '[0-9]+');
 Route::pattern('sequenceStepId', '[0-9]+');
 Route::pattern('projectId', '[0-9]+');
+Route::pattern('visualAutomationId', '[0-9]+');
 
 Route::middleware(['auth:sanctum', EnforceAccessLevel::class, 'throttle:api'])
     ->prefix('v1')
@@ -135,9 +138,16 @@ Route::middleware(['auth:sanctum', EnforceAccessLevel::class, 'throttle:api'])
 
         // Visual automation API trigger.
         Route::post('visual-automations/{visualAutomationId}/trigger', VisualAutomationTriggerController::class)
-            ->whereNumber('visualAutomationId')
             ->middleware('throttle:visual-automation-trigger')
             ->name('visual-automations.trigger');
+
+        // Visual automations.
+        Route::get('visual-automations', [VisualAutomationController::class, 'index'])->name('visual-automations.index');
+        Route::post('visual-automations', [VisualAutomationController::class, 'store'])->name('visual-automations.store');
+        Route::get('visual-automations/{visualAutomationId}', [VisualAutomationController::class, 'show'])->name('visual-automations.show');
+        Route::patch('visual-automations/{visualAutomationId}', [VisualAutomationController::class, 'update'])->name('visual-automations.update');
+        Route::delete('visual-automations/{visualAutomationId}', [VisualAutomationController::class, 'destroy'])->name('visual-automations.destroy');
+        Route::patch('visual-automations/{visualAutomationId}/status', VisualAutomationStatusController::class)->name('visual-automations.status');
     });
 
 // Laravel 13.40 added QUERY to `Route::any()`. Wayfinder has no type for
