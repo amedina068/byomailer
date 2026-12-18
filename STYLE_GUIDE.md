@@ -15,9 +15,11 @@ BYOMailer is a "Bring Your Own Mailer" email marketing platform where users conn
 
 The UI should feel like a modern observability/infrastructure tool (think Datadog, Grafana, Vercel dashboard) but with the clarity of a well-designed consumer product. It should NOT look like a generic shadcn/ui app. Every element should communicate: **technical precision, cost transparency, and developer-first thinking.**
 
-### Theme Strategy: Light-First with Dark Sidebar
+### Theme Strategy: System Default, Light and Dark, with a Dark Sidebar
 
-The main content area uses a **light theme** — this is critical because the email editor has a white background, and switching between dark chrome and white editor creates visual whiplash. However, the **sidebar stays dark** (#111114). This dark sidebar is the visual identity anchor — it makes BYOMailer feel technical and distinct even in a light UI. Think of it like VS Code's dark sidebar with a light editor, or Linear's approach.
+The default theme setting is **System**. System follows the light or dark setting of the operating system. A user can select Light, Dark or System on `/settings/appearance`.
+
+The light theme was designed first. The email editor has a white background, and a light content area around it does not cause a hard change in brightness. The **sidebar stays dark** (#111114) in both themes. The dark sidebar is the visual identity anchor. It makes BYOMailer feel technical and distinct, also in the light theme. The email canvas in the editor and in the previews stays white in both themes.
 
 ### Competitive Positioning
 
@@ -75,12 +77,10 @@ npm install @fontsource-variable/general-sans @fontsource/jetbrains-mono
 
 Add these to the global CSS file, imported BEFORE Tailwind directives.
 
-**IMPORTANT**: Light is the DEFAULT theme. The sidebar uses its own dark tokens and does NOT follow the main theme. This is intentional — the dark sidebar is BYOMailer's visual identity anchor.
-
-The user can also select the Dark theme on `/settings/appearance`. The Dark values are in the `.dark` block below. System (the default setting) follows the OS.
+**IMPORTANT**: System is the DEFAULT theme setting. It follows the OS. The `:root` block below holds the light values, and the `.dark` block holds the dark values. The sidebar uses its own dark tokens and does NOT follow the main theme. The dark sidebar is BYOMailer's visual identity anchor.
 
 ```css
-/* ─── LIGHT THEME (default) ─────────────────────────── */
+/* ─── LIGHT THEME ───────────────────────────────────── */
 :root {
   /* Backgrounds — warm off-whites, NOT pure white */
   --bm-base:         #F4F4F6;    /* page background */
