@@ -197,7 +197,7 @@ Before you upgrade to the version with Liquid content, do these steps:
 
 There is no migration and no new setting.
 
-A stored audience filter that BYOMailer cannot read in full now reaches nobody. Before, it reached every contact. This applies to empty or unusable values, a broken date, and a missing or foreign segment. A newsletter send with such a filter stops and is marked failed. A live sequence with such a filter exits its contacts. New saves already refuse these filters, so only old stored data changes.
+A stored audience filter that BYOMailer cannot read in full now reaches nobody. Before, it reached every contact. This applies to empty or unusable values, a broken date, and a missing or foreign segment. A newsletter send with a missing or foreign segment stops and is marked failed. Other such filters reach no contact. A live sequence with such a filter exits its contacts. New saves already refuse these filters, so only old stored data changes.
 
 ## API changes
 
