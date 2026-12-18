@@ -12,6 +12,8 @@ use RuntimeException;
  * between Liquid and the replacement from before Liquid, and compiles the
  * conditional sections. Each Message has one renderer, so the parse and
  * compile results last as long as the message instance.
+ *
+ * @phpstan-import-type Section from ContentConditions
  */
 class MessageRenderer
 {
@@ -140,6 +142,29 @@ class MessageRenderer
     public function hasConditionalSections(): bool
     {
         return ContentConditions::mentions($this->expandedHtml());
+    }
+
+    /**
+     * The sections of the HTML that a send renders, each valid condition one
+     * time, in order. The evaluator reads them.
+     *
+     * @return list<Section>
+     */
+    public function conditionSections(): array
+    {
+        if (! $this->hasConditionalSections()) {
+            return [];
+        }
+
+        $sections = [];
+
+        foreach (ContentConditions::parse($this->expandedHtml())['sections'] as $section) {
+            if ($section['key'] !== null) {
+                $sections[$section['key']] ??= $section;
+            }
+        }
+
+        return array_values($sections);
     }
 
     /**

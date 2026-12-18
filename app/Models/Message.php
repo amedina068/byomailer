@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\AbVariant;
 use App\Models\Concerns\BelongsToClient;
 use App\Scopes\ClientScope;
+use App\Support\ContentConditions;
 use App\Support\ContentSlot;
 use App\Support\HtmlToText;
 use App\Support\Liquid\LiquidException;
@@ -35,6 +36,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string $messageable_type
  * @property int $messageable_id
  * @property EmailIdentity|null $emailIdentity
+ *
+ * @phpstan-import-type Section from ContentConditions
  */
 class Message extends Model
 {
@@ -149,6 +152,16 @@ class Message extends Model
     public function hasConditionalSections(): bool
     {
         return $this->renderer()->hasConditionalSections();
+    }
+
+    /**
+     * Each valid condition of the HTML that a send renders, one time.
+     *
+     * @return list<Section>
+     */
+    public function conditionSections(): array
+    {
+        return $this->renderer()->conditionSections();
     }
 
     private function renderer(): MessageRenderer

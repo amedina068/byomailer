@@ -68,15 +68,28 @@ class ConditionReferences
             foreach ($condition as $filter) {
                 $label = self::label($filter['category'] ?? null);
 
-                foreach ($label === null ? [] : (array) ($filter['values'] ?? []) as $value) {
-                    if (is_scalar($value)) {
-                        $references[] = [$section['number'], $label, $label === 'tag' ? trim((string) $value) : (string) (int) $value];
-                    }
+                foreach ($label === null ? [] : self::values($filter) as $value) {
+                    $references[] = [$section['number'], $label, $value];
                 }
             }
         }
 
         return $references;
+    }
+
+    /**
+     * The reference values of one filter: each tag name trimmed, each id as
+     * a string. A value that is not a scalar is not a reference.
+     *
+     * @param  array<array-key, mixed>  $filter
+     * @return list<string>
+     */
+    public static function values(array $filter): array
+    {
+        $tag = self::label($filter['category'] ?? null) === 'tag';
+        $values = array_filter((array) ($filter['values'] ?? []), is_scalar(...));
+
+        return array_values(array_map(fn (mixed $value): string => $tag ? trim((string) $value) : (string) (int) $value, $values));
     }
 
     /**

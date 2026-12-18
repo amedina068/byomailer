@@ -1,0 +1,291 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Contact;
+use App\Models\MailList;
+use App\Models\Message;
+use App\Models\Newsletter;
+use App\Models\Segment;
+use App\Models\Tag;
+use App\Models\Topic;
+use App\Models\User;
+use App\Services\ContactFilterService;
+use App\Services\ContentConditionEvaluator;
+use App\Support\ContentConditions;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
+use Mockery;
+use RuntimeException;
+use Tests\TestCase;
+
+/**
+ * T-032: the evaluator decides which sections each contact sees, fails
+ * closed, and stays inside one client.
+ */
+class ContentConditionEvaluatorTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $user;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->user = User::factory()->create();
+        $this->actingAsTenant($this->user->client_id);
+    }
+
+    public function test_a_message_with_no_section_runs_no_query(): void
+    {
+        $message = $this->message('<p>Hi {{ name }}</p>');
+
+        foreach ([1, 50] as $count) {
+            $contacts = Contact::factory()->count($count)->for($this->user)->create();
+
+            [$result, $queries] = $this->evaluate($message, $contacts);
+
+            $this->assertSame([], $result);
+            $this->assertSame(0, $queries, "queries for {$count} contacts");
+        }
+    }
+
+    /**
+     * Each distinct condition runs one query for all the contacts. The
+     * references load one time: one query for the tags, one for the lists
+     * and one for the segment.
+     */
+    public function test_three_distinct_conditions_run_one_query_each_plus_the_reference_loads(): void
+    {
+        $vip = Tag::factory()->for($this->user)->create(['name' => 'vip']);
+        $list = MailList::factory()->for($this->user)->create(['opt_in_enabled' => false]);
+        $segment = Segment::factory()->create(['client_id' => $this->user->client_id, 'filters' => [
+            ['connector' => 'and', 'category' => 'attributes', 'mode' => 'all', 'values' => [['key' => 'plan', 'operator' => 'equals', 'value' => 'pro']]],
+        ]]);
+        $tags = [self::filter('tags', 'any', ['vip'])];
+        $lists = [self::filter('lists', 'any', [$list->id])];
+        $bySegment = ['segment_id' => $segment->id];
+        $message = $this->message(self::section($tags).self::section($lists).self::section($bySegment).self::section($tags));
+
+        $contacts = Contact::factory()->count(50)->for($this->user)->create();
+        $contacts[0]->tags()->attach($vip);
+        $contacts[1]->lists()->attach($list);
+        $contacts[2]->update(['extra_attributes' => ['plan' => 'pro']]);
+
+        [$result, $queries] = $this->evaluate($message, $contacts);
+
+        $this->assertSame(3 + 3, $queries, '3 filter queries, plus the tag, list and segment loads');
+        $this->assertCount(50, $result);
+        $this->assertSame([self::key($tags) => true, self::key($lists) => false, self::key($bySegment) => false], $result[$contacts[0]->id]);
+        $this->assertSame([self::key($tags) => false, self::key($lists) => true, self::key($bySegment) => false], $result[$contacts[1]->id]);
+        $this->assertSame([self::key($tags) => false, self::key($lists) => false, self::key($bySegment) => true], $result[$contacts[2]->id]);
+        $this->assertSame([false, false, false], array_values($result[$contacts[3]->id]));
+    }
+
+    /**
+     * Old blocks skip the save rule, so a condition can name a tag that does
+     * not exist. "any" ignores it. "all" and "none" match nobody.
+     */
+    public function test_a_missing_tag_fails_closed_in_each_mode(): void
+    {
+        $vip = Tag::factory()->for($this->user)->create(['name' => 'vip']);
+        $member = Contact::factory()->for($this->user)->create();
+        $member->tags()->attach($vip);
+        $other = Contact::factory()->for($this->user)->create();
+
+        $this->assertMatches([$member], [self::filter('tags', 'any', ['vip', 'ghost'])], [$member, $other]);
+        $this->assertMatches([], [self::filter('tags', 'any', ['ghost'])], [$member, $other]);
+        $this->assertMatches([], [self::filter('tags', 'all', ['vip', 'ghost'])], [$member, $other]);
+        $this->assertMatches([], [self::filter('tags', 'none', ['ghost'])], [$member, $other]);
+    }
+
+    public function test_mode_none_keeps_contacts_with_no_tag(): void
+    {
+        $vip = Tag::factory()->for($this->user)->create(['name' => 'vip']);
+        $member = Contact::factory()->for($this->user)->create();
+        $member->tags()->attach($vip);
+        $noTags = Contact::factory()->for($this->user)->create();
+
+        $this->assertMatches([$noTags], [self::filter('tags', 'none', ['vip'])], [$member, $noTags]);
+    }
+
+    public function test_a_missing_a_foreign_and_an_archived_segment_match_nobody(): void
+    {
+        $contact = Contact::factory()->for($this->user)->create();
+        $everyone = [['connector' => 'and', 'category' => 'date', 'operator' => 'in_last', 'values' => ['days' => 30]]];
+        $foreign = Segment::factory()->create(['filters' => $everyone]);
+        $archived = Segment::factory()->create(['client_id' => $this->user->client_id, 'filters' => $everyone, 'archived_at' => now()]);
+        $active = Segment::factory()->create(['client_id' => $this->user->client_id, 'filters' => $everyone]);
+
+        $this->assertMatches([$contact], ['segment_id' => $active->id], [$contact]);
+
+        foreach ([$foreign->id, $archived->id, $active->id + 100] as $segmentId) {
+            $this->assertMatches([], ['segment_id' => $segmentId], [$contact]);
+        }
+    }
+
+    public function test_a_foreign_list_and_topic_match_nobody(): void
+    {
+        $otherUser = User::factory()->create();
+        $foreignList = MailList::factory()->for($otherUser)->create(['opt_in_enabled' => false]);
+        $foreignTopic = Topic::factory()->for($otherUser)->create();
+        $contact = Contact::factory()->for($this->user)->create();
+
+        $this->assertMatches([], [self::filter('lists', 'any', [$foreignList->id])], [$contact]);
+        $this->assertMatches([], [self::filter('lists', 'none', [$foreignList->id])], [$contact]);
+        $this->assertMatches([], [self::filter('topics', 'none', [$foreignTopic->id])], [$contact]);
+    }
+
+    /**
+     * Old blocks skip the save rule. A filter value of any JSON type gives
+     * no error, and a filter with no usable value matches nobody.
+     */
+    public function test_values_of_any_type_give_no_error_and_an_empty_filter_matches_nobody(): void
+    {
+        Exceptions::fake();
+        Tag::factory()->for($this->user)->create(['name' => 'vip']);
+        $contact = Contact::factory()->for($this->user)->create(['extra_attributes' => ['plan' => 'pro']]);
+        $long = str_repeat('x', 4096);
+
+        foreach ([
+            [self::filter('tags', 'any', [])],
+            [self::filter('tags', 'any', [['vip'], 5, null, true, $long])],
+            [self::filter('lists', 'any', ['abc', [1], null, false])],
+            [self::filter('topics', 'all', [1.5, $long])],
+            [self::filter('attributes', 'any', [])],
+            [self::filter('attributes', 'all', [['key' => ['plan'], 'value' => 'pro'], 7, null])],
+            [self::filter('attributes', 'any', [['key' => 'plan', 'operator' => 'equals', 'value' => ['pro']]])],
+            [self::filter('attributes', 'any', [['key' => 'plan', 'operator' => 'contains', 'value' => $long]])],
+        ] as $condition) {
+            $this->assertMatches([], $condition, [$contact]);
+        }
+
+        Exceptions::assertNothingReported();
+
+        // A 10 KB value does not pass the condition check, so compile hides
+        // the section and the evaluator never reads it.
+        $tooLong = self::section([self::filter('tags', 'any', [str_repeat('x', 10240)])]);
+        $this->assertNull(ContentConditions::parse($tooLong)['sections'][0]['key']);
+        $this->assertSame([$contact->id => []], app(ContentConditionEvaluator::class)->forContacts($this->message($tooLong), new Collection([$contact])));
+    }
+
+    public function test_a_query_error_hides_the_section_and_is_reported(): void
+    {
+        Exceptions::fake();
+        $filters = Mockery::mock(ContactFilterService::class);
+        $filters->shouldReceive('applyFiltersToQuery')->andThrow(new RuntimeException('database gone'));
+        $this->app->instance(ContactFilterService::class, $filters);
+        $contact = Contact::factory()->for($this->user)->create();
+
+        $this->assertMatches([], [self::filter('attributes', 'all', [['key' => 'plan', 'operator' => 'is_not_set']])], [$contact]);
+
+        Exceptions::assertReported(RuntimeException::class);
+    }
+
+    public function test_two_teammates_of_one_client_get_the_same_result(): void
+    {
+        $teammate = User::factory()->create(['client_id' => $this->user->client_id]);
+        $vip = Tag::factory()->for($this->user)->create(['name' => 'vip']);
+        $member = Contact::factory()->for($teammate)->create();
+        $member->tags()->attach($vip);
+        $other = Contact::factory()->for($this->user)->create();
+        $condition = [self::filter('tags', 'any', ['vip'])];
+
+        $this->actingAs($this->user);
+        $first = $this->resultFor($condition, [$member, $other]);
+        $this->actingAs($teammate);
+        $second = $this->resultFor($condition, [$member, $other]);
+
+        $this->assertSame($first, $second);
+        $this->assertSame([$member->id => [self::key($condition) => true], $other->id => [self::key($condition) => false]], $first);
+    }
+
+    public function test_two_clients_with_the_same_tag_name_never_cross_match(): void
+    {
+        $otherUser = User::factory()->create();
+        $otherVip = Tag::factory()->for($otherUser)->create(['name' => 'vip']);
+        $foreignMember = Contact::factory()->for($otherUser)->create();
+        $foreignMember->tags()->attach($otherVip);
+        Tag::factory()->for($this->user)->create(['name' => 'vip']);
+        $ownContact = Contact::factory()->for($this->user)->create();
+        $ownContact->tags()->attach($otherVip);
+
+        $this->assertMatches([], [self::filter('tags', 'any', ['vip'])], [$ownContact, $foreignMember]);
+    }
+
+    /**
+     * @param  list<Contact>  $expected
+     * @param  array<array-key, mixed>  $condition
+     * @param  list<Contact>  $contacts
+     */
+    private function assertMatches(array $expected, array $condition, array $contacts): void
+    {
+        $matched = array_keys(array_filter(
+            $this->resultFor($condition, $contacts),
+            fn (array $row): bool => $row[self::key($condition)],
+        ));
+
+        $this->assertSame(array_map(fn (Contact $contact): int => $contact->id, $expected), $matched, (string) json_encode($condition));
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $condition
+     * @param  list<Contact>  $contacts
+     * @return array<int, array<string, bool>>
+     */
+    private function resultFor(array $condition, array $contacts): array
+    {
+        return app(ContentConditionEvaluator::class)->forContacts($this->message(self::section($condition)), new Collection($contacts));
+    }
+
+    /**
+     * @param  Collection<int, Contact>  $contacts
+     * @return array{array<int, array<string, bool>>, int}
+     */
+    private function evaluate(Message $message, Collection $contacts): array
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $result = app(ContentConditionEvaluator::class)->forContacts($message, $contacts);
+        $queries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        return [$result, $queries];
+    }
+
+    private function message(string $html): Message
+    {
+        $newsletter = Newsletter::factory()->for($this->user)->create();
+        $newsletter->message()->update(['html_content' => $html]);
+
+        return $newsletter->message()->firstOrFail();
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private static function filter(string $category, string $mode, array $values): array
+    {
+        return ['connector' => 'and', 'category' => $category, 'mode' => $mode, 'values' => $values];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $condition
+     */
+    private static function section(array $condition): string
+    {
+        return '<div data-bm-condition="'.htmlspecialchars((string) json_encode($condition), ENT_QUOTES).'"><p>Hidden text</p></div>';
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $condition
+     */
+    private static function key(array $condition): string
+    {
+        return (string) ContentConditions::parse(self::section($condition))['sections'][0]['key'];
+    }
+}
