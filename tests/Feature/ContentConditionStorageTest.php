@@ -313,6 +313,25 @@ class ContentConditionStorageTest extends TestCase
     }
 
     /**
+     * T-057: the history page shows the stored message HTML with every
+     * section, and the stored results next to it. It hides no section.
+     */
+    public function test_the_history_page_shows_the_stored_message_html_and_the_stored_results(): void
+    {
+        $newsletter = $this->newsletter('<p>Hi {{ name }}</p>'.self::section(self::tags('vip'), 'VIP code'));
+        $bob = $this->contact('Bob');
+        $this->runChunk($newsletter, $newsletter->message, $bob);
+        $storedHtml = $newsletter->message->fresh()?->html_content;
+
+        $this->assertStringContainsString('VIP code', (string) $storedHtml);
+        $this->actingAs($this->user)->get(route('contact-mails.show', $this->mailOf($bob)))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('contact-mails/Show')
+                ->where('mail.html_content', $storedHtml)
+                ->where('mail.template_data.bm_condition', [self::key(self::tags('vip')) => false]));
+    }
+
+    /**
      * T-035: a row with no stored results, an old shape or no template data
      * shows every section hidden and gives no error.
      */
