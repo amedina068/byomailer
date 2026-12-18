@@ -8,8 +8,10 @@ use App\Http\Controllers\Concerns\SyncsProjectAssignments;
 use App\Http\Requests\StoreVisualAutomationRequest;
 use App\Http\Resources\TopicResource;
 use App\Http\Resources\VisualAutomationResource;
+use App\Models\ContactAttribute;
 use App\Models\MailList;
 use App\Models\Project;
+use App\Models\Segment;
 use App\Models\Sequence;
 use App\Models\Tag;
 use App\Models\Topic;
@@ -155,6 +157,33 @@ class VisualAutomationController extends Controller
                 'name' => $automation->name,
                 'status' => $automation->status,
             ])->all(),
+            ...$this->conditionCatalogs(),
+        ];
+    }
+
+    /**
+     * The segments and the attribute names for the segment and attribute
+     * conditions. An archived segment stays in the list, so a condition
+     * that uses it still shows its name.
+     *
+     * @return array{
+     *     segments: array<int, array{id: int, name: string, status: string}>,
+     *     attributes: array<int, string>
+     * }
+     */
+    private function conditionCatalogs(): array
+    {
+        return [
+            'segments' => Segment::query()
+                ->orderBy('name')
+                ->get(['id', 'name', 'archived_at'])
+                ->map(fn (Segment $segment): array => [
+                    'id' => $segment->id,
+                    'name' => $segment->name,
+                    'status' => $segment->isArchived() ? 'archived' : 'active',
+                ])
+                ->all(),
+            'attributes' => ContactAttribute::query()->orderBy('name')->pluck('name')->all(),
         ];
     }
 }
