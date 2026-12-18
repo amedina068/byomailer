@@ -13,6 +13,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useCloseOnBack } from '@/composables/useCloseOnBack';
 
 interface GalleryImage {
     uuid: string;
@@ -29,6 +30,12 @@ const emit = defineEmits<{
     'update:isOpen': [value: boolean];
     select: [url: string, alt: string];
 }>();
+
+// The browser Back button closes the dialog and keeps the page.
+useCloseOnBack(
+    () => props.isOpen,
+    () => emit('update:isOpen', false),
+);
 
 const images = ref<GalleryImage[]>([]);
 const loading = ref(false);
@@ -169,10 +176,7 @@ const handleUpload = async (event: Event): Promise<void> => {
                 </Button>
             </div>
 
-            <div
-                v-if="loading"
-                class="grid grid-cols-3 gap-3 sm:grid-cols-4"
-            >
+            <div v-if="loading" class="grid grid-cols-3 gap-3 sm:grid-cols-4">
                 <div
                     v-for="i in 8"
                     :key="i"
@@ -180,10 +184,7 @@ const handleUpload = async (event: Event): Promise<void> => {
                 />
             </div>
 
-            <div
-                v-else-if="images.length > 0"
-                class="max-h-96 overflow-y-auto"
-            >
+            <div v-else-if="images.length > 0" class="max-h-96 overflow-y-auto">
                 <div class="grid grid-cols-3 gap-3 sm:grid-cols-4">
                     <button
                         v-for="image in images"

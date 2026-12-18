@@ -19,6 +19,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useCloseOnBack } from '@/composables/useCloseOnBack';
 import { useConditionOptions } from '@/composables/useConditionOptions';
 import {
     defaultConditionFilter,
@@ -43,6 +44,12 @@ const emit = defineEmits<{
     'update:open': [open: boolean];
     apply: [value: ConditionValue];
 }>();
+
+// The browser Back button closes the dialog and keeps the page.
+useCloseOnBack(
+    () => props.open,
+    () => emit('update:open', false),
+);
 
 type OptionKey = Exclude<keyof ConditionOptions, 'truncated'>;
 

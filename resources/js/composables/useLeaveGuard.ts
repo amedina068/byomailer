@@ -1,6 +1,8 @@
 import { router } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
+import { onPageBack } from '@/composables/useCloseOnBack';
+
 const OPEN_DIALOG =
     '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
 
@@ -14,7 +16,9 @@ const withoutHash = (href: string): string => href.split('#')[0];
  * - the browser Back and Forward buttons,
  * - a reload or a closed tab (the browser shows its own prompt).
  *
- * When a dialog is open, Back closes the dialog and the page stays.
+ * When a dialog is open, Back closes the dialog and the page stays. A dialog
+ * with `useCloseOnBack` has its own history entry, so this also works when the
+ * previous entry is a different document. This guard closes the other dialogs.
  */
 export function useLeaveGuard(isDirty: () => boolean) {
     const pendingLeave = ref<(() => void) | null>(null);
@@ -89,27 +93,25 @@ export function useLeaveGuard(isDirty: () => boolean) {
         return false;
     };
 
-    const onPopstate = (event: PopStateEvent): void => {
+    /** Returns true when it keeps the page. Then Inertia does not swap it. */
+    const onPopstate = (event: PopStateEvent): boolean => {
         if (allowNextPopstate) {
             allowNextPopstate = false;
 
-            return;
+            return false;
         }
 
         // A change of the hash only does not leave the page.
         if (event.state === null) {
-            return;
+            return false;
         }
 
         const dialogOpen = document.querySelector(OPEN_DIALOG) !== null;
 
         if (!dialogOpen && !isDirty()) {
-            return;
+            return false;
         }
 
-        // Inertia listens to popstate on window too. A capture listener runs
-        // first, so this stops Inertia before it swaps the page.
-        event.stopImmediatePropagation();
         window.history.pushState(entry.state, '', entry.url);
 
         if (dialogOpen) {
@@ -117,13 +119,15 @@ export function useLeaveGuard(isDirty: () => boolean) {
                 new KeyboardEvent('keydown', { key: 'Escape' }),
             );
 
-            return;
+            return true;
         }
 
         pendingLeave.value = () => {
             allowNextPopstate = true;
             window.history.back();
         };
+
+        return true;
     };
 
     const onBeforeUnload = (event: BeforeUnloadEvent): void => {
@@ -137,19 +141,21 @@ export function useLeaveGuard(isDirty: () => boolean) {
 
     let removeBefore = (): void => {};
     let removeNavigate = (): void => {};
+    let removePopstate = (): void => {};
 
     onMounted(() => {
         rememberEntry();
         removeBefore = router.on('before', onBefore);
         removeNavigate = router.on('navigate', rememberEntry);
-        window.addEventListener('popstate', onPopstate, { capture: true });
+        // The listener runs before Inertia swaps the page.
+        removePopstate = onPageBack(onPopstate);
         window.addEventListener('beforeunload', onBeforeUnload);
     });
 
     onBeforeUnmount(() => {
         removeBefore();
         removeNavigate();
-        window.removeEventListener('popstate', onPopstate, { capture: true });
+        removePopstate();
         window.removeEventListener('beforeunload', onBeforeUnload);
     });
 
