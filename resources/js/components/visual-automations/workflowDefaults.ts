@@ -20,9 +20,11 @@ export interface Catalogs {
     sequences: SelectOption[];
     /** The other visual automations of the account. */
     automations?: SelectOption[];
+    segments?: SelectOption[];
 }
 
-export type TargetKind = 'list' | 'tag' | 'topic' | 'sequence' | 'automation';
+export type TargetKind =
+    'list' | 'tag' | 'topic' | 'sequence' | 'automation' | 'segment';
 
 /** The kind of target that a trigger, action or condition type needs. */
 export function targetKind(type: string): TargetKind | null {
@@ -50,9 +52,14 @@ export function targetKind(type: string): TargetKind | null {
         case 'in_sequence':
         case 'not_in_sequence':
         case 'remove_from_sequence':
+        case 'opened_email':
+        case 'clicked_email':
             return 'sequence';
         case 'start_automation':
             return 'automation';
+        case 'in_segment':
+        case 'not_in_segment':
+            return 'segment';
         default:
             return null;
     }
@@ -64,6 +71,7 @@ const CATALOG_OF: Record<TargetKind, keyof Catalogs> = {
     topic: 'topics',
     sequence: 'sequences',
     automation: 'automations',
+    segment: 'segments',
 };
 
 /** The catalog of the targets of each trigger, action or condition type. */

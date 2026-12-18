@@ -27,7 +27,13 @@ export type ConditionBranchType =
     | 'subscribed_to_topic'
     | 'not_subscribed_to_topic'
     | 'in_sequence'
-    | 'not_in_sequence';
+    | 'not_in_sequence'
+    | 'opened_email'
+    | 'clicked_email'
+    | 'attribute'
+    | 'in_segment'
+    | 'not_in_segment'
+    | 'random_split';
 
 export type WorkflowNodeType = 'trigger' | 'action' | 'delay' | 'condition';
 
@@ -79,4 +85,10 @@ export const CONDITION_LABELS: Record<ConditionBranchType, string> = {
     not_subscribed_to_topic: 'Not subscribed to topic',
     in_sequence: 'In sequence',
     not_in_sequence: 'Not in sequence',
+    opened_email: 'Opened an email',
+    clicked_email: 'Clicked an email',
+    attribute: 'Attribute matches',
+    in_segment: 'In segment',
+    not_in_segment: 'Not in segment',
+    random_split: 'Random split',
 };

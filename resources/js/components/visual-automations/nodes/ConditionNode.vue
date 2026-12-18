@@ -5,6 +5,13 @@ import { Handle, Position } from '@vue-flow/core';
 import { computed, inject } from 'vue';
 
 import { builderKey } from '../builderContext';
+import {
+    branchLabel,
+    conditionFieldDefaults,
+    conditionValueIsOptional,
+    isEngagement,
+} from '../conditionRules';
+import ConditionFields from '../parts/ConditionFields.vue';
 import NodeCard from '../parts/NodeCard.vue';
 import NodeTargetField from '../parts/NodeTargetField.vue';
 import {
@@ -18,6 +25,11 @@ const props = defineProps<
     NodeProps<{
         condition_type?: ConditionBranchType;
         value?: number | null;
+        days?: number;
+        percent?: number;
+        attribute_key?: string;
+        operator?: string;
+        attribute_value?: string;
         contactCount?: number;
         errors?: string[];
     }>
@@ -30,6 +42,7 @@ const catalogs = () => ({
     tags: builder.tags,
     topics: builder.topics ?? [],
     sequences: builder.sequences,
+    segments: builder.segments ?? [],
 });
 
 // All types show, also with no tag, list, topic or sequence. The target
@@ -42,6 +55,9 @@ const conditionType = computed<ConditionBranchType>(
 
 const optionLabel = (option: SelectOption): string => {
     const topicLike = option as SelectOption & { list_name?: string | null };
+    if (option.status === 'archived') {
+        return `${option.name} (archived)`;
+    }
     return topicLike.list_name
         ? `${option.name} (${topicLike.list_name})`
         : option.name;
@@ -51,13 +67,18 @@ const setConditionType = (event: Event) => {
     const value = (event.target as HTMLSelectElement)
         .value as ConditionBranchType;
     builder.updateNodeData(props.id, {
+        ...conditionFieldDefaults(value),
         condition_type: value,
-        value: firstValueFor(value, catalogs()),
+        value: conditionValueIsOptional(value)
+            ? null
+            : firstValueFor(value, catalogs()),
     });
 };
 
 const setConditionValue = (value: number | null) =>
     builder.updateNodeData(props.id, { value });
+
+const engagement = computed(() => isEngagement(conditionType.value));
 </script>
 
 <template>
@@ -116,17 +137,22 @@ const setConditionValue = (value: number | null) =>
             </select>
         </div>
 
+        <ConditionFields :node-id="id" :data="data" />
+
         <NodeTargetField
             :node-id="id"
             :type="conditionType"
             :value="data.value"
             :option-label="optionLabel"
+            :allow-any="engagement"
+            :field-label="engagement ? 'From sequence' : undefined"
+            any-label="Any email"
             @change="setConditionValue"
         />
 
         <div class="mt-4 flex items-center justify-between text-xs font-medium">
-            <span class="text-emerald-500">Yes</span>
-            <span class="text-red-400">No</span>
+            <span class="text-emerald-500">{{ branchLabel(data, 'yes') }}</span>
+            <span class="text-red-400">{{ branchLabel(data, 'no') }}</span>
         </div>
     </NodeCard>
 </template>
