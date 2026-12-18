@@ -36,6 +36,7 @@ class AudienceUsage
         'lists' => ['contact_added_to_list', 'removed_from_list', 'add_list', 'remove_list', 'in_list', 'not_in_list'],
         'topics' => ['subscribed_to_topic', 'not_subscribed_to_topic'],
         'tags' => ['tag_added', 'removed_tag', 'add_tag', 'remove_tag', 'has_tag', 'not_has_tag'],
+        'visual_automations' => ['start_automation'],
     ];
 
     /**
@@ -76,6 +77,28 @@ class AudienceUsage
             'sequences' => [],
             'segments' => [],
             ...self::automationUsage(['tags' => [$tag->id]]),
+        ];
+    }
+
+    /**
+     * Find the other visual automations whose start_automation action
+     * enrolls contacts in this automation.
+     *
+     * @return Usage
+     */
+    public static function ofVisualAutomation(VisualAutomation $automation): array
+    {
+        $usage = self::automationUsage(['visual_automations' => [$automation->id]]);
+
+        return [
+            'newsletters' => [],
+            'sequences' => [],
+            'segments' => [],
+            'automations' => [],
+            'visual_automations' => array_values(array_filter(
+                $usage['visual_automations'],
+                fn (array $item): bool => $item['id'] !== $automation->id,
+            )),
         ];
     }
 

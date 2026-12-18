@@ -6,6 +6,8 @@ use App\Models\MailList;
 use App\Models\Sequence;
 use App\Models\Tag;
 use App\Models\Topic;
+use App\Models\VisualAutomation;
+use App\Services\SsrfGuard;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
@@ -47,6 +49,8 @@ class VisualAutomationWorkflowValidator
         'add_tag', 'remove_tag',
         'add_list', 'remove_list',
         'add_sequence', 'unsubscribe_contact',
+        'webhook', 'set_attribute', 'remove_from_sequence',
+        'exit_automation', 'start_automation',
     ];
 
     public const CONDITION_TYPES = [
@@ -72,7 +76,8 @@ class VisualAutomationWorkflowValidator
         'tag' => ['add_tag', 'remove_tag', 'has_tag', 'not_has_tag', 'tag_added', 'removed_tag'],
         'list' => ['add_list', 'remove_list', 'in_list', 'not_in_list', 'contact_added_to_list', 'removed_from_list'],
         'topic' => ['subscribed_to_topic', 'not_subscribed_to_topic'],
-        'sequence' => ['add_sequence', 'in_sequence', 'not_in_sequence', 'added_to_sequence', 'sequence_finished'],
+        'sequence' => ['add_sequence', 'in_sequence', 'not_in_sequence', 'added_to_sequence', 'sequence_finished', 'remove_from_sequence'],
+        'automation' => ['start_automation'],
     ];
 
     /**
@@ -83,7 +88,20 @@ class VisualAutomationWorkflowValidator
         'list' => MailList::class,
         'topic' => Topic::class,
         'sequence' => Sequence::class,
+        'automation' => VisualAutomation::class,
     ];
+
+    /**
+     * The attribute names that a set_attribute action cannot use. They are
+     * columns of the contact, not custom attributes.
+     */
+    public const RESERVED_ATTRIBUTE_KEYS = ['name', 'email'];
+
+    public const MAX_URL_LENGTH = 2048;
+
+    public const SELF_START_MESSAGE = 'An automation cannot start itself. Select another automation.';
+
+    public function __construct(private readonly SsrfGuard $ssrfGuard) {}
 
     /**
      * @return array<string, array<mixed>>
@@ -107,6 +125,9 @@ class VisualAutomationWorkflowValidator
             'workflow.nodes.*.data.value' => ['nullable', 'integer'],
             'workflow.nodes.*.data.duration' => ['nullable', 'integer', 'min:1'],
             'workflow.nodes.*.data.unit' => ['nullable', 'string', Rule::in(array_keys(self::MAX_DELAY))],
+            'workflow.nodes.*.data.url' => ['nullable', 'string', 'max:'.self::MAX_URL_LENGTH],
+            'workflow.nodes.*.data.attribute_key' => ['nullable', 'string', 'max:255'],
+            'workflow.nodes.*.data.attribute_value' => ['nullable', 'string', 'max:255'],
             'workflow.edges' => ['present', 'array', 'max:'.self::MAX_EDGES],
             'workflow.edges.*.id' => ['required', 'string', 'max:255', 'distinct'],
             'workflow.edges.*.source' => ['required', 'string', 'max:255'],
@@ -179,7 +200,7 @@ class VisualAutomationWorkflowValidator
      * first. A workflow whose nodes or edges are not lists has errors from
      * the field rules already, so this check stops.
      */
-    public function validate(Validator $validator, mixed $workflow, int $clientId): void
+    public function validate(Validator $validator, mixed $workflow, int $clientId, ?int $automationId = null): void
     {
         $nodes = self::arrays(data_get($workflow, 'nodes'));
         $edges = self::arrays(data_get($workflow, 'edges'));
@@ -191,6 +212,7 @@ class VisualAutomationWorkflowValidator
         $this->validateTrigger($validator, $nodes);
         $this->validateEdges($validator, $nodes, $edges);
         $this->validateNodeData($validator, $nodes);
+        $this->validateActionSettings($validator, $nodes, $automationId);
         $this->validateReferences($validator, $nodes, $clientId);
     }
 
@@ -336,7 +358,8 @@ class VisualAutomationWorkflowValidator
             $record = $this->recordOf(self::kindOf($node));
 
             if ($record !== null && $type !== 'trigger' && data_get($node, 'data.value') === null) {
-                $validator->errors()->add("workflow.nodes.{$index}.data.value", "A step has no {$record}. Select a {$record} in each step, or create one first.");
+                $article = $record === 'automation' ? 'an' : 'a';
+                $validator->errors()->add("workflow.nodes.{$index}.data.value", "A step has no {$record}. Select {$article} {$record} in each step, or create one first.");
             }
 
             $unit = data_get($node, 'data.unit') ?? 'days';
@@ -350,7 +373,70 @@ class VisualAutomationWorkflowValidator
     }
 
     /**
-     * Each tag, list, topic and sequence of the workflow must exist in the account.
+     * The settings of the actions that have no record: the address of a
+     * webhook and the attribute of a set_attribute action. A
+     * start_automation action cannot start its own automation.
+     *
+     * @param  array<int|string, array<mixed>>  $nodes
+     */
+    private function validateActionSettings(Validator $validator, array $nodes, ?int $automationId): void
+    {
+        foreach ($nodes as $index => $node) {
+            $prefix = "workflow.nodes.{$index}.data";
+
+            match (self::kindOf($node)) {
+                'webhook' => $this->validateWebhookUrl($validator, $prefix, data_get($node, 'data.url')),
+                'set_attribute' => $this->validateAttribute($validator, $prefix, data_get($node, 'data.attribute_key'), data_get($node, 'data.attribute_value')),
+                'start_automation' => $this->validateStartTarget($validator, $prefix, data_get($node, 'data.value'), $automationId),
+                default => null,
+            };
+        }
+    }
+
+    /**
+     * The address must be https and must resolve to a public IP. The
+     * delivery checks the address again, because DNS can change.
+     */
+    private function validateWebhookUrl(Validator $validator, string $prefix, mixed $url): void
+    {
+        if (! is_string($url) || $url === '') {
+            $validator->errors()->add("{$prefix}.url", 'Enter the https address of the webhook.');
+        } elseif (strlen($url) <= self::MAX_URL_LENGTH && ! $this->ssrfGuard->isSafe($url)) {
+            $validator->errors()->add("{$prefix}.url", 'The webhook address must be a public https address. Private, local and cloud metadata addresses are not allowed.');
+        }
+    }
+
+    /**
+     * The same name and value rules as the custom attributes of a contact.
+     * The field rules check the type and the length.
+     */
+    private function validateAttribute(Validator $validator, string $prefix, mixed $key, mixed $value): void
+    {
+        $name = is_string($key) ? trim($key) : '';
+
+        if ($name === '') {
+            $validator->errors()->add("{$prefix}.attribute_key", 'Enter the name of the attribute.');
+        } elseif (in_array(mb_strtolower($name), self::RESERVED_ATTRIBUTE_KEYS, true)) {
+            $validator->errors()->add("{$prefix}.attribute_key", "The attribute name \"{$name}\" is reserved. Use another name.");
+        }
+
+        if ($value === null || $value === '') {
+            $validator->errors()->add("{$prefix}.attribute_value", 'Enter the value of the attribute.');
+        }
+    }
+
+    /**
+     * A new automation has no id yet, so it cannot point to itself.
+     */
+    private function validateStartTarget(Validator $validator, string $prefix, mixed $targetId, ?int $automationId): void
+    {
+        if ($automationId !== null && is_numeric($targetId) && (int) $targetId === $automationId) {
+            $validator->errors()->add("{$prefix}.value", self::SELF_START_MESSAGE);
+        }
+    }
+
+    /**
+     * Each tag, list, topic, sequence and automation of the workflow must exist in the account.
      *
      * @param  array<int|string, array<mixed>>  $nodes
      */

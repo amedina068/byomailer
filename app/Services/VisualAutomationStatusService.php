@@ -52,7 +52,7 @@ class VisualAutomationStatusService
             VisualAutomationWorkflowValidator::messages(),
         );
 
-        $validator->after(fn (Validator $validator) => $this->workflowValidator->validate($validator, $workflow, $automation->client_id));
+        $validator->after(fn (Validator $validator) => $this->workflowValidator->validate($validator, $workflow, $automation->client_id, $automation->id));
 
         $problems = $this->describeProblems($validator->errors(), $workflow);
 

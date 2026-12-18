@@ -204,12 +204,13 @@ class SequenceStepScheduler
      * sequence. The pending mails stay as `skipped` rows, so the dashboard
      * shows them, and the contact finishes the sequence. The finish runs the
      * "sequence finished" automations, for example the removal of a tag that
-     * the "added to sequence" automations added.
+     * the "added to sequence" automations added. The reason goes on each
+     * skipped mail.
      */
-    public function exitSequence(Contact $contact, Sequence $sequence): void
+    public function exitSequence(Contact $contact, Sequence $sequence, string $reason = self::FILTER_EXIT_REASON): void
     {
-        DB::transaction(function () use ($contact, $sequence): void {
-            $this->cancelPendingSequenceMails($contact, $sequence->id);
+        DB::transaction(function () use ($contact, $sequence, $reason): void {
+            $this->cancelPendingSequenceMails($contact, $sequence->id, $reason);
             $this->completeSequence($contact, $sequence);
         });
     }
@@ -232,7 +233,7 @@ class SequenceStepScheduler
         ContactSequenceFinished::dispatch($contact, $sequence);
     }
 
-    public function cancelPendingSequenceMails(Contact $contact, int $sequenceId): void
+    public function cancelPendingSequenceMails(Contact $contact, int $sequenceId, string $reason = self::FILTER_EXIT_REASON): void
     {
         $stepIds = SequenceStep::query()
             ->where('sequence_id', $sequenceId)
@@ -246,7 +247,7 @@ class SequenceStepScheduler
             ->whereNull('sent_at')
             ->update([
                 'status' => 'skipped',
-                'failure_reason' => self::FILTER_EXIT_REASON,
+                'failure_reason' => $reason,
                 'reserved_at' => null,
                 'updated_at' => now(),
             ]);
@@ -257,6 +258,12 @@ class SequenceStepScheduler
      * sequence when it stopped matching the sequence filters.
      */
     public const FILTER_EXIT_REASON = 'sequence_filter_mismatch';
+
+    /**
+     * The reason on a mail that was skipped because a visual automation
+     * removed the contact from the sequence.
+     */
+    public const AUTOMATION_EXIT_REASON = 'removed_by_automation';
 
     public const DELAY_IN_HOURS_SQL = "CASE WHEN delay_type = '".DelayUnit::Hours->value."' THEN delay_days ELSE delay_days * 24 END";
 
