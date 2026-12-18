@@ -26,6 +26,10 @@ class VisualAutomationConditionRules
     public const MAX_ATTRIBUTE_VALUE = 1000;
 
     /**
+     * The field rules of `attribute_key` and `attribute_value` are in
+     * VisualAutomationWorkflowValidator, because the set_attribute action
+     * uses the same fields.
+     *
      * @return array<string, array<mixed>>
      */
     public static function rules(): array
@@ -35,9 +39,7 @@ class VisualAutomationConditionRules
         return [
             'workflow.nodes.*.data.days' => ['nullable', 'integer', 'min:1', "max:{$maxDays}"],
             'workflow.nodes.*.data.percent' => ['nullable', 'integer', 'min:'.VisualAutomationSplit::MIN_PERCENT, 'max:'.VisualAutomationSplit::MAX_PERCENT],
-            'workflow.nodes.*.data.attribute_key' => ['nullable', 'string', 'max:255'],
             'workflow.nodes.*.data.operator' => ['nullable', 'string', 'max:50'],
-            'workflow.nodes.*.data.attribute_value' => ['nullable', 'string', 'max:'.self::MAX_ATTRIBUTE_VALUE],
         ];
     }
 
