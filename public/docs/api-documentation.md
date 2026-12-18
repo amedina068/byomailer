@@ -33,6 +33,16 @@ Authorization: Bearer your-api-token-here
 
 Use `https://byomailer.example/api/v1` as the base URL for all API requests.
 
+### Request Body
+
+Send a request body as JSON with the header `Content-Type: application/json`. If the body is not valid JSON, the API answers `400 Bad Request` and does not run the request:
+
+```json
+{
+  "message": "The request body is not valid JSON. Correct the JSON and send the request again."
+}
+```
+
 ## Contacts
 
 ### GET `/api/v1/contacts`
@@ -59,7 +69,7 @@ Query Parameters
 | topics[]              | int[]     | Filter to contacts subscribed to any of the given topic IDs.     |
 | search                | string    | Partial match on `name` or `email`.                              |
 | include_unsubscribed  | bool      | When `true`, include unsubscribed contacts. Default `false`.     |
-| per_page              | int       | Results per page (default 25, max 100).                          |
+| per_page              | int       | Results per page, from 1 to 100 (default 25).                    |
 | cursor                | string    | Cursor for the next/previous page (see Pagination section). |
 
 **Response – 200**
@@ -784,10 +794,11 @@ Each filter object has the following fields:
 
 ### Pagination
 
-All list endpoints use **cursor pagination** (no offset, no total page count). They accept a `per_page` query parameter and a `cursor` for the next/previous page.
+The list endpoints use **cursor pagination** (no offset, no total page count). They accept a `per_page` query parameter and a `cursor` for the next/previous page. The tag, topic and block lists are not paginated. They return all records.
 
-- `per_page` defaults to `25` and is capped at `100`.
+- `per_page` defaults to `25`. It must be an integer from `1` to `100`. Another value gets `422` with an error on `per_page`.
 - The response includes `meta.next_cursor` and `meta.prev_cursor`. Pass either as `?cursor=<value>` to fetch the next/previous page. Cursor is `null` at the end.
+- A `cursor` that the API did not return gets `422` with an error on `cursor`.
 - Cursor pagination is faster than offset pagination at scale and avoids drift when rows are inserted between requests, but it cannot jump to an arbitrary page or report the total row count.
 
 **Example envelope**
@@ -830,7 +841,7 @@ Return newsletters for the authenticated client. Paginated.
 | `status` | string | Filter by persisted status. One of `draft`, `scheduled`, `queued`, `ab_testing`, `sent`, `failed`. |
 | `search` | string | Match newsletter title or message subject (substring, case-insensitive on most engines). |
 | `project` | integer | Only newsletters assigned to the given project ID (see Projects section). |
-| `per_page` | integer | Items per page. Defaults to `25`, capped at `100`. |
+| `per_page` | integer | Items per page, from `1` to `100`. Defaults to `25`. |
 | `cursor` | string | Cursor for the next/previous page (see Pagination section). |
 
 **Response – 200**
@@ -1348,7 +1359,7 @@ Sequences are automated, multi-step email flows. These endpoints are read-only �
 
 List sequences for the authenticated account, cursor-paginated. Live sequences are returned first, then alphabetically by name.
 
-Query parameters: `status` (`draft`, `live`, `paused`. `paused` is the same as `draft`: a paused sequence has the status `draft`), `search` (partial name match), `project` (numeric project ID — only sequences assigned to that project), `per_page` (default 25, max 100), `cursor`.
+Query parameters: `status` (`draft`, `live`, `paused`. `paused` is the same as `draft`: a paused sequence has the status `draft`), `search` (partial name match), `project` (numeric project ID — only sequences assigned to that project), `per_page` (from 1 to 100, default 25), `cursor`.
 
 ```json
 {
@@ -1550,7 +1561,7 @@ Projects are named groupings that organize newsletters, sequences, and automatio
 
 ### GET `/api/v1/projects`
 
-Return all projects for the authenticated client. Cursor-paginated (`per_page` default 25, max 100; `cursor` for next/previous page). Each project includes counts of attached resources.
+Return all projects for the authenticated client. Cursor-paginated (`per_page` from 1 to 100, default 25; `cursor` for next/previous page). Each project includes counts of attached resources.
 
 **Request**
 
@@ -2167,7 +2178,7 @@ Query Parameters
 | status      | string | Filter by status (sent, failed, delivered, etc.)  |
 | operation   | string | Filter by SES operation name                      |
 | recipient   | string | Search by recipient email (partial match)         |
-| per_page    | int    | Results per page (default 25, max 100)            |
+| per_page    | int    | Results per page, from 1 to 100 (default 25)      |
 | cursor      | string | Cursor for the next/previous page (see Pagination section). |
 
 **Response – 200**
