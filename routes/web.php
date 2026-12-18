@@ -85,6 +85,30 @@ use App\Http\Middleware\EnsureUserIsOwner;
 use App\Http\Middleware\SetTenantFromContactMailLink;
 use Illuminate\Support\Facades\Route;
 
+// The dashboard routes take numeric model ids. A non-numeric id, for example
+// `/lists/abc`, gets the 404 page and does not reach an `int` argument of the
+// controller. These patterns also apply to `routes/settings.php`. The names
+// `{user}` and `{contactMail}` are also uuid keys, so the routes that take an
+// id for them call `whereNumber()`.
+Route::pattern('list', '[0-9]+');
+Route::pattern('topic', '[0-9]+');
+Route::pattern('segment', '[0-9]+');
+Route::pattern('contact', '[0-9]+');
+Route::pattern('attribute', '[0-9]+');
+Route::pattern('project', '[0-9]+');
+Route::pattern('starter', '[0-9]+');
+Route::pattern('emailTemplate', '[0-9]+');
+Route::pattern('block', '[0-9]+');
+Route::pattern('newsletter', '[0-9]+');
+Route::pattern('automation', '[0-9]+');
+Route::pattern('visualAutomation', '[0-9]+');
+Route::pattern('sequence', '[0-9]+');
+Route::pattern('sequenceStep', '[0-9]+');
+Route::pattern('contactImport', '[0-9]+');
+Route::pattern('emailIdentity', '[0-9]+');
+Route::pattern('tokenId', '[0-9]+');
+Route::pattern('teamMember', '[0-9]+');
+
 Route::get('/', function () {
     return auth()->check()
         ? redirect()->route('dashboard')
@@ -374,6 +398,7 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'verified', EnforceAccessL
         ->name('sequences.steps.test-mail');
 
     Route::get('contact-mails/{contactMail}', [ContactMailController::class, 'show'])
+        ->whereNumber('contactMail')
         ->name('contact-mails.show');
 
     Route::get('contact-imports/{contactImport}/status', ContactImportStatusController::class)
@@ -389,8 +414,8 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'verified', EnforceAccessL
 Route::middleware([EnsureUserIsOwner::class])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', fn () => redirect('/admin/users'))->name('index');
     Route::get('users', [AdminUserController::class, 'index'])->name('users.index');
-    Route::post('users/{user}/deactivation', [UserDeactivationController::class, 'store'])->name('users.deactivation.store');
-    Route::delete('users/{user}/deactivation', [UserDeactivationController::class, 'destroy'])->name('users.deactivation.destroy');
+    Route::post('users/{user}/deactivation', [UserDeactivationController::class, 'store'])->whereNumber('user')->name('users.deactivation.store');
+    Route::delete('users/{user}/deactivation', [UserDeactivationController::class, 'destroy'])->whereNumber('user')->name('users.deactivation.destroy');
     Route::get('settings', [AdminSettingsController::class, 'edit'])->name('settings.edit');
     Route::put('settings', [AdminSettingsController::class, 'update'])->name('settings.update');
 });
