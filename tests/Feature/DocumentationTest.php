@@ -25,8 +25,9 @@ class DocumentationTest extends TestCase
         $content = json_decode($response->streamedContent(), true);
         $this->assertArrayHasKey('info', $content);
         $this->assertArrayHasKey('item', $content);
-        $this->assertCount(12, $content['item']);
+        $this->assertCount(13, $content['item']);
         $this->assertContains('Projects', array_column($content['item'], 'name'));
+        $this->assertContains('Visual Automations', array_column($content['item'], 'name'));
     }
 
     public function test_release_notes_page_redirects_permanently_to_the_docs_site(): void
