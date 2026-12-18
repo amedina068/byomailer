@@ -71,7 +71,20 @@ listenForBack();
 
 let mounted: { unmount: () => void } | null = null;
 
-const mountWizard = (initialStep: 'content' | 'schedule') => {
+const savedDraft = {
+    id: 5,
+    title: 'April update',
+    status: 'draft',
+    subject: 'Hello',
+    html_content: '<p>Hi</p>',
+    email_identity_id: 3,
+    filters: [],
+};
+
+const mountWizard = (
+    initialStep: 'content' | 'schedule',
+    draftNewsletter: typeof savedDraft = savedDraft,
+) => {
     const wrapper = mount(Create, {
         attachTo: document.body,
         props: {
@@ -81,15 +94,7 @@ const mountWizard = (initialStep: 'content' | 'schedule') => {
             tags: [],
             contactAttributes: [],
             initialStep,
-            draftNewsletter: {
-                id: 5,
-                title: 'April update',
-                status: 'draft',
-                subject: 'Hello',
-                html_content: '<p>Hi</p>',
-                email_identity_id: 3,
-                filters: [],
-            },
+            draftNewsletter,
         },
     });
     mounted = wrapper;
@@ -291,6 +296,27 @@ describe('Newsletter wizard', () => {
         expect(inertiaPopstate).toHaveBeenCalledTimes(1);
         expect(window.location.pathname).toBe('/dashboard');
         expect(wrapper.find('[data-test="dialog"]').exists()).toBe(false);
+    });
+
+    it.each(['content', 'schedule'] as const)(
+        'titles a saved newsletter "Edit newsletter" on the %s step',
+        (initialStep) => {
+            const wrapper = mountWizard(initialStep);
+
+            expect(wrapper.get('h1').text()).toBe('Edit newsletter');
+            expect(wrapper.text()).not.toContain('Create newsletter');
+        },
+    );
+
+    it('titles a new draft with no content "Create newsletter"', () => {
+        const wrapper = mountWizard('content', {
+            ...savedDraft,
+            title: 'Untitled newsletter',
+            subject: '',
+            html_content: '',
+        });
+
+        expect(wrapper.get('h1').text()).toBe('Create newsletter');
     });
 
     it('names the time zone of the schedule one time', () => {
