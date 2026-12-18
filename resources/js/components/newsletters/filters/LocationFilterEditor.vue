@@ -75,9 +75,7 @@ const updateValue = (valueIndex: number, value: string): void => {
                         )
                     "
                 >
-                    <option value="" disabled>
-                        Select a {{ fieldNoun }}
-                    </option>
+                    <option value="" disabled>Select a {{ fieldNoun }}</option>
                     <option v-if="value" :value="value">{{ value }}</option>
                     <option
                         v-for="option in availableOptions"
@@ -94,6 +92,7 @@ const updateValue = (valueIndex: number, value: string): void => {
                     variant="ghost"
                     size="sm"
                     :disabled="processing"
+                    :aria-label="`Remove ${fieldNoun} ${value || valueIndex + 1}`"
                     @click="removeValue(valueIndex)"
                 >
                     Remove

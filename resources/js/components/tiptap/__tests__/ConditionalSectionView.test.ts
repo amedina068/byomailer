@@ -142,6 +142,39 @@ describe('ConditionalSectionView', () => {
         expect(onEditRequest).toHaveBeenCalledWith(0);
     });
 
+    // QA-mobile-4: a nested section at 360 px squeezed the buttons to 5 lines.
+    it('stacks the sentence above the buttons when the section is narrow', async () => {
+        const { group } = await mountEditor(tags('any', ['vip']));
+        const head = header(group);
+        const row = head.firstElementChild as HTMLElement;
+        const actions = button(group, 'Edit who sees this')
+            .parentElement as HTMLElement;
+
+        // The section width, not the screen width, sets the layout.
+        expect(head.className).toContain('@container');
+        expect(row.className).toContain('flex-col');
+        expect(row.className).toContain('@lg:flex-row');
+        expect(actions.className).toContain('flex-wrap');
+        expect(actions.className).toContain('gap-2');
+        expect(row.lastElementChild).toBe(actions);
+    });
+
+    // QA-a11y-4: axe target-size found 20 px targets that were 4 px apart.
+    it('gives each header button a target of 24 px, and 44 px on touch', async () => {
+        const { group } = await mountEditor(tags('any', ['vip']));
+
+        for (const name of [
+            'Edit who sees this',
+            'Remove (show to everyone)',
+        ]) {
+            const classes = button(group, name).className;
+
+            expect(classes).toContain('min-h-6');
+            expect(classes).toContain('pointer-coarse:min-h-11');
+            expect(classes).toContain('whitespace-nowrap');
+        }
+    });
+
     it('removes the condition, keeps the text, and undo restores it', async () => {
         const { group } = await mountEditor(tags('any', ['vip']));
 
