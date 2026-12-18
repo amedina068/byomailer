@@ -80,7 +80,7 @@ class DocumentationPostmanController extends Controller
     {
         return [
             'name' => 'Visual Automations',
-            'description' => 'Build workflow automations: one trigger, then actions, delays and yes or no conditions. A new automation is a draft. A live automation cannot be changed. Pause it with the status endpoint first.',
+            'description' => 'Build workflow automations: 1 to 5 triggers, then actions, delays and yes or no conditions. The re-entry setting decides if a contact can enter again. A new automation is a draft. A live automation cannot be changed. Pause it with the status endpoint first.',
             'item' => [
                 $this->buildRequest(
                     'List Visual Automations',
@@ -102,6 +102,8 @@ class DocumentationPostmanController extends Controller
                     [
                         'name' => 'Welcome flow',
                         'workflow' => $this->exampleVisualAutomationWorkflow(),
+                        'reentry' => 'after_exit',
+                        'reentry_wait_days' => 30,
                         'project_ids' => [1],
                     ]
                 ),
@@ -109,7 +111,7 @@ class DocumentationPostmanController extends Controller
                     'Update Visual Automation',
                     'PATCH',
                     'api/v1/visual-automations/:visualAutomationId',
-                    'Change the name, the workflow or the projects of a draft. A sent workflow replaces the whole stored workflow. A live automation returns 422. Only project_ids can change on a live automation.',
+                    'Change the name, the workflow, the re-entry setting or the projects of a draft. A field that you do not send keeps its value. A sent workflow replaces the whole stored workflow. A live automation returns 422. Only project_ids can change on a live automation.',
                     [
                         'name' => 'Welcome flow v2',
                     ]
@@ -127,7 +129,16 @@ class DocumentationPostmanController extends Controller
                     'Delete Visual Automation',
                     'DELETE',
                     'api/v1/visual-automations/:visualAutomationId',
-                    'Delete the automation. The contacts in it stop at their current step.'
+                    'Delete the automation. The contacts in it stop at their current step. If another automation starts this automation, the response is 422.'
+                ),
+                $this->buildRequest(
+                    'Start Visual Automation For A Contact',
+                    'POST',
+                    'api/v1/visual-automations/:visualAutomationId/trigger',
+                    'Start a live automation for one contact through its first API trigger. Send contact_id or an exact email, not both. 201 when the contact enters now. 200 with enrolled false when the contact is in the automation or the re-entry setting does not let it enter again.',
+                    [
+                        'contact_id' => 1,
+                    ]
                 ),
             ],
         ];

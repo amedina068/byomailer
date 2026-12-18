@@ -2293,18 +2293,23 @@ Response `201`:
 
 ## Visual Automations
 
-A visual automation is a workflow graph. It has one trigger, then actions, delays and yes or no conditions. The dashboard shows it on a canvas. A new automation is a draft. A draft enrolls no contact. A live automation cannot be changed: pause it with the status endpoint, change it, then switch it on again.
+A visual automation is a workflow graph. It has 1 to 5 triggers, then actions, delays and yes or no conditions. The dashboard shows it on a canvas. A new automation is a draft. A draft enrolls no contact. A live automation cannot be changed: pause it with the status endpoint, change it, then switch it on again.
 
 The `workflow` object has two lists:
 
 - `nodes`: each step has an `id`, a `type` (`trigger`, `action`, `condition` or `delay`), a `position` (`x`, `y` on the canvas) and `data`.
-  - A trigger has `trigger_type` and an optional `value` (the list, tag or sequence id). With no value, each record starts the automation.
-  - An action has `action_type` and a `value` (the tag, list or sequence id). `unsubscribe_contact` has no value.
-  - A condition has `condition_type` and a `value` (the tag, list, topic or sequence id).
+  - A trigger has `trigger_type` and an optional `value` (the list, tag or sequence id). With no value, each record starts the automation. The `attribute_changed` trigger has an optional `attribute_key`. The `contact_subscribed`, `contact_resubscribed` and `api` triggers have no value.
+  - An action has `action_type` and a `value` (the tag, list, sequence or automation id). `unsubscribe_contact`, `exit_automation`, `webhook` (`url`) and `set_attribute` (`attribute_key`, `attribute_value`) have no value.
+  - A condition has `condition_type` and a `value` (the tag, list, topic, sequence or segment id). `opened_email` and `clicked_email` need `days`, and their sequence is optional. `attribute` needs `attribute_key`, `operator` and, for most operators, `attribute_value`. `random_split` needs `percent` and has no value.
   - A delay has `duration` and `unit` (`minutes`, `hours` or `days`). The maximum is one year.
 - `edges`: each connection has an `id`, a `source` and a `target` node id. A connection from a condition has `sourceHandle` set to `yes` or `no`.
 
-A workflow has exactly one trigger and at most 200 nodes and 200 edges. Each step has at most one step before it, and the graph has no loop. The save gets the same checks as the dashboard. Each record id must belong to your account.
+A workflow has 1 to 5 triggers and at most 200 nodes and 200 edges. Each trigger is an entry point with its own path. Each step has at most one step before it, and the graph has no loop. The save gets the same checks as the dashboard. Each record id must belong to your account.
+
+The re-entry setting decides if a contact can enter the automation again:
+
+- `reentry`: `never` (the default) lets a contact enter one time only. `after_exit` lets a contact enter again after the earlier run ends.
+- `reentry_wait_days`: only for `after_exit`. The minimum number of days since the earlier run ended, from 0 to 365. Null or 0 means at once. A save of `never` clears it.
 
 ### GET `/api/v1/visual-automations`
 
@@ -2328,6 +2333,8 @@ Return the visual automations of the client, newest first. Cursor-paginated (`pe
           { "id": "edge-1", "source": "trigger-1", "target": "action-1" }
         ]
       },
+      "reentry": "never",
+      "reentry_wait_days": null,
       "enrollments_count": 120,
       "active_enrollments_count": 8,
       "created_at": "2026-12-01T10:00:00.000000Z",
@@ -2358,7 +2365,7 @@ Return one visual automation with its whole workflow graph. The response has the
 
 ### POST `/api/v1/visual-automations`
 
-Create a draft visual automation. `project_ids` is optional.
+Create a draft visual automation. `reentry`, `reentry_wait_days` and `project_ids` are optional.
 
 **Body**
 
@@ -2380,6 +2387,8 @@ Create a draft visual automation. `project_ids` is optional.
       { "id": "edge-4", "source": "condition-1", "target": "action-2", "sourceHandle": "no" }
     ]
   },
+  "reentry": "after_exit",
+  "reentry_wait_days": 30,
   "project_ids": [2]
 }
 ```
@@ -2404,7 +2413,7 @@ Each error key is the path of the field with the problem.
 
 ### PATCH `/api/v1/visual-automations/{visualAutomationId}`
 
-Change the fields that you send: `name`, `workflow` or `project_ids`. A sent `workflow` replaces the whole stored workflow. Only `project_ids` can change on a live automation.
+Change the fields that you send: `name`, `workflow`, `reentry`, `reentry_wait_days` or `project_ids`. A field that you do not send keeps its value. A sent `workflow` replaces the whole stored workflow. Only `project_ids` can change on a live automation.
 
 **Body**
 
@@ -2463,3 +2472,49 @@ Delete the automation. The contacts in it stop at their current step.
 **Response – 204**
 
 No body.
+
+**Automation in use – 422**
+
+Another automation starts this automation with a `start_automation` step. Remove that step first.
+
+```json
+{
+  "message": "These items use the automation: visual automation \"Welcome flow\" (#5). Remove the automation from them, then delete the automation.",
+  "errors": {
+    "automation": ["These items use the automation: visual automation \"Welcome flow\" (#5). Remove the automation from them, then delete the automation."]
+  }
+}
+```
+
+### POST `/api/v1/visual-automations/{visualAutomationId}/trigger`
+
+Start a live automation for one contact through its first `api` trigger. Send `contact_id` or an exact `email`, not both. The contact starts at the steps after that trigger. The limit is 60 requests each minute for each user.
+
+**Body**
+
+```json
+{
+  "contact_id": 12
+}
+```
+
+**Response – 201**
+
+```json
+{
+  "data": {
+    "enrolled": true,
+    "enrollment_id": 31,
+    "contact_id": 12,
+    "visual_automation_id": 4
+  }
+}
+```
+
+**Response – 200**
+
+The contact is in the automation now, or the re-entry setting does not let it enter again. Nothing changed. `enrolled` is `false`, and `enrollment_id` is the newest enrollment of the contact.
+
+**Validation Error – 422**
+
+The automation is not live or has no `api` trigger (`visual_automation`). No contact of your account has this id or email, or the contact is unsubscribed (`contact_id` or `email`).
