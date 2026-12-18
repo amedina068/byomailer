@@ -4496,8 +4496,10 @@ paths:
         workflow. Send the id of the contact in `contact_id` or the exact email
         in `email`. The contact starts at the steps after the API trigger. If
         the workflow has more than one API trigger, the first one starts.
-        A contact enrolls in an automation one time. If the contact is already
-        enrolled, the response is 200 and `enrolled` is false. The automation
+        The re-entry setting of the automation decides if a contact can enter
+        it again. If the contact is in the automation now, or the setting does
+        not let it enter again, the response is 200 and `enrolled` is false.
+        The automation
         must be live and must have an API trigger, or the response is 422.
         The limit is 60 requests each minute for each user.
       summary: 'Start a visual automation for a contact'
@@ -4526,7 +4528,7 @@ paths:
                   maxLength: 255.0
       responses:
         200:
-          description: 'The contact was enrolled before. Nothing changed.'
+          description: 'The contact is in the automation, or the re-entry setting does not let it enter again now. Nothing changed. `enrollment_id` is the newest enrollment of the contact.'
           content:
             application/json:
               schema:
