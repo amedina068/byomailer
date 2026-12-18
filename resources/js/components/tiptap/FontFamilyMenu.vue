@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import type { Editor } from '@tiptap/core';
 import { PhCaretDown } from '@phosphor-icons/vue';
+import type { Editor } from '@tiptap/core';
+import { computed } from 'vue';
+
 import { FONT_FAMILIES } from '@/components/tiptap/typography';
 import { useToolbarMenu } from '@/components/tiptap/useToolbarMenu';
 

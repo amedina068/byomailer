@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import type { Editor } from '@tiptap/core';
 import { PhPalette } from '@phosphor-icons/vue';
-import {
-    isValidHexColor,
-    normalizeHexColor,
-} from '@/components/tiptap/typography';
+import type { Editor } from '@tiptap/core';
+import { computed, ref } from 'vue';
+
 import {
     loadRecentColors,
     pushRecentColor,
 } from '@/components/tiptap/recentColors';
+import {
+    isValidHexColor,
+    normalizeHexColor,
+} from '@/components/tiptap/typography';
 import { useToolbarMenu } from '@/components/tiptap/useToolbarMenu';
 
 const props = defineProps<{

@@ -6,7 +6,7 @@ import {
     PhFileText,
     PhStar,
 } from '@phosphor-icons/vue';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 
 import DuplicateEmailTemplateController from '@/actions/App/Http/Controllers/DuplicateEmailTemplateController';
 import EmailTemplateArchiveController from '@/actions/App/Http/Controllers/EmailTemplateArchiveController';
