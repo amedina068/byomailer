@@ -11,7 +11,7 @@
     ],
     "license": "AGPL-3.0-only",
     "require": {
-        "php": "^8.3",
+        "php": "^8.4.1",
         "aws/aws-php-sns-message-validator": "^1.10",
         "aws/aws-sdk-php": "*",
         "dedoc/scramble": "^0.13",
@@ -20,7 +20,7 @@
         "laravel/fortify": "^1.37",
         "laravel/framework": "^13.0",
         "laravel/horizon": "^5.47",
-        "laravel/mcp": "^0.8.0",
+        "laravel/mcp": "^1.2.1",
         "laravel/sanctum": "*",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.20",

@@ -1,0 +1,1 @@
+- Only an admin of the account can open or change the email identities, the AWS credentials, the storage settings and the AWS setup page. An Editor or a Viewer gets a 403, and the settings menu does not show these pages to them. The MCP tools that create or change an identity are admin-only too.

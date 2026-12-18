@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DocumentationPostmanController extends Controller
@@ -13,7 +14,7 @@ class DocumentationPostmanController extends Controller
 
         $collection = [
             'info' => [
-                '_postman_id' => (string) uuid_create(),
+                '_postman_id' => (string) Str::uuid(),
                 'name' => $appName.' API',
                 'description' => 'API collection for '.$appName.'. Set the api_token variable to your generated API token before making requests.',
                 'schema' => 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
@@ -534,12 +535,12 @@ class DocumentationPostmanController extends Controller
                     'Create Newsletter — Simple Draft',
                     'POST',
                     'api/v1/newsletters',
-                    'Minimal draft creation. Title defaults to "Untitled newsletter" when omitted.',
+                    'Minimal draft creation. Title defaults to "Untitled newsletter" when omitted. Send the body as markdown_content or as html_content, not both. The server converts Markdown to HTML with the default styles of the dashboard editor and stores the HTML.',
                     [
                         'title' => 'March Product Update',
                         'subject' => 'What\'s new in March',
                         'preview_text' => 'Three new things, two hot takes, one demo',
-                        'html_content' => '<h1>March Update</h1><p>Here is what is new...</p>',
+                        'markdown_content' => "# March Update\n\nHere is what is new...\n\n[Unsubscribe]({{ unsubscribe_url }})",
                         'status' => 'draft',
                     ]
                 ),
@@ -583,7 +584,7 @@ class DocumentationPostmanController extends Controller
                     'Create Newsletter — With A/B Test',
                     'POST',
                     'api/v1/newsletters',
-                    'When ab_test_enabled is true, you must include subject_b and html_content_b for variant B. The system stores both variants as separate Message rows (variant=a and variant=b) and the dispatcher splits the audience for the test phase.',
+                    'When ab_test_enabled is true, you must include subject_b and html_content_b (or markdown_content_b) for variant B. The system stores both variants as separate Message rows (variant=a and variant=b) and the dispatcher splits the audience for the test phase.',
                     [
                         'title' => 'Subject Line Test',
                         'status' => 'draft',
@@ -658,7 +659,7 @@ class DocumentationPostmanController extends Controller
                     'Update Newsletter',
                     'PATCH',
                     'api/v1/newsletters/:newsletterId',
-                    'Update a draft or scheduled newsletter. Queued, sent, ab_testing, or failed newsletters return 422 with status validation error. All fields are optional but at least one must be provided. To go live, supply enough data so the result has subject, html_content, and a verified email_identity_id (from this request or already on record). scheduled_at is rejected unless status is "live".',
+                    'Update a draft or scheduled newsletter. Queued, sent, ab_testing, or failed newsletters return 422 with status validation error. All fields are optional but at least one must be provided. To go live, supply enough data so the result has subject, html_content (or markdown_content), and a verified email_identity_id (from this request or already on record). scheduled_at is rejected unless status is "live".',
                     [
                         'title' => 'Updated March Product Update',
                         'subject' => 'Updated: What\'s new in March',

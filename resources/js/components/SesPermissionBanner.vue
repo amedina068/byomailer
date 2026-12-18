@@ -4,11 +4,14 @@ import { ShieldAlertIcon } from 'lucide-vue-next';
 
 import { index as emailCredentialsIndex } from '@/actions/App/Http/Controllers/Settings/EmailCredentialController';
 import { Button } from '@/components/ui/button';
+import { useIsAdmin } from '@/composables/useIsAdmin';
 
 defineProps<{
     missingPermissions: string[];
     message?: string;
 }>();
+
+const isAdmin = useIsAdmin();
 </script>
 
 <template>
@@ -45,6 +48,7 @@ defineProps<{
             </p>
         </div>
         <Button
+            v-if="isAdmin"
             as-child
             size="sm"
             variant="outline"
@@ -54,5 +58,8 @@ defineProps<{
                 Review credentials
             </Link>
         </Button>
+        <p v-else class="shrink-0 text-sm text-muted-foreground sm:max-w-56">
+            Ask an admin of the account to update the AWS credentials.
+        </p>
     </div>
 </template>

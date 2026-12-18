@@ -5,10 +5,12 @@ import { computed, ref } from 'vue';
 
 import { Button } from '@/components/ui/button';
 import Progress from '@/components/ui/progress/Progress.vue';
+import { useIsAdmin } from '@/composables/useIsAdmin';
 import type { AppPageProps } from '@/types';
 
 const page = usePage<AppPageProps>();
 const isOpen = ref(false);
+const isAdmin = useIsAdmin();
 
 const checklist = computed(() => page.props.onboardingChecklist);
 const isCompleted = computed(
@@ -73,6 +75,7 @@ function toggle(): void {
                     <div
                         v-for="(step, index) in checklist.steps"
                         :key="step.key"
+                        :data-step="step.key"
                         class="group relative"
                     >
                         <div
@@ -86,6 +89,25 @@ function toggle(): void {
                             </span>
                             <span class="text-muted-foreground line-through">
                                 {{ step.label }}
+                            </span>
+                        </div>
+
+                        <div
+                            v-else-if="step.adminOnly && !isAdmin"
+                            class="flex items-start gap-3 rounded-lg px-3 py-2.5 text-sm"
+                        >
+                            <span
+                                class="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-border font-mono text-xs font-medium text-muted-foreground"
+                            >
+                                {{ index + 1 }}
+                            </span>
+                            <span class="flex flex-col">
+                                <span class="font-medium text-foreground">
+                                    {{ step.label }}
+                                </span>
+                                <span class="text-xs text-muted-foreground">
+                                    Ask an admin of the account to do this step.
+                                </span>
                             </span>
                         </div>
 

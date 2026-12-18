@@ -8,10 +8,10 @@ use App\Models\Newsletter;
 use App\Models\User;
 use App\Support\ContentSlot;
 use App\Support\HtmlToText;
-use App\Support\Preheader;
 use App\Support\QueryStringJoiner;
 use App\Support\ReplacesBlockVariables;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use JsonException;
 use RuntimeException;
@@ -247,28 +247,17 @@ class SesBulkEmailService
         ];
     }
 
+    /**
+     * Wrap the content in the same HTML document that the mailer path sends.
+     * The `{{ var }}` placeholders stay raw for the SES template engine.
+     */
     private function buildHtmlTemplate(string $content, string $subject, string $previewText = ''): string
     {
-        $body = trim($content);
-        $escapedSubject = htmlspecialchars($subject, ENT_QUOTES, 'UTF-8');
-        $preheader = Preheader::html($previewText);
-
-        if ($preheader !== '') {
-            $preheader .= "\n";
-        }
-
-        return <<<HTML
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>{$escapedSubject}</title>
-</head>
-<body>
-{$preheader}{$body}
-</body>
-</html>
-HTML;
+        return view('emails.newsletter', [
+            'htmlContent' => new HtmlString(trim($content)),
+            'previewText' => $previewText,
+            'subject' => $subject,
+        ])->render();
     }
 
     /**

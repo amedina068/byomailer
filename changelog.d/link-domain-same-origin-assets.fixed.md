@@ -1,0 +1,1 @@
+- The unsubscribe, resubscribe, opt-in, and preference pages on a custom link domain load their scripts and styles from the link domain. Before, the pages were blank when `ASSET_URL` pointed at the main app host, because the browser blocked the scripts from the other host.

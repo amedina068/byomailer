@@ -2118,7 +2118,7 @@
             },
             "post": {
                 "operationId": "v1.newsletters.store",
-                "description": "Creates a draft newsletter. To schedule it, send `status: live` with\n`scheduled_at`, `subject`, `html_content` and a verified\n`email_identity_id`. A `scheduled_at` in the past or now queues the send at\nonce. The send checks the content, the sender and the sending permissions\nof your AWS account first. `meta.warnings` lists the compliance warnings of\na scheduled or queued newsletter. They never block the send.",
+                "description": "Creates a draft newsletter. To schedule it, send `status: live` with\n`scheduled_at`, `subject`, `html_content` or `markdown_content`, and a\nverified `email_identity_id`. A `scheduled_at` in the past or now queues\nthe send at once. The send checks the content, the sender and the sending\npermissions of your AWS account first. `meta.warnings` lists the\ncompliance warnings of a scheduled or queued newsletter. They never block\nthe send.\n\nSend the body as `html_content` or as `markdown_content`, not both. The\nserver converts Markdown to HTML with the styles of the dashboard editor\nand stores the HTML. `markdown_content_b` does the same for variant B.",
                 "summary": "Create a newsletter",
                 "tags": [
                     "Newsletters"
@@ -7819,6 +7819,13 @@
                         ],
                         "maxLength": 524288
                     },
+                    "markdown_content": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 524288
+                    },
                     "status": {
                         "type": "string",
                         "enum": [
@@ -7863,6 +7870,13 @@
                         "maxLength": 255
                     },
                     "html_content_b": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 524288
+                    },
+                    "markdown_content_b": {
                         "type": [
                             "string",
                             "null"
@@ -8132,6 +8146,13 @@
                         ],
                         "maxLength": 524288
                     },
+                    "markdown_content": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 524288
+                    },
                     "status": {
                         "type": "string",
                         "enum": [
@@ -8176,6 +8197,13 @@
                         "maxLength": 255
                     },
                     "html_content_b": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 524288
+                    },
+                    "markdown_content_b": {
                         "type": [
                             "string",
                             "null"

@@ -5,10 +5,12 @@ namespace App\Mcp\Tools;
 use App\Actions\CreateSequenceStep;
 use App\Enums\DelayUnit;
 use App\Mcp\Concerns\BuildsNewsletterFilters;
+use App\Mcp\Concerns\DescribesMarkdownContent;
 use App\Models\EmailIdentity;
 use App\Models\Sequence;
 use App\Models\User;
 use App\Rules\SafeHtml;
+use App\Support\EmailMarkdown;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Validation\Rule;
 use Laravel\Mcp\Request;
@@ -17,17 +19,18 @@ use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 
-#[Description('Add a draft step to an existing sequence. Steps are always created as drafts. Activate a step with set-sequence-step-status after the user confirms. Set how long after the previous step it sends with delay_type (days or hours) and delay_days. Optionally pass step filters: a contact who does not match them skips this step only. Find the sequence id with list-sequences-tool and a verified sender with view-newsletter-filters-tool. Returns the new step id and status.')]
+#[Description('Add a draft step to an existing sequence. Steps are always created as drafts. Activate a step with set-sequence-step-status after the user confirms. Set how long after the previous step it sends with delay_type (days or hours) and delay_days. Write the body as markdown_content (preferred: the server converts it to styled HTML) or as html_content. Optionally pass step filters: a contact who does not match them skips this step only. Find the sequence id with list-sequences-tool and a verified sender with view-newsletter-filters-tool. Returns the new step id and status.')]
 class CreateSequenceStepTool extends Tool
 {
     use BuildsNewsletterFilters;
+    use DescribesMarkdownContent;
 
     public function handle(Request $request, CreateSequenceStep $createSequenceStep): Response|ResponseFactory
     {
         /** @var User $user */
         $user = $request->user();
 
-        $validated = $request->validate([
+        $validated = EmailMarkdown::resolve($request->validate([
             'sequence_id' => ['required', 'integer'],
             'delay_type' => ['required', Rule::enum(DelayUnit::class)],
             'delay_days' => ['required', 'integer', 'min:0', 'max:'.DelayUnit::maxDelayFor($request->get('delay_type'))],
@@ -38,8 +41,9 @@ class CreateSequenceStepTool extends Tool
             'subject' => ['sometimes', 'nullable', 'string', 'max:255'],
             'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml],
             'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeHtml],
+            'markdown_content' => EmailMarkdown::rules('markdown_content'),
             ...$this->filterValidationRules(),
-        ]);
+        ]));
 
         $sequence = Sequence::query()->find($validated['sequence_id']);
 
@@ -87,7 +91,8 @@ class CreateSequenceStepTool extends Tool
                 ->required(),
             'subject' => $schema->string()->description('Email subject line. Supports {{ variable }} template tags.'),
             'preview_text' => $schema->string()->description('Inbox preview / preheader text.'),
-            'html_content' => $schema->string()->description('HTML body of the step. Plain-text is derived automatically.'),
+            'html_content' => $schema->string()->description('HTML body of the step. Plain-text is derived automatically. Send html_content or markdown_content, not both.'),
+            'markdown_content' => $this->markdownContentSchema($schema),
             ...$this->filtersSchema($schema, 'Step filters. A contact who does not match them skips only this step and moves on to the next step. The sequence filters still apply first. Use view-newsletter-filters-tool to build the array. Omit to send this step to every contact in the sequence.'),
         ];
     }
