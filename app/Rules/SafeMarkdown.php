@@ -42,8 +42,8 @@ class SafeMarkdown implements ValidationRule
             return;
         }
 
-        (new SafeHtml)->validate($attribute, $html, $fail);
-        (new ValidLiquid($this->storedHtml))->validate($attribute, $html, $fail);
-        (new ValidContentConditions($this->storedHtml))->validate($attribute, $html, $fail);
+        foreach (ContentFieldRules::htmlBody($this->storedHtml) as $rule) {
+            $rule->validate($attribute, $html, $fail);
+        }
     }
 }

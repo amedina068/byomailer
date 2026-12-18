@@ -11,9 +11,7 @@ use App\Mcp\Concerns\DescribesMarkdownContent;
 use App\Models\EmailTemplate;
 use App\Models\SequenceStep;
 use App\Models\User;
-use App\Rules\SafeHtml;
-use App\Rules\ValidContentConditions;
-use App\Rules\ValidLiquid;
+use App\Rules\ContentFieldRules;
 use App\Support\ContentSlot;
 use App\Support\EmailMarkdown;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -51,9 +49,9 @@ class UpdateSequenceStepTool extends Tool
                 'sometimes', 'nullable', 'integer',
                 Rule::exists('email_templates', 'id')->where('client_id', $user->client_id),
             ],
-            'subject' => ['sometimes', 'nullable', 'string', 'max:255', new ValidLiquid($step?->message?->subject, showsLine: false)],
-            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml, new ValidLiquid($step?->message?->preview_text, showsLine: false)],
-            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeHtml, new ValidLiquid($step?->message?->html_content), new ValidContentConditions($step?->message?->html_content)],
+            'subject' => ['sometimes', 'nullable', 'string', 'max:255', ...ContentFieldRules::subject($step?->message?->subject)],
+            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', ...ContentFieldRules::previewText($step?->message?->preview_text)],
+            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', ...ContentFieldRules::htmlBody($step?->message?->html_content)],
             'markdown_content' => EmailMarkdown::rules('markdown_content', $step?->message?->html_content),
             ...$this->filterValidationRules(),
             ...$this->confirmLiveValidationRules(),

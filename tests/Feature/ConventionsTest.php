@@ -393,6 +393,36 @@ class ConventionsTest extends TestCase
     }
 
     /**
+     * Each content field gets its Liquid and conditional section rules from
+     * `ContentFieldRules`, so no save path skips a rule or builds the stack
+     * in a different order.
+     */
+    public function test_only_content_field_rules_builds_the_liquid_rules(): void
+    {
+        $offenders = [];
+
+        foreach ($this->phpFilesIn('app') as $path) {
+            if ($path === 'app/Rules/ContentFieldRules.php') {
+                continue;
+            }
+
+            $tokens = $this->tokensOf($path);
+
+            foreach ($tokens as $index => $token) {
+                $class = class_basename((string) ($tokens[$index + 1] ?? null)?->text);
+
+                if ($token->is(T_NEW) && in_array($class, ['ValidLiquid', 'ValidContentConditions'], true)) {
+                    $offenders[] = $path.':'.$token->line;
+                }
+            }
+        }
+
+        $this->assertSame([], $offenders, 'Get the rules of a subject, a preview text or a body from `App\Rules\ContentFieldRules` '
+            .'(for example `...ContentFieldRules::htmlBody($stored)`). Only `ContentFieldRules` creates `ValidLiquid` and `ValidContentConditions`: '
+            .implode(', ', $offenders));
+    }
+
+    /**
      * Fail on each offender that is not in the allowlist, and on each allowlist entry that no longer offends.
      *
      * @param  list<string>  $allowlist

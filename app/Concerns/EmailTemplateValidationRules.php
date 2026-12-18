@@ -2,10 +2,7 @@
 
 namespace App\Concerns;
 
-use App\Rules\ContainsContentSlot;
-use App\Rules\SafeHtml;
-use App\Rules\ValidContentConditions;
-use App\Rules\ValidLiquid;
+use App\Rules\ContentFieldRules;
 
 trait EmailTemplateValidationRules
 {
@@ -22,7 +19,7 @@ trait EmailTemplateValidationRules
 
         return [
             'name' => [$presence, 'string', 'max:255'],
-            'html_content' => [$presence, 'string', 'max:524288', new SafeHtml, new ContainsContentSlot, new ValidLiquid($storedHtml), new ValidContentConditions($storedHtml, ValidContentConditions::TEMPLATE)],
+            'html_content' => [$presence, 'string', 'max:524288', ...ContentFieldRules::templateBody($storedHtml)],
             'confirmed_no_unsubscribe' => ['nullable', 'boolean'],
         ];
     }
