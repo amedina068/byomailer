@@ -12,9 +12,11 @@ use App\Models\EmailIdentity;
 use App\Models\EmailTemplate;
 use App\Models\MailList;
 use App\Models\Newsletter;
+use App\Models\Tag;
 use App\Models\User;
 use App\Services\NewsletterTransport;
 use App\Services\SesBulkEmailService;
+use App\Support\ContentConditions;
 use App\Support\ContentSlot;
 use App\Support\Liquid;
 use Aws\Command;
@@ -498,7 +500,55 @@ class SendNewsletterChunkJobTest extends TestCase
         return [
             'plain' => ['<p>Hi {{ first_name }}</p>{{ block.footer }}', 8],
             'liquid' => ['<p>{% if first_name %}Hi {{ first_name | upcase }}{% endif %}</p>{{ block.footer }}', 8],
+            // One tag lookup and one query for each of the 2 conditions.
+            'sections' => ['<p>Hi {{ first_name }}</p>'.self::section('vip').self::section('gold').'{{ block.footer }}', 8 + 1 + 2],
         ];
+    }
+
+    /**
+     * Retry contract of a message with sections: SES accepted 3 of 5 mails,
+     * then the job threw. A tag changes before the retry. The retry skips
+     * the 3 sent rows, so they get no second mail and keep their stored
+     * results. The 2 unsent rows get the results of now.
+     */
+    public function test_a_retry_keeps_the_results_of_sent_rows_and_evaluates_the_unsent_rows_again(): void
+    {
+        config(['mail.use_ses_api' => false]);
+        [$job, $contacts, $newsletter] = $this->chunkJobForNewContacts(5);
+        $newsletter->message->emailIdentity->update(['configuration_set_name' => 'cs-chunk']);
+        $newsletter->message->update(['html_content' => '<p>Hi</p>'.self::section('vip'), 'text_content' => null]);
+        $vip = Tag::factory()->for($newsletter->user)->create(['name' => 'vip']);
+        $key = (string) ContentConditions::parse(self::section('vip'))['sections'][0]['key'];
+        $job = $this->chunkJobFor($newsletter, $contacts);
+
+        $dyingWorker = Mockery::mock(NewsletterTransport::class);
+        $dyingWorker->shouldReceive('sendBatch')->once()->andReturnUsing(function (...$arguments): void {
+            $arguments[4]->take(3)->each(fn (ContactMail $mail) => $mail->forceFill(['status' => 'sent', 'sent_at' => now()])->save());
+
+            throw new RuntimeException('Worker died');
+        });
+
+        try {
+            $job->handle($dyingWorker);
+            $this->fail('The first run must throw.');
+        } catch (RuntimeException) {
+        }
+
+        $contacts->each(fn (Contact $contact) => $contact->tags()->attach($vip));
+        $job->handle(app(NewsletterTransport::class));
+
+        $rows = ContactMail::query()->orderBy('id')->get();
+        $this->assertSame([false, false, false, true, true], $rows->map(fn (ContactMail $row): bool => $row->template_data['bm_condition'][$key])->all());
+        $this->assertSame(array_slice($contacts->modelKeys(), 3), $rows->slice(3)->pluck('contact_id')->values()->all());
+        $this->assertCount(2, Mail::mailer('array')->getSymfonyTransport()->messages());
+        $this->assertStringContainsString('VIP text', (string) Mail::mailer('array')->getSymfonyTransport()->messages()->first()?->getOriginalMessage()->getHtmlBody());
+    }
+
+    private static function section(string $tag): string
+    {
+        $condition = [['connector' => 'and', 'category' => 'tags', 'mode' => 'any', 'values' => [$tag]]];
+
+        return '<div data-bm-condition="'.htmlspecialchars((string) json_encode($condition), ENT_QUOTES).'"><p>'.strtoupper($tag).' text</p></div>';
     }
 
     /**

@@ -7,7 +7,9 @@ use App\Models\ContactMail;
 use App\Models\Message;
 use App\Models\Newsletter;
 use App\Models\User;
+use App\Services\ContentConditionEvaluator;
 use App\Services\NewsletterTransport;
+use App\Support\Liquid;
 use App\Support\SesSendingLimit;
 use App\Support\SesThrottle;
 use App\Support\Tenant;
@@ -67,16 +69,17 @@ class SendNewsletterChunkJob implements ShouldQueue
         return [SesSendingLimit::middleware()];
     }
 
-    public function handle(NewsletterTransport $transport): void
+    public function handle(NewsletterTransport $transport, ContentConditionEvaluator $evaluator = new ContentConditionEvaluator): void
     {
-        Tenant::run($this->newsletter->client_id, fn () => $this->sendChunk($transport));
+        Tenant::run($this->newsletter->client_id, fn () => $this->sendChunk($transport, $evaluator));
     }
 
     /**
      * One message, client and block map serve each mail of the chunk, so a
-     * mail reads no row and the message parses its Liquid one time.
+     * mail reads no row and the message parses its Liquid one time. The
+     * conditional sections are evaluated one time for the whole chunk.
      */
-    private function sendChunk(NewsletterTransport $transport): void
+    private function sendChunk(NewsletterTransport $transport, ContentConditionEvaluator $evaluator): void
     {
         if ($this->batch()?->cancelled()) {
             return;
@@ -110,9 +113,10 @@ class SendNewsletterChunkJob implements ShouldQueue
 
         $contentVariableDefaults = $this->newsletter->content_variables ?? [];
         $globalAttributeDefaults = $this->message->globalAttributeDefaults($this->newsletter->client_id);
+        $conditionResults = $evaluator->forContacts($this->message, $contacts);
 
         ContactMail::insertOrIgnore($contacts->map(
-            fn (Contact $contact): array => $this->pendingContactMail($contact, $contentVariableDefaults, $globalAttributeDefaults)->getAttributes(),
+            fn (Contact $contact): array => $this->pendingContactMail($contact, $contentVariableDefaults, $globalAttributeDefaults, $conditionResults[$contact->id] ?? null)->getAttributes(),
         )->values()->all());
 
         $contactMails = $this->unsentContactMails($contacts->keys()->all());
@@ -127,9 +131,16 @@ class SendNewsletterChunkJob implements ShouldQueue
                 ->setRelation('contact', $contacts[$contactMail->contact_id])
                 ->setRelation('mailable', $this->newsletter);
 
+            $results = $conditionResults[$contactMail->contact_id] ?? null;
+
             if ($contactMail->template_data === null || $contactMail->template_data === []) {
                 $contactMail->forceFill([
-                    'template_data' => $this->templateData($contacts[$contactMail->contact_id], $contactMail, $contentVariableDefaults, $globalAttributeDefaults),
+                    'template_data' => $this->templateData($contacts[$contactMail->contact_id], $contactMail, $contentVariableDefaults, $globalAttributeDefaults, $results),
+                ])->save();
+            } elseif ($results !== null && ($contactMail->template_data[Liquid::CONDITION_VARIABLE_PREFIX] ?? null) !== $results) {
+                // A retry sends an unsent row with the results of now.
+                $contactMail->forceFill([
+                    'template_data' => [...$contactMail->template_data, Liquid::CONDITION_VARIABLE_PREFIX => $results],
                 ])->save();
             }
         }
@@ -197,8 +208,9 @@ class SendNewsletterChunkJob implements ShouldQueue
      *
      * @param  array<string, string|null>  $contentVariableDefaults
      * @param  array<string, string>  $globalAttributeDefaults
+     * @param  array<string, bool>|null  $conditionResults
      */
-    private function pendingContactMail(Contact $contact, array $contentVariableDefaults, array $globalAttributeDefaults): ContactMail
+    private function pendingContactMail(Contact $contact, array $contentVariableDefaults, array $globalAttributeDefaults, ?array $conditionResults): ContactMail
     {
         $contactMail = new ContactMail([
             'uuid' => (string) Str::uuid(),
@@ -215,7 +227,7 @@ class SendNewsletterChunkJob implements ShouldQueue
         ]);
         $contactMail->setRelation('message', $this->message);
         $contactMail->forceFill([
-            'template_data' => $this->templateData($contact, $contactMail, $contentVariableDefaults, $globalAttributeDefaults),
+            'template_data' => $this->templateData($contact, $contactMail, $contentVariableDefaults, $globalAttributeDefaults, $conditionResults),
         ])->updateTimestamps();
 
         return $contactMail;
@@ -224,11 +236,12 @@ class SendNewsletterChunkJob implements ShouldQueue
     /**
      * @param  array<string, string|null>  $contentVariableDefaults
      * @param  array<string, string>  $globalAttributeDefaults
-     * @return array<string, string|null>
+     * @param  array<string, bool>|null  $conditionResults
+     * @return array<string, string|array<mixed>|null>
      */
-    private function templateData(Contact $contact, ContactMail $contactMail, array $contentVariableDefaults, array $globalAttributeDefaults): array
+    private function templateData(Contact $contact, ContactMail $contactMail, array $contentVariableDefaults, array $globalAttributeDefaults, ?array $conditionResults): array
     {
-        $templateData = $this->message->resolveTemplateData($contact, $contactMail, $contentVariableDefaults, $globalAttributeDefaults);
+        $templateData = $this->message->resolveTemplateData($contact, $contactMail, $contentVariableDefaults, $globalAttributeDefaults, $conditionResults);
         $templateData['unsubscribe_url'] = $contactMail->unsubscribe_link;
         $templateData['preferences_url'] = $contactMail->preferences_link;
 

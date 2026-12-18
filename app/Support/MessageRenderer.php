@@ -110,13 +110,22 @@ class MessageRenderer
      * Text parts (the subject, the preview text and the text body) are not
      * escaped. The HTML part escapes each value.
      *
+     * HTML with a section always renders through Liquid, so the section is
+     * hidden. For example, the message cannot expand an old block with a
+     * section when it has no client, but the mailable can. Only a compiled
+     * section reads bm_condition, so a text part that reads it fails.
+     *
      * @param  array<string, mixed>  $data
      *
      * @throws LiquidException
      */
     public function render(string $content, array $data, bool $html = true): string
     {
-        if ($this->usesLiquid()) {
+        if (! $html && str_contains($content, Liquid::CONDITION_VARIABLE_PREFIX) && (Liquid::conditionReads($content) ?? []) !== []) {
+            throw new LiquidException(null, new RuntimeException('A text part reads bm_condition.'), LiquidException::SECTION_NOT_READABLE);
+        }
+
+        if ($this->usesLiquid() || ($html && ContentConditions::mentions($content))) {
             $rendered = Liquid::render($html ? ($this->compiled[$content] ??= ContentConditions::compile($content)) : $content, $data, $html);
             $violation = $html ? SafeHtml::violation($rendered) : null;
 
