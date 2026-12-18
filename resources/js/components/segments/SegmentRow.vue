@@ -135,10 +135,11 @@ const onArchiveAction = (event: Event): void => {
         @mouseleave="(e) => onHover(e, false)"
     >
         <td class="px-4 py-3">
-            <div class="flex flex-col gap-0.5">
+            <div class="flex max-w-48 flex-col gap-0.5 sm:max-w-xs">
                 <span
                     class="truncate text-[13px] font-medium"
                     style="color: var(--bm-text-1)"
+                    :title="segment.name"
                 >
                     {{ segment.name }}
                 </span>
@@ -177,7 +178,7 @@ const onArchiveAction = (event: Event): void => {
         <td class="px-4 py-3 text-right">
             <button
                 type="button"
-                class="inline-flex items-center justify-center rounded p-1.5 transition-colors hover:bg-[var(--bm-surface-3)]"
+                class="inline-flex touch-target items-center justify-center rounded p-1.5 transition-colors hover:bg-[var(--bm-surface-3)]"
                 style="color: var(--bm-text-3)"
                 :aria-label="isArchived ? 'Restore segment' : 'Archive segment'"
                 @click="onArchiveAction"

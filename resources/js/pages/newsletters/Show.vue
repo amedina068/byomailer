@@ -20,9 +20,15 @@ import {
     filterToSentence,
     type FilterSentenceContext,
 } from '@/lib/filterSentence';
-import { importMethod as contactsImport, show as contactShow } from '@/routes/contacts';
+import {
+    importMethod as contactsImport,
+    show as contactShow,
+} from '@/routes/contacts';
 import { show as newsletterShow } from '@/routes/newsletters';
-import type { NewsletterFilter as Filter, NewsletterStatusOption } from '@/types/newsletters';
+import type {
+    NewsletterFilter as Filter,
+    NewsletterStatusOption,
+} from '@/types/newsletters';
 
 interface Contact {
     id: number;
@@ -111,11 +117,17 @@ const props = defineProps<{
 
 const selectedRecipientStatus = ref(props.recipientStatusFilter);
 
-const recipientStatusFilters = computed(() => ['all', ...props.recipientStatusOptions]);
+const recipientStatusFilters = computed(() => [
+    'all',
+    ...props.recipientStatusOptions,
+]);
 
 const recipientExportUrl = computed(() =>
     NewsletterMailExportController.url(props.newsletter.id, {
-        query: selectedRecipientStatus.value === 'all' ? {} : { status: selectedRecipientStatus.value },
+        query:
+            selectedRecipientStatus.value === 'all'
+                ? {}
+                : { status: selectedRecipientStatus.value },
     }),
 );
 
@@ -138,7 +150,10 @@ const formattedRecipientStatus = (status: string): string =>
 
 const breadcrumbs = [
     { title: 'Newsletters', href: newsletterShow(props.newsletter.id).url },
-    { title: props.newsletter.title || props.newsletter.subject, href: newsletterShow(props.newsletter.id).url },
+    {
+        title: props.newsletter.title || props.newsletter.subject,
+        href: newsletterShow(props.newsletter.id).url,
+    },
 ];
 
 const editingTitle = ref(false);
@@ -160,15 +175,19 @@ const saveTitle = (): void => {
         return;
     }
 
-    router.patch(newsletterUpdateTitle(props.newsletter.id).url, { title: newTitle }, {
-        preserveScroll: true,
-        onSuccess: () => {
-            editingTitle.value = false;
+    router.patch(
+        newsletterUpdateTitle(props.newsletter.id).url,
+        { title: newTitle },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                editingTitle.value = false;
+            },
+            onError: () => {
+                editingTitle.value = false;
+            },
         },
-        onError: () => {
-            editingTitle.value = false;
-        },
-    });
+    );
 };
 
 const cancelEditingTitle = (): void => {
@@ -231,9 +250,14 @@ const NEWSLETTER_STATUS_COLORS: Record<string, { fg: string; bg: string }> = {
 
 const newsletterStatusMeta = computed(() => {
     const status = props.newsletter.status;
-    const label = props.newsletterStatuses.find((option) => option.value === status)?.label ?? status;
+    const label =
+        props.newsletterStatuses.find((option) => option.value === status)
+            ?.label ?? status;
 
-    return { label, ...(NEWSLETTER_STATUS_COLORS[status] ?? NEWSLETTER_STATUS_COLORS.draft) };
+    return {
+        label,
+        ...(NEWSLETTER_STATUS_COLORS[status] ?? NEWSLETTER_STATUS_COLORS.draft),
+    };
 });
 
 const metricCards = computed(() => [
@@ -247,7 +271,9 @@ const metricCards = computed(() => [
     { label: 'Complained', value: formatNumber(metrics.value.complained) },
 ]);
 
-const listId = computed(() => props.newsletter.list?.id ?? props.newsletter.list?.data?.id);
+const listId = computed(
+    () => props.newsletter.list?.id ?? props.newsletter.list?.data?.id,
+);
 
 const filterSentenceContext = computed((): FilterSentenceContext => {
     const list = props.newsletter.list?.data ?? props.newsletter.list;
@@ -266,7 +292,9 @@ const importUrl = computed(() => {
     return contactsImport({ query: { list_id: listId.value } }).url;
 });
 
-const recipientStatusMeta = (status?: string | null): { fg: string; bg: string } => {
+const recipientStatusMeta = (
+    status?: string | null,
+): { fg: string; bg: string } => {
     const normalized = status?.toLowerCase() ?? '';
 
     if (normalized === 'opened' || normalized === 'clicked') {
@@ -281,7 +309,11 @@ const recipientStatusMeta = (status?: string | null): { fg: string; bg: string }
         return { fg: 'var(--bm-text-2)', bg: 'var(--bm-surface-2)' };
     }
 
-    if (normalized === 'bounced' || normalized === 'complained' || normalized === 'unsubscribed') {
+    if (
+        normalized === 'bounced' ||
+        normalized === 'complained' ||
+        normalized === 'unsubscribed'
+    ) {
         return { fg: 'var(--bm-error)', bg: 'var(--bm-error-dim)' };
     }
 
@@ -326,16 +358,22 @@ watch(
             <!-- Header -->
             <div
                 class="rounded-[var(--bm-radius-md)] border"
-                style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs);"
+                style="
+                    background-color: var(--bm-surface);
+                    border-color: var(--bm-border);
+                    box-shadow: var(--bm-shadow-xs);
+                "
             >
                 <div class="flex items-start justify-between gap-4 p-5">
                     <div class="min-w-0 flex-1">
                         <p
-                            class="text-[10px] font-semibold uppercase tracking-widest"
-                            style="color: var(--bm-text-3);"
+                            class="text-[10px] font-semibold tracking-widest uppercase"
+                            style="color: var(--bm-text-3)"
                         >
                             Title
-                            <span style="color: var(--bm-text-4);">· internal</span>
+                            <span style="color: var(--bm-text-4)"
+                                >· internal</span
+                            >
                         </p>
                         <div class="group mt-1 flex items-center gap-2">
                             <template v-if="editingTitle">
@@ -344,7 +382,11 @@ watch(
                                     v-model="titleValue"
                                     type="text"
                                     class="w-full max-w-md rounded-[var(--bm-radius)] border px-2.5 py-1 text-xl font-semibold focus-visible:outline-none"
-                                    style="background-color: var(--bm-base); border-color: var(--bm-border); color: var(--bm-text-1);"
+                                    style="
+                                        background-color: var(--bm-base);
+                                        border-color: var(--bm-border);
+                                        color: var(--bm-text-1);
+                                    "
                                     @blur="saveTitle"
                                     @keyup.enter="saveTitle"
                                     @keyup.escape="cancelEditingTitle"
@@ -353,19 +395,19 @@ watch(
                             <template v-else>
                                 <h1
                                     class="truncate text-xl font-semibold"
-                                    style="color: var(--bm-text-1);"
+                                    style="color: var(--bm-text-1)"
                                 >
                                     {{ newsletter.title || '—' }}
                                 </h1>
                                 <button
                                     type="button"
-                                    class="shrink-0 transition-opacity focus-visible:opacity-100 sm:pointer-fine:opacity-0 sm:pointer-fine:group-hover:opacity-100"
+                                    class="touch-hit-area shrink-0 transition-opacity focus-visible:opacity-100 sm:pointer-fine:opacity-0 sm:pointer-fine:group-hover:opacity-100"
                                     title="Edit title"
                                     @click="startEditingTitle"
                                 >
                                     <PhPencilSimple
                                         :size="16"
-                                        style="color: var(--bm-text-3);"
+                                        style="color: var(--bm-text-3)"
                                     />
                                     <span class="sr-only">Edit title</span>
                                 </button>
@@ -373,14 +415,14 @@ watch(
                         </div>
                         <p
                             class="mt-1.5 truncate text-sm"
-                            style="color: var(--bm-text-3);"
+                            style="color: var(--bm-text-3)"
                         >
                             {{ newsletter.subject }}
                         </p>
                         <p
                             v-if="newsletter.preview_text"
                             class="mt-0.5 truncate text-xs"
-                            style="color: var(--bm-text-3); opacity: 0.7;"
+                            style="color: var(--bm-text-3); opacity: 0.7"
                             :title="newsletter.preview_text"
                         >
                             Preview: {{ newsletter.preview_text }}
@@ -400,7 +442,9 @@ watch(
                         >
                             <span
                                 class="size-1.5 rounded-full"
-                                :style="{ backgroundColor: newsletterStatusMeta.fg }"
+                                :style="{
+                                    backgroundColor: newsletterStatusMeta.fg,
+                                }"
                             ></span>
                             {{ newsletterStatusMeta.label }}
                         </span>
@@ -414,61 +458,77 @@ watch(
                 <!-- Meta row -->
                 <dl
                     class="grid grid-cols-2 border-t lg:grid-cols-3"
-                    style="border-color: var(--bm-border);"
+                    style="border-color: var(--bm-border)"
                 >
                     <div
                         class="px-5 py-3.5"
-                        style="border-color: var(--bm-border);"
+                        style="border-color: var(--bm-border)"
                     >
                         <dt
-                            class="text-[10px] font-semibold uppercase tracking-widest"
-                            style="color: var(--bm-text-3);"
+                            class="text-[10px] font-semibold tracking-widest uppercase"
+                            style="color: var(--bm-text-3)"
                         >
                             Sent at
                         </dt>
                         <dd
                             class="mt-1 truncate text-sm tabular-nums"
-                            style="font-family: var(--bm-font-mono); color: var(--bm-text-1);"
+                            style="
+                                font-family: var(--bm-font-mono);
+                                color: var(--bm-text-1);
+                            "
                         >
                             {{ formatDateTime(newsletter.sent_at) }}
                         </dd>
                     </div>
                     <div
                         class="border-l px-5 py-3.5"
-                        style="border-color: var(--bm-border);"
+                        style="border-color: var(--bm-border)"
                     >
                         <dt
-                            class="text-[10px] font-semibold uppercase tracking-widest"
-                            style="color: var(--bm-text-3);"
+                            class="text-[10px] font-semibold tracking-widest uppercase"
+                            style="color: var(--bm-text-3)"
                         >
                             From
                         </dt>
                         <dd
                             class="mt-1 truncate text-sm"
-                            style="color: var(--bm-text-1);"
+                            style="color: var(--bm-text-1)"
                         >
-                            {{ newsletter.from_name ?? newsletter.email_identity?.name ?? '—' }}
-                            <span style="color: var(--bm-text-3);">
-                                &lt;{{ newsletter.from_email ?? newsletter.email_identity?.email ?? '—' }}&gt;
+                            {{
+                                newsletter.from_name ??
+                                newsletter.email_identity?.name ??
+                                '—'
+                            }}
+                            <span style="color: var(--bm-text-3)">
+                                &lt;{{
+                                    newsletter.from_email ??
+                                    newsletter.email_identity?.email ??
+                                    '—'
+                                }}&gt;
                             </span>
                         </dd>
                     </div>
                     <div
                         class="border-t px-5 py-3.5 lg:border-t-0 lg:border-l"
-                        style="border-color: var(--bm-border);"
+                        style="border-color: var(--bm-border)"
                     >
                         <dt
-                            class="text-[10px] font-semibold uppercase tracking-widest"
-                            style="color: var(--bm-text-3);"
+                            class="text-[10px] font-semibold tracking-widest uppercase"
+                            style="color: var(--bm-text-3)"
                         >
                             Unsubscribes
                         </dt>
                         <dd
                             class="mt-1 text-sm tabular-nums"
-                            style="font-family: var(--bm-font-mono); color: var(--bm-text-1);"
+                            style="
+                                font-family: var(--bm-font-mono);
+                                color: var(--bm-text-1);
+                            "
                         >
                             {{ formatNumber(unsubscribedCount) }}
-                            <span style="color: var(--bm-text-3);">/ {{ formatNumber(totalRecipients) }}</span>
+                            <span style="color: var(--bm-text-3)"
+                                >/ {{ formatNumber(totalRecipients) }}</span
+                            >
                         </dd>
                     </div>
                 </dl>
@@ -477,51 +537,68 @@ watch(
             <!-- Delivery progress -->
             <div
                 class="rounded-[var(--bm-radius-md)] border p-5"
-                style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs);"
+                style="
+                    background-color: var(--bm-surface);
+                    border-color: var(--bm-border);
+                    box-shadow: var(--bm-shadow-xs);
+                "
             >
                 <div class="flex items-baseline justify-between gap-4">
                     <p
-                        class="text-[10px] font-semibold uppercase tracking-widest"
-                        style="color: var(--bm-text-3);"
+                        class="text-[10px] font-semibold tracking-widest uppercase"
+                        style="color: var(--bm-text-3)"
                     >
                         Delivery progress
                     </p>
                     <p
                         class="text-xs tabular-nums"
-                        style="font-family: var(--bm-font-mono); color: var(--bm-text-3);"
+                        style="
+                            font-family: var(--bm-font-mono);
+                            color: var(--bm-text-3);
+                        "
                     >
-                        {{ formatNumber(metrics.sent) }} / {{ formatNumber(metrics.total) }}
+                        {{ formatNumber(metrics.sent) }} /
+                        {{ formatNumber(metrics.total) }}
                     </p>
                 </div>
                 <div
                     class="mt-2 h-1.5 w-full overflow-hidden rounded-full"
-                    style="background-color: var(--bm-elevated);"
+                    style="background-color: var(--bm-elevated)"
                 >
                     <div
                         class="h-full rounded-full transition-all"
-                        style="background-color: var(--bm-accent);"
+                        style="background-color: var(--bm-accent)"
                         :style="{ width: `${progressPercent}%` }"
                     ></div>
                 </div>
             </div>
 
             <!-- Metrics -->
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8">
+            <div
+                class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8"
+            >
                 <div
                     v-for="card in metricCards"
                     :key="card.label"
                     class="rounded-[var(--bm-radius)] border px-3.5 py-3"
-                    style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs);"
+                    style="
+                        background-color: var(--bm-surface);
+                        border-color: var(--bm-border);
+                        box-shadow: var(--bm-shadow-xs);
+                    "
                 >
                     <p
-                        class="truncate text-[10px] font-semibold uppercase tracking-widest"
-                        style="color: var(--bm-text-3);"
+                        class="truncate text-[10px] font-semibold tracking-widest uppercase"
+                        style="color: var(--bm-text-3)"
                     >
                         {{ card.label }}
                     </p>
                     <p
                         class="mt-1.5 text-xl font-semibold tabular-nums"
-                        style="font-family: var(--bm-font-mono); color: var(--bm-text-1);"
+                        style="
+                            font-family: var(--bm-font-mono);
+                            color: var(--bm-text-1);
+                        "
                     >
                         {{ card.value }}
                     </p>
@@ -540,11 +617,19 @@ watch(
             <!-- Content -->
             <div
                 class="rounded-[var(--bm-radius-md)] border"
-                style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs); overflow: hidden;"
+                style="
+                    background-color: var(--bm-surface);
+                    border-color: var(--bm-border);
+                    box-shadow: var(--bm-shadow-xs);
+                    overflow: hidden;
+                "
             >
                 <p
-                    class="border-b px-5 py-3 text-[10px] font-semibold uppercase tracking-widest"
-                    style="border-color: var(--bm-border); color: var(--bm-text-3);"
+                    class="border-b px-5 py-3 text-[10px] font-semibold tracking-widest uppercase"
+                    style="
+                        border-color: var(--bm-border);
+                        color: var(--bm-text-3);
+                    "
                 >
                     Content
                 </p>
@@ -557,12 +642,19 @@ watch(
             <div
                 v-if="newsletter.filters?.length"
                 class="rounded-[var(--bm-radius-md)] border p-5"
-                style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs);"
+                style="
+                    background-color: var(--bm-surface);
+                    border-color: var(--bm-border);
+                    box-shadow: var(--bm-shadow-xs);
+                "
             >
-                <h2 class="text-sm font-semibold" style="color: var(--bm-text-1);">
+                <h2
+                    class="text-sm font-semibold"
+                    style="color: var(--bm-text-1)"
+                >
                     Filters
                 </h2>
-                <p class="mt-0.5 text-sm" style="color: var(--bm-text-3);">
+                <p class="mt-0.5 text-sm" style="color: var(--bm-text-3)">
                     Recipients were narrowed down using these filters.
                 </p>
                 <div class="mt-3 space-y-2">
@@ -570,9 +662,19 @@ watch(
                         v-for="(filter, index) in newsletter.filters"
                         :key="index"
                         class="rounded-[var(--bm-radius)] border px-3.5 py-2.5 text-sm"
-                        style="background-color: var(--bm-base); border-color: var(--bm-border); color: var(--bm-text-2);"
+                        style="
+                            background-color: var(--bm-base);
+                            border-color: var(--bm-border);
+                            color: var(--bm-text-2);
+                        "
                     >
-                        {{ filterToSentence(filter, index, filterSentenceContext) }}
+                        {{
+                            filterToSentence(
+                                filter,
+                                index,
+                                filterSentenceContext,
+                            )
+                        }}
                     </div>
                 </div>
             </div>
@@ -580,19 +682,33 @@ watch(
             <!-- Recipients -->
             <div
                 class="rounded-[var(--bm-radius-md)] border"
-                style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs); overflow: hidden;"
+                style="
+                    background-color: var(--bm-surface);
+                    border-color: var(--bm-border);
+                    box-shadow: var(--bm-shadow-xs);
+                    overflow: hidden;
+                "
             >
                 <div
                     class="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3"
-                    style="border-color: var(--bm-border);"
+                    style="border-color: var(--bm-border)"
                 >
                     <div class="flex items-center gap-2">
-                        <h2 class="text-sm font-semibold" style="color: var(--bm-text-1);">
+                        <h2
+                            class="text-sm font-semibold"
+                            style="color: var(--bm-text-1)"
+                        >
                             Recipients
                         </h2>
                         <span
                             class="px-1.5 py-0.5 text-[10px] tabular-nums"
-                            style="font-family: var(--bm-font-mono); background-color: var(--bm-base); border: 1px solid var(--bm-border); color: var(--bm-text-3); border-radius: 3px;"
+                            style="
+                                font-family: var(--bm-font-mono);
+                                background-color: var(--bm-base);
+                                border: 1px solid var(--bm-border);
+                                color: var(--bm-text-3);
+                                border-radius: 3px;
+                            "
                         >
                             {{ formatNumber(recipients.total) }}
                         </span>
@@ -600,12 +716,16 @@ watch(
                     <div class="flex flex-wrap items-center gap-3">
                         <div
                             class="flex items-center"
-                            style="background-color: var(--bm-base); border: 1px solid var(--bm-border); border-radius: var(--bm-radius);"
+                            style="
+                                background-color: var(--bm-base);
+                                border: 1px solid var(--bm-border);
+                                border-radius: var(--bm-radius);
+                            "
                         >
                             <label
                                 for="recipient-status-filter"
-                                class="pl-2.5 text-[10px] font-semibold uppercase tracking-widest"
-                                style="color: var(--bm-text-3);"
+                                class="pl-2.5 text-[10px] font-semibold tracking-widest uppercase"
+                                style="color: var(--bm-text-3)"
                             >
                                 Status
                             </label>
@@ -613,7 +733,7 @@ watch(
                                 id="recipient-status-filter"
                                 v-model="selectedRecipientStatus"
                                 class="bg-transparent px-2 py-1.5 text-sm focus-visible:outline-none"
-                                style="color: var(--bm-text-1);"
+                                style="color: var(--bm-text-1)"
                                 @change="onRecipientStatusFilterChange"
                             >
                                 <option
@@ -621,7 +741,11 @@ watch(
                                     :key="status"
                                     :value="status"
                                 >
-                                    {{ status === 'all' ? 'All statuses' : formattedRecipientStatus(status) }}
+                                    {{
+                                        status === 'all'
+                                            ? 'All statuses'
+                                            : formattedRecipientStatus(status)
+                                    }}
                                 </option>
                             </select>
                         </div>
@@ -631,7 +755,12 @@ watch(
                                 Export CSV
                             </a>
                         </Button>
-                        <Button v-if="listId" as-child variant="outline" size="sm">
+                        <Button
+                            v-if="listId"
+                            as-child
+                            variant="outline"
+                            size="sm"
+                        >
                             <Link :href="importUrl">
                                 <PhUploadSimple :size="14" class="mr-1.5" />
                                 Import contacts
@@ -643,17 +772,20 @@ watch(
                 <table class="min-w-full text-sm">
                     <thead>
                         <tr
-                            style="background-color: var(--bm-surface-2); border-bottom: 1px solid var(--bm-border-strong);"
+                            style="
+                                background-color: var(--bm-surface-2);
+                                border-bottom: 1px solid var(--bm-border-strong);
+                            "
                         >
                             <th
-                                class="px-5 py-2.5 text-left text-[10px] font-semibold uppercase tracking-widest"
-                                style="color: var(--bm-text-3);"
+                                class="px-5 py-2.5 text-left text-[10px] font-semibold tracking-widest uppercase"
+                                style="color: var(--bm-text-3)"
                             >
                                 Recipient
                             </th>
                             <th
-                                class="px-5 py-2.5 text-right text-[10px] font-semibold uppercase tracking-widest"
-                                style="color: var(--bm-text-3);"
+                                class="px-5 py-2.5 text-right text-[10px] font-semibold tracking-widest uppercase"
+                                style="color: var(--bm-text-3)"
                             >
                                 Status
                             </th>
@@ -664,24 +796,28 @@ watch(
                             v-for="recipient in recipients.data"
                             :key="recipient.id"
                             class="cursor-pointer transition-colors hover:bg-[var(--bm-surface-2)] focus-visible:outline-none"
-                            style="border-bottom: 1px solid var(--bm-border);"
+                            style="border-bottom: 1px solid var(--bm-border)"
                             role="button"
                             tabindex="0"
                             @click="router.visit(contactShow(recipient.id).url)"
-                            @keydown.enter.prevent="router.visit(contactShow(recipient.id).url)"
-                            @keydown.space.prevent="router.visit(contactShow(recipient.id).url)"
+                            @keydown.enter.prevent="
+                                router.visit(contactShow(recipient.id).url)
+                            "
+                            @keydown.space.prevent="
+                                router.visit(contactShow(recipient.id).url)
+                            "
                         >
                             <td class="px-5 py-3">
                                 <p
                                     class="truncate text-[13px] font-medium"
-                                    style="color: var(--bm-text-1);"
+                                    style="color: var(--bm-text-1)"
                                 >
                                     {{ recipient.email }}
                                 </p>
                                 <p
                                     v-if="recipient.name"
                                     class="truncate text-xs"
-                                    style="color: var(--bm-text-3);"
+                                    style="color: var(--bm-text-3)"
                                 >
                                     {{ recipient.name }}
                                 </p>
@@ -690,8 +826,12 @@ watch(
                                 <span
                                     class="inline-flex items-center gap-1.5 px-2 py-0.5"
                                     :style="{
-                                        backgroundColor: recipientStatusMeta(recipient.contact_mail_status).bg,
-                                        color: recipientStatusMeta(recipient.contact_mail_status).fg,
+                                        backgroundColor: recipientStatusMeta(
+                                            recipient.contact_mail_status,
+                                        ).bg,
+                                        color: recipientStatusMeta(
+                                            recipient.contact_mail_status,
+                                        ).fg,
                                         fontFamily: 'var(--bm-font-mono)',
                                         fontSize: '10px',
                                         fontWeight: 500,
@@ -700,9 +840,18 @@ watch(
                                 >
                                     <span
                                         class="size-1.5 rounded-full"
-                                        :style="{ backgroundColor: recipientStatusMeta(recipient.contact_mail_status).fg }"
+                                        :style="{
+                                            backgroundColor:
+                                                recipientStatusMeta(
+                                                    recipient.contact_mail_status,
+                                                ).fg,
+                                        }"
                                     ></span>
-                                    {{ formattedRecipientStatus(recipient.contact_mail_status) }}
+                                    {{
+                                        formattedRecipientStatus(
+                                            recipient.contact_mail_status,
+                                        )
+                                    }}
                                 </span>
                             </td>
                         </tr>
@@ -710,7 +859,7 @@ watch(
                             <td
                                 colspan="2"
                                 class="px-5 py-10 text-center text-sm"
-                                style="color: var(--bm-text-3);"
+                                style="color: var(--bm-text-3)"
                             >
                                 No recipients yet.
                             </td>
@@ -721,13 +870,17 @@ watch(
                 <div
                     v-if="recipients.last_page > 1"
                     class="flex items-center justify-between gap-4 border-t px-5 py-3"
-                    style="border-color: var(--bm-border);"
+                    style="border-color: var(--bm-border)"
                 >
                     <p
                         class="text-xs tabular-nums"
-                        style="font-family: var(--bm-font-mono); color: var(--bm-text-3);"
+                        style="
+                            font-family: var(--bm-font-mono);
+                            color: var(--bm-text-3);
+                        "
                     >
-                        {{ recipients.from }}–{{ recipients.to }} of {{ formatNumber(recipients.total) }}
+                        {{ recipients.from }}–{{ recipients.to }} of
+                        {{ formatNumber(recipients.total) }}
                     </p>
                     <div class="flex items-center gap-1">
                         <Button
@@ -736,10 +889,10 @@ watch(
                             :disabled="!recipients.prev_page_url"
                             @click="
                                 recipients.prev_page_url &&
-                                    router.visit(recipients.prev_page_url, {
-                                        preserveState: true,
-                                        preserveScroll: true,
-                                    })
+                                router.visit(recipients.prev_page_url, {
+                                    preserveState: true,
+                                    preserveScroll: true,
+                                })
                             "
                         >
                             <PhCaretLeft :size="14" />
@@ -760,7 +913,8 @@ watch(
                                 :style="
                                     link.active
                                         ? {
-                                              backgroundColor: 'var(--bm-accent)',
+                                              backgroundColor:
+                                                  'var(--bm-accent)',
                                               color: 'var(--bm-accent-text)',
                                               borderColor: 'var(--bm-accent)',
                                           }
@@ -769,10 +923,10 @@ watch(
                                 :disabled="!link.url"
                                 @click="
                                     link.url &&
-                                        router.visit(link.url, {
-                                            preserveState: true,
-                                            preserveScroll: true,
-                                        })
+                                    router.visit(link.url, {
+                                        preserveState: true,
+                                        preserveScroll: true,
+                                    })
                                 "
                             >
                                 {{ link.label }}
@@ -784,10 +938,10 @@ watch(
                             :disabled="!recipients.next_page_url"
                             @click="
                                 recipients.next_page_url &&
-                                    router.visit(recipients.next_page_url, {
-                                        preserveState: true,
-                                        preserveScroll: true,
-                                    })
+                                router.visit(recipients.next_page_url, {
+                                    preserveState: true,
+                                    preserveScroll: true,
+                                })
                             "
                         >
                             <PhCaretRight :size="14" />
@@ -797,6 +951,5 @@ watch(
                 </div>
             </div>
         </section>
-
     </AppLayout>
 </template>

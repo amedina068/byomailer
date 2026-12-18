@@ -818,7 +818,7 @@ watch(
                     >
                         <button
                             type="button"
-                            class="flex items-center gap-2 rounded-[var(--bm-radius)] px-3 py-1.5 transition-colors"
+                            class="flex touch-target items-center gap-2 rounded-[var(--bm-radius)] px-3 py-1.5 transition-colors"
                             :style="{
                                 backgroundColor:
                                     currentStep === step.index

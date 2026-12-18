@@ -11,6 +11,42 @@ body {
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
+/*
+ * Touch targets. `touch:` matches a coarse pointer (a phone or a tablet) or a
+ * viewport below the `sm` breakpoint. It is the opposite of `sm:pointer-fine:`.
+ * On touch, a control is at least 44 x 44 px. Desktop keeps its compact size.
+ */
+@custom-variant touch (@media (pointer: coarse) or (width < 40rem));
+
+/* The control grows to 44 x 44 px on touch. */
+@utility touch-target {
+    @variant touch {
+        min-width: 2.75rem;
+        min-height: 2.75rem;
+    }
+}
+
+/*
+ * The control keeps its look, and an invisible 44 x 44 px area around it
+ * takes the tap. Use it on a small control that must not grow, for example
+ * a switch. Do not use it on a control with `absolute` or `fixed` position.
+ */
+@utility touch-hit-area {
+    @variant touch {
+        position: relative;
+
+        &::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: max(100%, 2.75rem);
+            height: max(100%, 2.75rem);
+            transform: translate(-50%, -50%);
+        }
+    }
+}
+
 @theme inline {
     --font-sans:
         'General Sans', -apple-system, BlinkMacSystemFont, sans-serif;
