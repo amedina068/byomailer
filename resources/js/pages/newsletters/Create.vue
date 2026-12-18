@@ -5,6 +5,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 
 import NewsletterTestMailController from '@/actions/App/Http/Controllers/NewsletterTestMailController';
 import ComplianceWarnings from '@/components/ComplianceWarnings.vue';
+import ContentError from '@/components/ContentError.vue';
 import InputError from '@/components/InputError.vue';
 import LeaveGuardDialog from '@/components/LeaveGuardDialog.vue';
 import SendConfirmDialog from '@/components/newsletters/SendConfirmDialog.vue';
@@ -29,6 +30,7 @@ import {
     filterToSentence,
     type FilterSentenceContext,
 } from '@/lib/filterSentence';
+import { showSaveErrors } from '@/lib/saveErrors';
 import { extractSlot, hydrateTemplate } from '@/lib/template-slot';
 import { formatTimezoneLabel, formatUtcDateTimeForInput } from '@/lib/timezone';
 import newslettersRoutes, {
@@ -554,17 +556,8 @@ const saveContent = (): void => {
         }))
         .patch(newslettersRoutes.content.update(currentDraft.value.id).url, {
             preserveScroll: true,
-            onError: toastStatusError,
+            onError: showSaveErrors,
         });
-};
-
-/**
- * A `status` error has no field: the newsletter started to send.
- */
-const toastStatusError = (errors: Record<string, string>): void => {
-    if (errors.status) {
-        toast.error(errors.status);
-    }
 };
 
 const saveVariables = (): void => {
@@ -603,7 +596,7 @@ const saveFilters = (): void => {
         }))
         .patch(newslettersRoutes.filters.update(currentDraft.value.id).url, {
             preserveScroll: true,
-            onError: toastStatusError,
+            onError: showSaveErrors,
         });
 };
 
@@ -978,7 +971,7 @@ watch(
                             :disabled="contentForm.processing"
                             required
                         />
-                        <InputError :message="contentForm.errors.subject" />
+                        <ContentError :message="contentForm.errors.subject" />
                     </div>
 
                     <div class="grid gap-1.5">
@@ -1014,7 +1007,7 @@ watch(
                             "
                             :disabled="contentForm.processing"
                         />
-                        <InputError
+                        <ContentError
                             :message="contentForm.errors.preview_text"
                         />
                     </div>
@@ -1069,7 +1062,7 @@ watch(
                             :disabled="contentForm.processing"
                             @update:model-value="handleEditorUpdate"
                         />
-                        <InputError
+                        <ContentError
                             :message="contentForm.errors.html_content"
                         />
                     </div>
@@ -1097,7 +1090,7 @@ watch(
                                 :disabled="contentForm.processing"
                                 required
                             />
-                            <InputError
+                            <ContentError
                                 :message="contentForm.errors.subject_b"
                             />
                         </div>
@@ -1130,7 +1123,7 @@ watch(
                                 "
                                 :disabled="contentForm.processing"
                             />
-                            <InputError
+                            <ContentError
                                 :message="contentForm.errors.preview_text_b"
                             />
                         </div>
@@ -1162,7 +1155,7 @@ watch(
                                 :disabled="contentForm.processing"
                                 @update:model-value="handleEditorUpdateB"
                             />
-                            <InputError
+                            <ContentError
                                 :message="contentForm.errors.html_content_b"
                             />
                         </div>
