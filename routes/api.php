@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\SequenceStepStatsController;
 use App\Http\Controllers\Api\SequenceVariablesController;
 use App\Http\Controllers\Api\TagController;
 use App\Http\Controllers\Api\TopicController;
+use App\Http\Controllers\Api\VisualAutomationTriggerController;
 use App\Http\Controllers\Api\WebhookEndpointController;
 use App\Http\Controllers\Api\WebhookEndpointDeliveryController;
 use App\Http\Controllers\Api\WebhookEndpointSecretController;
@@ -131,6 +132,12 @@ Route::middleware(['auth:sanctum', EnforceAccessLevel::class, 'throttle:api'])
         Route::post('webhook-endpoints/{webhookEndpointId}/test', WebhookEndpointTestController::class)
             ->middleware('throttle:webhook-test-ping')->name('webhook-endpoints.test');
         Route::post('webhook-endpoints/{webhookEndpointId}/secret', WebhookEndpointSecretController::class)->name('webhook-endpoints.secret');
+
+        // Visual automation API trigger.
+        Route::post('visual-automations/{visualAutomationId}/trigger', VisualAutomationTriggerController::class)
+            ->whereNumber('visualAutomationId')
+            ->middleware('throttle:visual-automation-trigger')
+            ->name('visual-automations.trigger');
     });
 
 // Laravel 13.40 added QUERY to `Route::any()`. Wayfinder has no type for

@@ -44,7 +44,13 @@ class VisualAutomationWorkflowValidator
         'contact_added_to_list', 'removed_from_list',
         'tag_added', 'removed_tag',
         'added_to_sequence', 'sequence_finished',
+        'attribute_changed', 'contact_subscribed', 'contact_resubscribed', 'api',
     ];
+
+    /**
+     * The most triggers of one workflow. Each trigger is an entry point.
+     */
+    public const MAX_TRIGGERS = 5;
 
     public const ACTION_TYPES = [
         'add_tag', 'remove_tag',
@@ -114,6 +120,15 @@ class VisualAutomationWorkflowValidator
     public const MAX_ATTRIBUTE_KEY_LENGTH = 255;
 
     public const MAX_SET_ATTRIBUTE_VALUE_LENGTH = 255;
+
+    /**
+     * The node types that can have an `attribute_key`. For the
+     * attribute_changed trigger, the name is optional and has no character
+     * rule, because it must match the name of an attribute that exists.
+     */
+    public const ATTRIBUTE_KEY_KINDS = ['set_attribute', 'attribute', 'attribute_changed'];
+
+    public const ATTRIBUTE_KEY_OWNER_MESSAGE = 'Only the attribute trigger, the attribute condition and the "Set attribute" action can have an attribute name.';
 
     public const MAX_URL_LENGTH = 2048;
 
@@ -233,6 +248,7 @@ class VisualAutomationWorkflowValidator
         $this->validateEdges($validator, $nodes, $edges);
         $this->validateNodeData($validator, $nodes);
         $this->validateActionSettings($validator, $nodes, $automationId);
+        $this->validateAttributeKeyOwners($validator, $nodes);
         VisualAutomationConditionRules::validate($validator, $nodes);
         $this->validateReferences($validator, $nodes, $clientId);
     }
@@ -244,12 +260,8 @@ class VisualAutomationWorkflowValidator
     {
         $triggerCount = collect($nodes)->where('type', 'trigger')->count();
 
-        if ($triggerCount === 0) {
-            $validator->errors()->add('workflow.nodes', 'A workflow must have a trigger node.');
-        }
-
-        if ($triggerCount > 1) {
-            $validator->errors()->add('workflow.nodes', 'A workflow can only have one trigger node.');
+        if ($triggerCount === 0 || $triggerCount > self::MAX_TRIGGERS) {
+            $validator->errors()->add('workflow.nodes', 'A workflow must have 1 to '.self::MAX_TRIGGERS.' triggers.');
         }
     }
 
@@ -412,6 +424,24 @@ class VisualAutomationWorkflowValidator
                 'start_automation' => $this->validateStartTarget($validator, $prefix, data_get($node, 'data.value'), $automationId),
                 default => null,
             };
+        }
+    }
+
+    /**
+     * The field rules check the type and the length of `attribute_key`. Each
+     * attribute node type adds its own rules. The other node types cannot
+     * have the field.
+     *
+     * @param  array<int|string, array<mixed>>  $nodes
+     */
+    private function validateAttributeKeyOwners(Validator $validator, array $nodes): void
+    {
+        foreach ($nodes as $index => $node) {
+            $key = data_get($node, 'data.attribute_key');
+
+            if ($key !== null && $key !== '' && ! in_array(self::kindOf($node), self::ATTRIBUTE_KEY_KINDS, true)) {
+                $validator->errors()->add("workflow.nodes.{$index}.data.attribute_key", self::ATTRIBUTE_KEY_OWNER_MESSAGE);
+            }
         }
     }
 

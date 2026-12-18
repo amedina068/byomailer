@@ -7,13 +7,15 @@ import { computed, inject } from 'vue';
 import { builderKey } from '../builderContext';
 import NodeCard from '../parts/NodeCard.vue';
 import NodeTargetField from '../parts/NodeTargetField.vue';
+import TriggerDetails from '../parts/TriggerDetails.vue';
 import { TRIGGER_LABELS, type TriggerType } from '../types';
-import { firstValueFor } from '../workflowDefaults';
+import { firstValueFor, targetKind } from '../workflowDefaults';
 
 const props = defineProps<
     NodeProps<{
         trigger_type?: TriggerType;
         value?: number | null;
+        attribute_key?: string | null;
         contactCount?: number;
         errors?: string[];
     }>
@@ -29,10 +31,14 @@ const triggerType = computed(
 // sequence, and the target field shows "Any list" as a visible choice.
 const triggerTypes = Object.keys(TRIGGER_LABELS) as TriggerType[];
 
+// A trigger can go only when another trigger stays.
+const deletable = computed(() => (builder.triggerCount ?? 1) > 1);
+
 const setTriggerType = (event: Event) => {
     const value = (event.target as HTMLSelectElement).value as TriggerType;
     builder.updateNodeData(props.id, {
         trigger_type: value,
+        attribute_key: null,
         value: firstValueFor(value, {
             lists: builder.lists,
             tags: builder.tags,
@@ -53,6 +59,7 @@ const setTriggerValue = (value: number | null) =>
         :icon="PhLightning"
         accent="amber"
         :errors="data.errors"
+        :deletable="deletable"
     >
         <template #handles>
             <Handle
@@ -83,11 +90,18 @@ const setTriggerValue = (value: number | null) =>
         </div>
 
         <NodeTargetField
+            v-if="targetKind(triggerType)"
             :node-id="id"
             :type="triggerType"
             :value="data.value"
             allow-any
             @change="setTriggerValue"
+        />
+        <TriggerDetails
+            v-else
+            :node-id="id"
+            :type="triggerType"
+            :attribute-key="data.attribute_key ?? null"
         />
     </NodeCard>
 </template>

@@ -165,7 +165,7 @@ class VisualAutomationEnrollmentTest extends TestCase
 
         $this->partialMock(VisualAutomationEngine::class, function (MockInterface $mock) use ($broken): void {
             $mock->shouldReceive('enroll')
-                ->with(Mockery::on(fn (VisualAutomation $automation): bool => $automation->is($broken)), Mockery::any())
+                ->with(Mockery::on(fn (VisualAutomation $automation): bool => $automation->is($broken)), Mockery::any(), Mockery::any())
                 ->andThrow(new RuntimeException('Broken workflow'));
             $mock->shouldReceive('enroll')->passthru();
         });

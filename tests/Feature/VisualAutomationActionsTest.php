@@ -289,6 +289,61 @@ class VisualAutomationActionsTest extends TestCase
         $this->assertTrue($contact->tags()->whereKey($tag->id)->exists());
     }
 
+    /**
+     * A target with several entry points starts at the steps of its first
+     * trigger, in node order.
+     */
+    public function test_start_automation_enrolls_through_the_first_trigger_of_the_target(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $contact = Contact::factory()->for($user)->create();
+        $first = Tag::factory()->for($user)->create();
+        $second = Tag::factory()->for($user)->create();
+        $target = VisualAutomation::factory()->for($user)->create([
+            'status' => VisualAutomation::STATUS_LIVE,
+            'workflow' => [
+                'nodes' => [
+                    self::node('trigger-api', 'trigger', ['trigger_type' => 'api']),
+                    self::node('action-first', 'action', ['action_type' => 'add_tag', 'value' => $first->id]),
+                    self::node('trigger-tag', 'trigger', ['trigger_type' => 'tag_added']),
+                    self::node('action-second', 'action', ['action_type' => 'add_tag', 'value' => $second->id]),
+                ],
+                'edges' => [
+                    ['id' => 'edge-1', 'source' => 'trigger-api', 'target' => 'action-first'],
+                    ['id' => 'edge-2', 'source' => 'trigger-tag', 'target' => 'action-second'],
+                ],
+            ],
+        ]);
+        $automation = $this->flow($user, [['action_type' => 'start_automation', 'value' => $target->id]]);
+
+        $this->engine->enroll($automation, $contact);
+        $this->engine->processAllPending();
+        $this->engine->processAllPending();
+
+        $targetEnrollment = $target->enrollments()->sole();
+        $this->assertSame(['action-first'], $targetEnrollment->steps()->pluck('node_id')->all());
+        $this->assertTrue($contact->tags()->whereKey($first->id)->exists());
+        $this->assertFalse($contact->tags()->whereKey($second->id)->exists());
+    }
+
+    public function test_start_automation_follows_the_re_entry_setting_of_the_target(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $contact = Contact::factory()->for($user)->create();
+        $target = $this->flow($user, []);
+        $this->engine->enroll($target, $contact);
+        $this->travel(VisualAutomationEngine::START_AUTOMATION_GUARD_MINUTES + 1)->minutes();
+        $automation = $this->flow($user, [['action_type' => 'start_automation', 'value' => $target->id]]);
+
+        $enrollment = $this->engine->enroll($automation, $contact);
+        $this->engine->processAllPending();
+
+        $this->assertSame('completed', $this->stepStatus($enrollment, 'action-1'));
+        $this->assertSame(1, $target->enrollments()->count());
+    }
+
     public function test_start_automation_skips_a_draft_target_with_a_warning(): void
     {
         Log::spy();

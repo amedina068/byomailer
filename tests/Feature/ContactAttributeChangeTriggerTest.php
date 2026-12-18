@@ -27,7 +27,8 @@ class ContactAttributeChangeTriggerTest extends TestCase
 
     public function test_listener_is_registered_once(): void
     {
-        $this->assertCount(1, Event::getRawListeners()[ContactAttributesChanged::class] ?? []);
+        // RunAutomationsForChangedAttributes and EnrollVisualAutomationsForChangedAttributes.
+        $this->assertCount(2, Event::getRawListeners()[ContactAttributesChanged::class] ?? []);
     }
 
     public function test_event_dispatch_waits_for_the_transaction_to_commit(): void

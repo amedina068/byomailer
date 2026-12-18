@@ -13,6 +13,11 @@ import type { Workflow } from './workflowGraph';
 
 export type DelayUnit = 'minutes' | 'hours' | 'days';
 
+/** The most triggers of one workflow. Each trigger is an entry point. */
+export const MAX_TRIGGERS = 5;
+
+export const TRIGGER_COUNT_MESSAGE = `A workflow must have 1 to ${MAX_TRIGGERS} triggers.`;
+
 /** The longest delay is 365 days in each unit. */
 export const DELAY_LIMITS: Record<DelayUnit, number> = {
     minutes: 525600,
@@ -52,6 +57,11 @@ export function clientWorkflowErrors(
     workflow: Workflow,
 ): Record<string, string> {
     const errors: Record<string, string> = {};
+    const triggers = workflow.nodes.filter((n) => n.type === 'trigger').length;
+
+    if (triggers < 1 || triggers > MAX_TRIGGERS) {
+        errors['workflow.nodes'] = TRIGGER_COUNT_MESSAGE;
+    }
 
     workflow.nodes.forEach((node, index) => {
         const data = node.data ?? {};
