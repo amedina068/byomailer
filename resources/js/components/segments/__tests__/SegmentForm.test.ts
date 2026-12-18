@@ -2,13 +2,15 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, reactive } from 'vue';
 
-const { post } = vi.hoisted(() => ({
+const { post, auth } = vi.hoisted(() => ({
     post: vi.fn(() => Promise.resolve({ data: { count: 1234 } })),
+    auth: { user: { role: 'editor' } },
 }));
 
 vi.mock('axios', () => ({ default: { post } }));
 
 vi.mock('@inertiajs/vue3', () => ({
+    usePage: () => ({ props: { auth } }),
     useForm: (initial: Record<string, unknown>) =>
         reactive({
             ...initial,
@@ -32,7 +34,11 @@ vi.mock('@/routes/segments', () => ({
 }));
 
 vi.mock('@/components/newsletters/FiltersForm.vue', () => ({
-    default: defineComponent({ name: 'FiltersForm', template: '<div />' }),
+    default: defineComponent({
+        name: 'FiltersForm',
+        props: { canEdit: Boolean },
+        template: '<div />',
+    }),
 }));
 
 import SegmentForm from '../SegmentForm.vue';
@@ -45,6 +51,26 @@ const baseProps = {
 
 afterEach(() => {
     post.mockClear();
+    auth.user.role = 'editor';
+});
+
+describe('SegmentForm access level', () => {
+    it('lets an editor save the segment', () => {
+        const wrapper = mount(SegmentForm, { props: baseProps });
+
+        expect(
+            wrapper.findComponent({ name: 'FiltersForm' }).props('canEdit'),
+        ).toBe(true);
+    });
+
+    it('does not let a viewer save the segment', () => {
+        auth.user.role = 'viewer';
+        const wrapper = mount(SegmentForm, { props: baseProps });
+
+        expect(
+            wrapper.findComponent({ name: 'FiltersForm' }).props('canEdit'),
+        ).toBe(false);
+    });
 });
 
 describe('SegmentForm audience count', () => {

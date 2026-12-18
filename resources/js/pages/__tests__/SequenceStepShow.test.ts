@@ -2,9 +2,10 @@ import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent } from 'vue';
 
-const { visit, stub } = vi.hoisted(() => ({
+const { visit, stub, auth } = vi.hoisted(() => ({
     visit: vi.fn(),
     stub: { template: '<div />' },
+    auth: { timezone: 'UTC', user: { role: 'editor' } },
 }));
 
 vi.mock('@inertiajs/vue3', async (importOriginal) => {
@@ -20,7 +21,7 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => {
             delete: vi.fn(),
             on: inertia.router.on.bind(inertia.router),
         },
-        usePage: () => ({ props: { auth: { timezone: 'UTC' } } }),
+        usePage: () => ({ props: { auth } }),
     };
 });
 vi.mock('@/layouts/AppLayout.vue', () => ({
@@ -201,5 +202,31 @@ describe('Sequence step editor leave guard', () => {
         expect(inertiaPopstate).not.toHaveBeenCalled();
         expect(window.location.pathname).toBe('/sequences/12/steps/34');
         expect(dialogText()).toContain('Leave without saving?');
+    });
+});
+
+describe('Sequence step editor access level', () => {
+    afterEach(() => {
+        wrapper?.unmount();
+        wrapper = null;
+        auth.user.role = 'editor';
+    });
+
+    const saveButton = () =>
+        wrapper!
+            .findAll('button[type="submit"]')
+            .find((button) => button.text() === 'Save changes')!;
+
+    it('disables the step save for a viewer', () => {
+        auth.user.role = 'viewer';
+        wrapper = mountStep();
+
+        expect(saveButton().attributes('disabled')).toBeDefined();
+    });
+
+    it('keeps the step save enabled for an editor', () => {
+        wrapper = mountStep();
+
+        expect(saveButton().attributes('disabled')).toBeUndefined();
     });
 });
