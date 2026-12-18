@@ -123,6 +123,7 @@ onMounted(() => {
                         <Label for="name">Name</Label>
                         <Input
                             id="name"
+                            :error="errors.name"
                             type="text"
                             name="name"
                             required
@@ -130,33 +131,38 @@ onMounted(() => {
                             autocomplete="name"
                             placeholder="Full name"
                         />
-                        <InputError :message="errors.name" />
+                        <InputError field="name" :message="errors.name" />
                     </div>
 
                     <div class="grid gap-2">
                         <Label for="email">Email address</Label>
                         <Input
                             id="email"
+                            :error="errors.email"
                             type="email"
                             name="email"
                             required
                             autocomplete="email"
                             placeholder="email@example.com"
                         />
-                        <InputError :message="errors.email" />
+                        <InputError field="email" :message="errors.email" />
                     </div>
 
                     <div class="grid gap-2">
                         <Label for="password">Password</Label>
                         <Input
                             id="password"
+                            :error="errors.password"
                             type="password"
                             name="password"
                             required
                             autocomplete="new-password"
                             placeholder="Password"
                         />
-                        <InputError :message="errors.password" />
+                        <InputError
+                            field="password"
+                            :message="errors.password"
+                        />
                     </div>
 
                     <div class="grid gap-2">

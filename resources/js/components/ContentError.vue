@@ -7,6 +7,8 @@ import { emailTemplates } from '@/routes/documentation/guides';
 
 const props = defineProps<{
     message?: string;
+    /** The id of the field, for the `<field>-error` id of InputError. */
+    field?: string;
 }>();
 
 /** The error of a subject, a preview text or a body. A Liquid error links to the guide. */
@@ -19,7 +21,7 @@ const liquidGuideHref = `${emailTemplates.url()}#liquid`;
 
 <template>
     <div v-show="message" class="grid gap-1">
-        <InputError :message="message" />
+        <InputError :message="message" :field="field" />
         <a
             v-if="isLiquidError"
             :href="liquidGuideHref"

@@ -42,4 +42,13 @@ describe('ContentError', () => {
         expect(wrapper.text()).toBe('');
         expect(wrapper.find('a').exists()).toBe(false);
     });
+
+    it('gives the message the error id of its field', () => {
+        const wrapper = mount(ContentError, {
+            props: { message: LIQUID_ERROR, field: 'subject' },
+        });
+
+        expect(wrapper.find('#subject-error').text()).toBe(LIQUID_ERROR);
+        expect(wrapper.find('[role="alert"]').exists()).toBe(true);
+    });
 });
