@@ -215,6 +215,8 @@ const statCards = computed(() => [
     <Head title="Dashboard" />
 
     <AppLayout :breadcrumbs="breadcrumbs">
+        <h1 class="sr-only">Dashboard</h1>
+
         <section class="space-y-6">
             <!-- First run: the SES steps come first. -->
             <SesSetupSteps

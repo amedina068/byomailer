@@ -36,13 +36,14 @@ defineProps<{
                     <Label for="email">Email address</Label>
                     <Input
                         id="email"
+                        :error="errors.email"
                         type="email"
                         name="email"
                         autocomplete="off"
                         autofocus
                         placeholder="email@example.com"
                     />
-                    <InputError :message="errors.email" />
+                    <InputError field="email" :message="errors.email" />
                 </div>
 
                 <div class="my-6 flex items-center justify-start">

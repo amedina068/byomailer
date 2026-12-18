@@ -1,11 +1,19 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent, h } from 'vue';
 
 const { visit } = vi.hoisted(() => ({ visit: vi.fn() }));
 
 vi.mock('@inertiajs/vue3', () => ({
     usePage: () => ({ props: { auth: { timezone: 'UTC' } } }),
     router: { visit },
+    Link: defineComponent({
+        props: { href: String },
+        setup:
+            (props, { slots }) =>
+            () =>
+                h('a', { href: props.href }, slots.default?.()),
+    }),
 }));
 
 import SegmentRow from '../SegmentRow.vue';
@@ -29,28 +37,46 @@ afterEach(() => {
 });
 
 describe('SegmentRow keyboard', () => {
-    it('opens the segment when Enter is pressed on the row', async () => {
-        const wrapper = mountRow();
+    it('opens the segment from a link on its name', () => {
+        const link = mountRow().get('a');
 
-        await wrapper.trigger('keydown', { key: 'Enter' });
+        expect(link.attributes('href')).toBe('/segments/7');
+        expect(link.text()).toBe('VIPs');
+    });
+
+    it('shows a visible focus ring on the name link', () => {
+        const classes = mountRow().get('a').classes();
+
+        expect(classes).toContain('focus-visible:outline-2');
+        expect(classes).not.toContain('focus-visible:outline-none');
+    });
+
+    it('has no focusable control inside another control', () => {
+        const row = mountRow();
+
+        expect(row.attributes('tabindex')).toBeUndefined();
+        expect(row.attributes('role')).toBeUndefined();
+    });
+});
+
+describe('SegmentRow mouse', () => {
+    it('opens the segment when the row is clicked', async () => {
+        await mountRow().get('td').trigger('click');
 
         expect(visit).toHaveBeenCalledWith('/segments/7');
     });
 
-    it('does not open the segment when Enter or Space is pressed on Archive', async () => {
-        const wrapper = mountRow();
-        const archive = wrapper.get('button[aria-label="Archive segment"]');
-
-        await archive.trigger('keydown', { key: 'Enter' });
-        await archive.trigger('keydown', { key: ' ' });
+    it('lets the name link do the visit alone', async () => {
+        await mountRow().get('a').trigger('click');
 
         expect(visit).not.toHaveBeenCalled();
     });
 
-    it('shows a visible focus ring on the row', () => {
-        const classes = mountRow().classes();
+    it('does not open the segment when Archive is clicked', async () => {
+        await mountRow()
+            .get('button[aria-label="Archive segment"]')
+            .trigger('click');
 
-        expect(classes).toContain('focus-visible:outline-2');
-        expect(classes).not.toContain('focus-visible:outline-none');
+        expect(visit).not.toHaveBeenCalled();
     });
 });

@@ -23,6 +23,8 @@ defineProps<{
     <AppLayout
         :breadcrumbs="[{ title: 'Reputation', href: reputationShow().url }]"
     >
+        <h1 class="sr-only">Reputation</h1>
+
         <section
             class="mx-auto flex w-full max-w-4xl flex-col gap-6 text-base text-(--bm-text-2) sm:text-sm"
         >

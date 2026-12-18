@@ -672,7 +672,7 @@ const contactIdList = computed(() => [props.contact.id]);
         <Head :title="`Contact · ${contact.name || 'Unknown'}`" />
 
         <div class="space-y-6">
-            <!-- Identity header -->
+            <h1 class="sr-only">Contact {{ contact.name || contact.email }}</h1>
             <section
                 class="overflow-hidden rounded-lg border border-border bg-card shadow-sm"
             >

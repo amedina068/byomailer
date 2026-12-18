@@ -63,6 +63,13 @@ describe('Team settings page', () => {
         routerPost.mockReset();
     });
 
+    it('has one h1 that names the page', () => {
+        const headings = mountPage().findAll('h1');
+
+        expect(headings).toHaveLength(1);
+        expect(headings[0].text()).toBe('Team settings');
+    });
+
     it('asks for a confirmation before it archives a member', async () => {
         const wrapper = mountPage();
 

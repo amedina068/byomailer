@@ -163,9 +163,9 @@ const goToPage = (url: string | null) => {
                 class="rounded-xl border border-sidebar-border/60 bg-card p-6 dark:border-sidebar-border"
             >
                 <div class="space-y-1">
-                    <h2 class="text-xl font-semibold text-foreground">
+                    <h1 class="text-xl font-semibold text-foreground">
                         Email Logs
-                    </h2>
+                    </h1>
                     <p class="text-sm text-muted-foreground">
                         Track all SES API requests, responses, and delivery
                         events.

@@ -95,6 +95,8 @@ const breadcrumbs = [
     <AppLayout :breadcrumbs="breadcrumbs">
         <Head title="Team settings" />
 
+        <h1 class="sr-only">Team settings</h1>
+
         <SettingsLayout>
             <div class="flex flex-col space-y-10">
                 <section class="space-y-4">
