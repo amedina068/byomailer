@@ -1,14 +1,20 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { PhCaretDown, PhCheck, PhClipboardText } from '@phosphor-icons/vue';
+import {
+    PhCaretDown,
+    PhCheck,
+    PhClipboardText,
+    PhEyeSlash,
+} from '@phosphor-icons/vue';
 import { computed, ref } from 'vue';
 
 import { Button } from '@/components/ui/button';
 import Progress from '@/components/ui/progress/Progress.vue';
 import { useOnboardingChecklist } from '@/composables/useOnboardingChecklist';
 
-const { checklist, isVisible } = useOnboardingChecklist();
+const { checklist, isVisible, hideGuide } = useOnboardingChecklist();
 const isOpen = ref(false);
+const isHiding = ref(false);
 
 /** The dashboard card counts "SES steps". This guide counts "setup tasks". */
 const countLabel = computed(() =>
@@ -19,6 +25,15 @@ const countLabel = computed(() =>
 
 function toggle(): void {
     isOpen.value = !isOpen.value;
+}
+
+function hide(): void {
+    isHiding.value = true;
+    hideGuide({
+        onFinish: () => {
+            isHiding.value = false;
+        },
+    });
 }
 </script>
 
@@ -112,6 +127,20 @@ function toggle(): void {
                             </span>
                         </Link>
                     </div>
+                </div>
+
+                <div class="flex justify-end border-t border-border px-2 py-2">
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        class="text-muted-foreground"
+                        data-test="setup-guide-hide"
+                        :disabled="isHiding"
+                        @click="hide"
+                    >
+                        <PhEyeSlash :size="16" />
+                        Hide guide
+                    </Button>
                 </div>
             </div>
         </Transition>

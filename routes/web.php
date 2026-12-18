@@ -36,6 +36,7 @@ use App\Http\Controllers\EmailTemplateArchiveController;
 use App\Http\Controllers\EmailTemplateController;
 use App\Http\Controllers\EmailTemplateListController;
 use App\Http\Controllers\GalleryImageController;
+use App\Http\Controllers\HideSetupGuideController;
 use App\Http\Controllers\InviteController;
 use App\Http\Controllers\LoginLinkController;
 use App\Http\Controllers\MailListController;
@@ -69,6 +70,7 @@ use App\Http\Controllers\SequenceStepStatusController;
 use App\Http\Controllers\SequenceStepTestMailController;
 use App\Http\Controllers\SesWebhookController;
 use App\Http\Controllers\SetupController;
+use App\Http\Controllers\ShowSetupGuideController;
 use App\Http\Controllers\TagController;
 use App\Http\Controllers\TlsAskController;
 use App\Http\Controllers\TopicController;
@@ -175,6 +177,12 @@ Route::get('dashboard', DashboardController::class)
 Route::get('reputation', ReputationController::class)
     ->middleware(['auth', EnsureUserIsActive::class, 'verified'])
     ->name('reputation.show');
+
+// The setup guide choice belongs to the signed-in user only, so a Viewer can change it.
+Route::middleware(['auth', EnsureUserIsActive::class, 'verified'])->group(function (): void {
+    Route::post('setup-guide/hide', HideSetupGuideController::class)->name('setup-guide.hide');
+    Route::post('setup-guide/show', ShowSetupGuideController::class)->name('setup-guide.show');
+});
 
 Route::get('invites/{user:uuid}', [InviteController::class, 'show'])->name('invites.show');
 Route::post('invites/{user:uuid}', [InviteController::class, 'store'])->name('invites.store');

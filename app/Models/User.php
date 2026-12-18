@@ -61,6 +61,7 @@ class User extends Authenticatable implements HasMedia
             'role' => UserRole::class,
             'is_owner' => 'boolean',
             'deactivated_at' => 'datetime',
+            'setup_guide_hidden_at' => 'datetime',
         ];
     }
 
