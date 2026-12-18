@@ -36,6 +36,7 @@ const inputEmail = ref(props.email);
                     <Label for="email">Email</Label>
                     <Input
                         id="email"
+                        :error="errors.email"
                         type="email"
                         name="email"
                         autocomplete="email"
@@ -43,13 +44,18 @@ const inputEmail = ref(props.email);
                         class="mt-1 block w-full"
                         readonly
                     />
-                    <InputError :message="errors.email" class="mt-2" />
+                    <InputError
+                        field="email"
+                        :message="errors.email"
+                        class="mt-2"
+                    />
                 </div>
 
                 <div class="grid gap-2">
                     <Label for="password">Password</Label>
                     <Input
                         id="password"
+                        :error="errors.password"
                         type="password"
                         name="password"
                         autocomplete="new-password"
@@ -57,7 +63,7 @@ const inputEmail = ref(props.email);
                         autofocus
                         placeholder="Password"
                     />
-                    <InputError :message="errors.password" />
+                    <InputError field="password" :message="errors.password" />
                 </div>
 
                 <div class="grid gap-2">
@@ -66,13 +72,17 @@ const inputEmail = ref(props.email);
                     </Label>
                     <Input
                         id="password_confirmation"
+                        :error="errors.password_confirmation"
                         type="password"
                         name="password_confirmation"
                         autocomplete="new-password"
                         class="mt-1 block w-full"
                         placeholder="Confirm password"
                     />
-                    <InputError :message="errors.password_confirmation" />
+                    <InputError
+                        field="password_confirmation"
+                        :message="errors.password_confirmation"
+                    />
                 </div>
 
                 <Button

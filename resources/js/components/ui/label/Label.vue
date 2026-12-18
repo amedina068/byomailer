@@ -5,9 +5,13 @@ import { reactiveOmit } from "@vueuse/core"
 import { Label } from "reka-ui"
 import { cn } from "@/lib/utils"
 
-const props = defineProps<LabelProps & { class?: HTMLAttributes["class"] }>()
+const props = defineProps<LabelProps & {
+  class?: HTMLAttributes["class"]
+  /** Shows the required marker. Put `required` on the field too. */
+  required?: boolean
+}>()
 
-const delegatedProps = reactiveOmit(props, "class")
+const delegatedProps = reactiveOmit(props, "class", "required")
 </script>
 
 <template>
@@ -22,5 +26,11 @@ const delegatedProps = reactiveOmit(props, "class")
     "
   >
     <slot />
+    <span
+      v-if="required"
+      data-slot="required-marker"
+      aria-hidden="true"
+      class="text-destructive -ml-1"
+    >*</span>
   </Label>
 </template>

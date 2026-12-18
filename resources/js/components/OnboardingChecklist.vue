@@ -1,18 +1,20 @@
 <script setup lang="ts">
-import { Link, usePage } from '@inertiajs/vue3';
-import { Check, ChevronDown, ClipboardList } from 'lucide-vue-next';
+import { Link } from '@inertiajs/vue3';
+import { PhCaretDown, PhCheck, PhClipboardText } from '@phosphor-icons/vue';
 import { computed, ref } from 'vue';
 
 import { Button } from '@/components/ui/button';
 import Progress from '@/components/ui/progress/Progress.vue';
-import type { AppPageProps } from '@/types';
+import { useOnboardingChecklist } from '@/composables/useOnboardingChecklist';
 
-const page = usePage<AppPageProps>();
+const { checklist, isVisible } = useOnboardingChecklist();
 const isOpen = ref(false);
 
-const checklist = computed(() => page.props.onboardingChecklist);
-const isCompleted = computed(
-    () => checklist.value?.completed === checklist.value?.total,
+/** The dashboard card counts "SES steps". This guide counts "setup tasks". */
+const countLabel = computed(() =>
+    checklist.value
+        ? `${checklist.value.completed} of ${checklist.value.total} setup tasks done`
+        : '',
 );
 
 function toggle(): void {
@@ -21,7 +23,10 @@ function toggle(): void {
 </script>
 
 <template>
-    <div v-if="checklist && !isCompleted" class="fixed right-6 bottom-6 z-50">
+    <div
+        v-if="checklist && isVisible"
+        class="fixed right-4 bottom-4 z-50 sm:right-6 sm:bottom-6"
+    >
         <Transition
             enter-active-class="transition duration-200 ease-out"
             enter-from-class="translate-y-2 scale-95 opacity-0"
@@ -40,7 +45,7 @@ function toggle(): void {
                 >
                     <div>
                         <h3 class="text-sm font-semibold text-foreground">
-                            Getting Started
+                            Setup guide
                         </h3>
                         <p class="text-xs text-muted-foreground">
                             <span class="font-mono">{{
@@ -48,7 +53,7 @@ function toggle(): void {
                             }}</span>
                             of
                             <span class="font-mono">{{ checklist.total }}</span>
-                            completed
+                            setup tasks done
                         </p>
                     </div>
                     <button
@@ -57,7 +62,7 @@ function toggle(): void {
                         class="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                         @click="toggle"
                     >
-                        <ChevronDown class="size-4" />
+                        <PhCaretDown :size="16" />
                     </button>
                 </div>
 
@@ -82,7 +87,10 @@ function toggle(): void {
                             <span
                                 class="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary"
                             >
-                                <Check class="size-3 text-primary-foreground" />
+                                <PhCheck
+                                    :size="12"
+                                    class="text-primary-foreground"
+                                />
                             </span>
                             <span class="text-muted-foreground line-through">
                                 {{ step.label }}
@@ -110,19 +118,24 @@ function toggle(): void {
 
         <Button
             size="default"
-            :variant="isOpen ? 'default' : 'default'"
             class="gap-2 rounded-full shadow-lg"
             aria-controls="onboarding-checklist-panel"
             :aria-expanded="isOpen"
             @click="toggle"
         >
-            <ClipboardList class="size-4" />
-            <span>Setup Guide</span>
+            <PhClipboardText :size="16" />
+            <span data-test="setup-guide-label" class="sr-only sm:not-sr-only"
+                >Setup guide</span
+            >
             <span
-                class="flex size-5 items-center justify-center rounded-full bg-primary-foreground text-xs font-bold text-primary"
+                aria-hidden="true"
+                class="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-foreground px-1.5 font-mono text-xs font-bold text-primary"
             >
                 {{ checklist.completed }}/{{ checklist.total }}
             </span>
+            <span data-test="setup-guide-count" class="sr-only">{{
+                countLabel
+            }}</span>
         </Button>
     </div>
 </template>

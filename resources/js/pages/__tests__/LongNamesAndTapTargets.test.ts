@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { defineComponent } from 'vue';
 
 vi.mock('@inertiajs/vue3', () => ({
+    usePage: () => ({ props: { auth: { timezone: 'UTC' } } }),
     Head: defineComponent({ template: '<span />' }),
     Link: defineComponent({
         props: ['href'],
@@ -110,8 +111,9 @@ describe('long names in lists', () => {
                 viewUrl: '/segments/7',
             },
         });
-        const name = wrapper.get('td span');
+        const name = wrapper.get('td a');
 
+        expect(name.attributes('href')).toBe('/segments/7');
         expect(name.classes()).toContain('truncate');
         expect(name.attributes('title')).toBe(LONG_NAME);
         expect(name.element.parentElement!.classList).toContain('max-w-48');

@@ -5,7 +5,10 @@ import { computed, ref } from 'vue';
 
 import AttributeRow from '@/components/attributes/AttributeRow.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { index as attributesIndex, update as attributesUpdate } from '@/routes/attributes';
+import {
+    index as attributesIndex,
+    update as attributesUpdate,
+} from '@/routes/attributes';
 import { index as contactsIndex } from '@/routes/contacts';
 import type { BreadcrumbItem } from '@/types';
 
@@ -79,18 +82,12 @@ const saveDefault = (attribute: AttributeListItem, value: string): void => {
             >
                 <div v-if="hasAttributes" class="overflow-hidden rounded-xl">
                     <table class="min-w-full text-sm">
-                        <thead
-                            class="text-left text-[10px] tracking-widest uppercase"
-                            style="
-                                background-color: var(--bm-surface-2);
-                                color: var(--bm-text-3);
-                            "
-                        >
+                        <thead class="bm-table-head">
                             <tr>
-                                <th scope="col" class="px-4 py-2.5 font-medium">
+                                <th scope="col" class="px-4 py-2.5">
                                     Attribute
                                 </th>
-                                <th scope="col" class="px-4 py-2.5 font-medium">
+                                <th scope="col" class="px-4 py-2.5">
                                     Global default
                                 </th>
                                 <th scope="col" class="px-4 py-2.5 text-right">

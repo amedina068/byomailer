@@ -143,6 +143,14 @@ describe('Dashboard SES setup steps', () => {
         );
     });
 
+    it('counts the SES steps with a label that differs from the setup guide', () => {
+        const wrapper = mountSteps({ ...queueReady, hasCredentials: true });
+
+        expect(wrapper.get('[data-test="ses-setup-count"]').text()).toBe(
+            '2 of 4 SES steps done',
+        );
+    });
+
     it('shows nothing when every step is done', () => {
         const wrapper = mountSteps({
             ...queueReady,

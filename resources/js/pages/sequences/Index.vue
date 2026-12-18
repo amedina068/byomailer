@@ -57,14 +57,18 @@ const statusTabs = computed((): SequenceStatusOption[] => [
 ]);
 
 const statusFilter = useUrlQueryParam<string>('status', 'all', {
-    validate: (raw) => (statusTabs.value.some((tab) => tab.value === raw) ? raw : null),
+    validate: (raw) =>
+        statusTabs.value.some((tab) => tab.value === raw) ? raw : null,
 });
 
 const searchQuery = useUrlQueryParam('search', '', { debounceMs: 200 });
 
 const projectFilter = useUrlQueryParam<string>('project', 'all');
 
-const { validProjectIds } = useProjectFilter(() => props.projects, projectFilter);
+const { validProjectIds } = useProjectFilter(
+    () => props.projects,
+    projectFilter,
+);
 
 const statusCounts = computed(() => {
     const counts: Record<string, number> = { all: props.sequences.length };
@@ -78,10 +82,19 @@ const filteredSequences = computed(() => {
     const query = searchQuery.value.trim().toLowerCase();
     return props.sequences
         .filter((sequence) => {
-            if (statusFilter.value !== 'all' && sequence.status !== statusFilter.value) {
+            if (
+                statusFilter.value !== 'all' &&
+                sequence.status !== statusFilter.value
+            ) {
                 return false;
             }
-            if (!matchesProjectFilter(sequence.project_ids, projectFilter.value, validProjectIds.value)) {
+            if (
+                !matchesProjectFilter(
+                    sequence.project_ids,
+                    projectFilter.value,
+                    validProjectIds.value,
+                )
+            ) {
                 return false;
             }
             if (!query) {
@@ -109,16 +122,20 @@ const filteredSequences = computed(() => {
                 <div>
                     <h1
                         class="text-2xl font-semibold"
-                        style="color: var(--bm-text-1);"
+                        style="color: var(--bm-text-1)"
                     >
                         Sequences
                     </h1>
-                    <p class="mt-1 text-sm" style="color: var(--bm-text-3);">
-                        Drip campaigns that automate follow-ups through your own SES.
+                    <p class="mt-1 text-sm" style="color: var(--bm-text-3)">
+                        Drip campaigns that automate follow-ups through your own
+                        SES.
                     </p>
                 </div>
                 <Button as-child size="sm">
-                    <Link :href="sequenceCreate().url" class="inline-flex items-center gap-1.5">
+                    <Link
+                        :href="sequenceCreate().url"
+                        class="inline-flex items-center gap-1.5"
+                    >
                         <PhPlus :size="14" weight="bold" />
                         Create sequence
                     </Link>
@@ -128,7 +145,11 @@ const filteredSequences = computed(() => {
             <!-- Toolbar -->
             <div
                 class="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between"
-                style="background-color: var(--bm-surface); border: 1px solid var(--bm-border); border-radius: var(--bm-radius-md);"
+                style="
+                    background-color: var(--bm-surface);
+                    border: 1px solid var(--bm-border);
+                    border-radius: var(--bm-radius-md);
+                "
             >
                 <div class="flex flex-wrap items-center gap-1">
                     <button
@@ -152,7 +173,11 @@ const filteredSequences = computed(() => {
                         {{ tab.label }}
                         <span
                             class="tabular-nums"
-                            style="font-family: var(--bm-font-mono); font-size: 10px; color: var(--bm-text-4);"
+                            style="
+                                font-family: var(--bm-font-mono);
+                                font-size: 10px;
+                                color: var(--bm-text-4);
+                            "
                         >
                             {{ statusCounts[tab.value] ?? 0 }}
                         </span>
@@ -168,7 +193,11 @@ const filteredSequences = computed(() => {
 
                     <div
                         class="relative flex items-center sm:w-72"
-                        style="background-color: var(--bm-base); border: 1px solid var(--bm-border); border-radius: var(--bm-radius);"
+                        style="
+                            background-color: var(--bm-base);
+                            border: 1px solid var(--bm-border);
+                            border-radius: var(--bm-radius);
+                        "
                     >
                         <PhMagnifyingGlass
                             :size="14"
@@ -178,9 +207,10 @@ const filteredSequences = computed(() => {
                         <input
                             v-model="searchQuery"
                             type="search"
+                            aria-label="Search sequences"
                             placeholder="Search sequences…"
                             class="w-full bg-transparent px-2.5 py-1.5 text-sm focus-visible:outline-none"
-                            style="color: var(--bm-text-1);"
+                            style="color: var(--bm-text-1)"
                         />
                     </div>
                 </div>
@@ -190,13 +220,20 @@ const filteredSequences = computed(() => {
             <div
                 v-if="props.sequences.length === 0"
                 class="flex flex-col items-center gap-4 px-6 py-12 text-center"
-                style="border: 1px dashed var(--bm-border); border-radius: var(--bm-radius-md);"
+                style="
+                    border: 1px dashed var(--bm-border);
+                    border-radius: var(--bm-radius-md);
+                "
             >
-                <p class="text-sm" style="color: var(--bm-text-3);">
-                    No sequences yet. Build an onboarding journey to start automating follow-ups.
+                <p class="text-sm" style="color: var(--bm-text-3)">
+                    No sequences yet. Build an onboarding journey to start
+                    automating follow-ups.
                 </p>
                 <Button as-child size="sm">
-                    <Link :href="sequenceCreate().url" class="inline-flex items-center gap-1.5">
+                    <Link
+                        :href="sequenceCreate().url"
+                        class="inline-flex items-center gap-1.5"
+                    >
                         <PhPlus :size="14" weight="bold" />
                         Create sequence
                     </Link>
@@ -207,24 +244,28 @@ const filteredSequences = computed(() => {
             <div
                 v-else-if="filteredSequences.length === 0"
                 class="px-6 py-12 text-center text-sm"
-                style="border: 1px dashed var(--bm-border); border-radius: var(--bm-radius-md); color: var(--bm-text-3);"
+                style="
+                    border: 1px dashed var(--bm-border);
+                    border-radius: var(--bm-radius-md);
+                    color: var(--bm-text-3);
+                "
             >
                 No sequences match these filters.
             </div>
 
             <!-- Card list -->
-            <div v-else role="list" class="flex flex-col gap-3">
-                <SequenceCard
-                    v-for="sequence in filteredSequences"
-                    :key="sequence.id"
-                    :sequence="sequence"
-                    :statuses="props.sequenceStatuses"
-                    :view-url="sequenceShow(sequence.id).url"
-                    :project-ids="sequence.project_ids ?? []"
-                    :projects="props.projects"
-                    :sync-url="sequenceProjectsSync(sequence.id).url"
-                />
-            </div>
+            <ul v-else role="list" class="flex flex-col gap-3">
+                <li v-for="sequence in filteredSequences" :key="sequence.id">
+                    <SequenceCard
+                        :sequence="sequence"
+                        :statuses="props.sequenceStatuses"
+                        :view-url="sequenceShow(sequence.id).url"
+                        :project-ids="sequence.project_ids ?? []"
+                        :projects="props.projects"
+                        :sync-url="sequenceProjectsSync(sequence.id).url"
+                    />
+                </li>
+            </ul>
         </section>
     </AppLayout>
 </template>

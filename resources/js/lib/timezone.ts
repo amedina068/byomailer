@@ -44,7 +44,7 @@ const getDateTimeParts = (
         }
 
         return parts as DateTimeParts;
-    } catch (error) {
+    } catch {
         return null;
     }
 };
@@ -89,14 +89,25 @@ export const formatUtcDateTimeForInput = (
     return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 };
 
+/**
+ * "UTC" for UTC. Any other zone gives its name and its offset now, for
+ * example "America/Mexico_City (UTC-06:00)".
+ */
 export const formatTimezoneLabel = (timeZone: string): string => {
+    if (timeZone === 'UTC') {
+        return 'UTC';
+    }
+
     const now = new Date();
-    const offsetMinutes = getOffsetMilliseconds(now, timeZone) / 60000;
-    const absoluteMinutes = Math.abs(Math.round(offsetMinutes));
+    // Whole minutes only. Leftover milliseconds gave a "-00:00" offset.
+    now.setSeconds(0, 0);
+    const offsetMinutes = Math.round(
+        getOffsetMilliseconds(now, timeZone) / 60000,
+    );
+    const absoluteMinutes = Math.abs(offsetMinutes);
     const hours = Math.floor(absoluteMinutes / 60);
     const minutes = absoluteMinutes % 60;
-    const sign = offsetMinutes >= 0 ? '+' : '-';
-    const formattedOffset = `${sign}${pad(hours)}:${pad(minutes)}`;
+    const sign = offsetMinutes < 0 ? '-' : '+';
 
-    return `UTC${formattedOffset} ${timeZone}`;
+    return `${timeZone} (UTC${sign}${pad(hours)}:${pad(minutes)})`;
 };

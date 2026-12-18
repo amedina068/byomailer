@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 
 import SequenceStepTestMailController from '@/actions/App/Http/Controllers/SequenceStepTestMailController';
 import ComplianceWarnings from '@/components/ComplianceWarnings.vue';
+import ContentError from '@/components/ContentError.vue';
 import InputError from '@/components/InputError.vue';
 import LeaveGuardDialog from '@/components/LeaveGuardDialog.vue';
 import FiltersForm from '@/components/newsletters/FiltersForm.vue';
@@ -24,6 +25,7 @@ import {
 import { toast } from '@/composables/useToast';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { needsUnsubscribeWarning } from '@/lib/compliance';
+import { scrollToFirstError } from '@/lib/saveErrors';
 import { extractSlot, hydrateTemplate } from '@/lib/template-slot';
 import {
     show as sequenceShow,
@@ -355,6 +357,7 @@ const submit = () => {
             : data.content,
     })).patch(stepsRoutes.update([props.sequence.id, props.step.id]).url, {
         preserveScroll: true,
+        onError: () => void scrollToFirstError(),
     });
 };
 
@@ -692,7 +695,7 @@ const describeDelay = computed(() => {
                             "
                             placeholder="Thanks for joining us!"
                         />
-                        <InputError :message="form.errors.subject" />
+                        <ContentError :message="form.errors.subject" />
                     </div>
 
                     <div class="grid gap-1.5">
@@ -722,7 +725,7 @@ const describeDelay = computed(() => {
                                 color: var(--bm-text-1);
                             "
                         />
-                        <InputError :message="form.errors.preview_text" />
+                        <ContentError :message="form.errors.preview_text" />
                     </div>
 
                     <div class="grid gap-1.5">
@@ -807,7 +810,7 @@ const describeDelay = computed(() => {
                             :disabled="form.processing"
                             @update:model-value="handleEditorUpdate"
                         />
-                        <InputError :message="form.errors.content" />
+                        <ContentError :message="form.errors.content" />
                     </div>
 
                     <ComplianceWarnings
