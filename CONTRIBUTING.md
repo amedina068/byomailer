@@ -153,6 +153,7 @@ If you change the install steps or a `byomailer:` command, also change `README.m
 - Put logic that talks to an external API in a service under `app/Services/`, not in a model.
 - Give a non-CRUD action its own invokable controller. One controller method returns one type of response.
 - Do not write SQL for one database engine. Production runs MySQL and the tests run SQLite. Build JSON expressions through the query grammar.
+- Do not depend on JSON key order or on row order without `orderBy()`. MySQL reorders JSON object keys and returns rows in index order. SQLite keeps insertion order.
 
 ## Multi-tenancy
 
@@ -183,6 +184,7 @@ A `Client` has many users. Each resource model uses the `BelongsToClient` trait,
 - `ContentConditions::compile()` changes each section into `{% if bm_condition.c_<key> %}…{% endif %}`. The key is the SHA-256 hash of the canonical JSON. A section has no else branch. A message with a section always renders with Liquid and sends one email to each contact. The SES bulk path throws an exception for it.
 - `ContentConditionEvaluator::forContacts()` runs one contacts query for each distinct condition, for all the contacts of a chunk. A chunk with K conditions runs K queries, and K is 10 or less. A message with no section runs no query.
 - The evaluator fails closed. A missing or foreign segment, a missing value in mode `all` or `none`, a filter with no usable value, or a query error hides the section. Mode `any` ignores a missing value. The send continues.
+- A stored audience filter that cannot be read in full matches no contact. Send and count paths use `audienceFilters()`. `effectiveFilters()` is for display only.
 - Each send path stores the result in `contact_mails.template_data.bm_condition`. `ContactMailExport` reads this stored map and evaluates nothing. In the export, a row with no map shows each section as hidden. Contact data keys that start with `bm_condition` never reach the map.
 - The contact history page shows the stored message HTML with every section, and the stored map next to it. It hides no section and evaluates nothing.
 - `ContactMailResource` and the MCP tool `ContactMailDetailsTool` return the stored map in `template_data.bm_condition`.
