@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\SequenceResource;
 use App\Http\Resources\SequenceSummaryResource;
 use App\Models\Sequence;
+use App\Rules\ValidCursor;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,8 +30,8 @@ class SequenceController extends Controller
             'status' => ['sometimes', 'string', Rule::in(SequenceStatus::inputValues())],
             'search' => ['sometimes', 'nullable', 'string', 'max:255'],
             'project' => ['sometimes', 'integer'],
-            'per_page' => ['sometimes', 'integer', 'min:1'],
-            'cursor' => ['sometimes', 'nullable', 'string'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'cursor' => ['sometimes', 'nullable', 'string', new ValidCursor('name')],
         ]);
 
         $search = trim((string) $request->input('search', ''));
@@ -47,7 +48,7 @@ class SequenceController extends Controller
             ->when($search !== '', fn ($query) => $query->where('name', 'like', "%{$search}%"))
             ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [SequenceStatus::Live->value])
             ->orderBy('name')
-            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+            ->cursorPaginate($request->integer('per_page', 25));
 
         return SequenceSummaryResource::collection($sequences);
     }

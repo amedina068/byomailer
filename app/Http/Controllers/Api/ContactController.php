@@ -9,6 +9,7 @@ use App\Http\Requests\Api\ContactRequest;
 use App\Http\Resources\ContactResource;
 use App\Models\Contact;
 use App\Models\MailList;
+use App\Rules\ValidCursor;
 use App\Services\ContactMembership;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\QueryParameter;
@@ -37,6 +38,11 @@ class ContactController extends Controller
     #[QueryParameter('cursor', description: 'The cursor from `meta.next_cursor` or `meta.prev_cursor` of the previous response.', type: 'string')]
     public function index(Request $request): AnonymousResourceCollection
     {
+        $request->validate([
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'cursor' => ['sometimes', 'nullable', 'string', new ValidCursor('id')],
+        ]);
+
         $lists = (array) $request->input('lists', []);
         $tags = (array) $request->input('tags', []);
         $topics = (array) $request->input('topics', []);
@@ -57,7 +63,7 @@ class ContactController extends Controller
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")))
             ->latest('id')
-            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+            ->cursorPaginate($request->integer('per_page', 25));
 
         return ContactResource::collection($contacts);
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\EmailIdentityResource;
 use App\Models\EmailIdentity;
+use App\Rules\ValidCursor;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
@@ -24,10 +25,15 @@ class EmailIdentityController extends Controller
     #[QueryParameter('cursor', description: 'The cursor from `meta.next_cursor` or `meta.prev_cursor` of the previous response.', type: 'string')]
     public function index(Request $request): AnonymousResourceCollection
     {
+        $request->validate([
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'cursor' => ['sometimes', 'nullable', 'string', new ValidCursor('id')],
+        ]);
+
         $identities = EmailIdentity::query()
             ->when($request->filled('identity_status'), fn ($query) => $query->where('identity_status', $request->input('identity_status')))
             ->latest('id')
-            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+            ->cursorPaginate($request->integer('per_page', 25));
 
         return EmailIdentityResource::collection($identities);
     }
