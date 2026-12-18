@@ -32,7 +32,7 @@ use Tests\TestCase;
  * the mailer path and the SES bulk path. It compares each subject, body and
  * template data map with the fixture. The HTML holds the preview text.
  *
- * No slice after the recording changes the fixture. To record it again, a
+ * No later change edits the fixture. To record it again, a
  * developer edits this test on purpose. The test has no record switch.
  */
 class LegacyContentRenderTest extends TestCase

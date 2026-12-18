@@ -14,7 +14,7 @@ const VIP_ATTR = VIP.replaceAll('"', '&quot;');
 const SEGMENT = { segment_id: 3 };
 const SEGMENT_ATTR = '{&quot;segment_id&quot;:3}';
 
-/** S14 saves the same file in PHPUnit. Keep it stable. */
+/** A PHPUnit test reads the same file. Keep it stable. */
 const FIXTURE = readFileSync(
     'tests/Fixtures/conditional-sections.html',
     'utf8',
