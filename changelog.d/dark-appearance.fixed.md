@@ -1,0 +1,1 @@
+- The Dark appearance setting now changes the whole dashboard. Before, only the setting was saved and the pages stayed light. The System setting follows the dark mode of the OS, and the first paint of a page already has the selected theme.
