@@ -36,7 +36,7 @@ class SaveVisualAutomationEmailRequest extends FormRequest
             'email_identity_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('email_identities', 'id')->where(fn ($query) => $query->where('client_id', $this->user()?->client_id ?? 0)),
+                Rule::exists('email_identities', 'id')->where(fn ($query) => $query->where('client_id', $this->user()->client_id)),
             ],
         ];
     }

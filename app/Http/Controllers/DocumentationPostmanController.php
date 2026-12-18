@@ -131,23 +131,7 @@ class DocumentationPostmanController extends Controller
                     'api/v1/visual-automations/:visualAutomationId',
                     'Delete the automation. The contacts in it stop at their current step. If another automation starts this automation, the response is 422.'
                 ),
-                $this->buildRequest(
-                    'List Visual Automation Emails',
-                    'GET',
-                    'api/v1/visual-automations/:visualAutomationId/emails',
-                    'Retrieve the email of each send_email step with its content, its sender and its numbers: sent, delivered, opened, clicked, bounced, unsubscribed and failed. Each number counts distinct contacts.'
-                ),
-                $this->buildRequest(
-                    'Save Visual Automation Email',
-                    'PUT',
-                    'api/v1/visual-automations/:visualAutomationId/emails/:nodeId',
-                    'Create or change the email of the send_email step nodeId. Send html_content or markdown_content, not both. Then put the returned id in the value of the step and save the workflow. A live automation returns 422.',
-                    [
-                        'subject' => 'Welcome, {{ name }}',
-                        'markdown_content' => "Hello\n\n[Unsubscribe]({{ unsubscribe_url }})",
-                        'email_identity_id' => 1,
-                    ]
-                ),
+                ...$this->visualAutomationEmailRequests(),
                 $this->buildRequest(
                     'Start Visual Automation For A Contact',
                     'POST',
@@ -158,6 +142,34 @@ class DocumentationPostmanController extends Controller
                     ]
                 ),
             ],
+        ];
+    }
+
+    /**
+     * The requests of the emails of the send_email steps.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function visualAutomationEmailRequests(): array
+    {
+        return [
+            $this->buildRequest(
+                'List Visual Automation Emails',
+                'GET',
+                'api/v1/visual-automations/:visualAutomationId/emails',
+                'Retrieve the email of each send_email step with its content, its sender and its numbers: sent, delivered, opened, clicked, bounced, unsubscribed and failed. Each number counts distinct contacts.'
+            ),
+            $this->buildRequest(
+                'Save Visual Automation Email',
+                'PUT',
+                'api/v1/visual-automations/:visualAutomationId/emails/:nodeId',
+                'Create or change the email of the send_email step nodeId. Send html_content or markdown_content, not both. Then put the returned id in the value of the step and save the workflow. A live automation returns 422.',
+                [
+                    'subject' => 'Welcome, {{ name }}',
+                    'markdown_content' => "Hello\n\n[Unsubscribe]({{ unsubscribe_url }})",
+                    'email_identity_id' => 1,
+                ]
+            ),
         ];
     }
 

@@ -49,6 +49,8 @@ class VisualAutomationEmail extends Model
 
     /**
      * The subject is the name of the email in the node summaries.
+     *
+     * @return Attribute<string|null, never>
      */
     protected function name(): Attribute
     {

@@ -46,7 +46,7 @@ trait ResolvesContactMailLink
         $mailableClientId = match ($contactMail->mailable_type) {
             Newsletter::class, MailList::class => $contactMail->mailable?->client_id,
             SequenceStep::class => $contactMail->mailable?->sequence?->client_id,
-            VisualAutomationContactStep::class => $contactMail->mailable?->clientId(),
+            VisualAutomationContactStep::class => $contactMail->mailable instanceof VisualAutomationContactStep ? $contactMail->mailable->clientId() : null,
             default => null,
         };
 

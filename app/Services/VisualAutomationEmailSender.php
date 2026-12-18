@@ -12,6 +12,7 @@ use App\Models\VisualAutomation;
 use App\Models\VisualAutomationContactStep;
 use App\Models\VisualAutomationEmail;
 use Aws\Exception\AwsException;
+use Illuminate\Mail\Mailables\Address;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -197,7 +198,7 @@ class VisualAutomationEmailSender
             $this->fillSendData($mail, $message, $contact);
 
             $this->userMailerFactory->mailerFor($user)
-                ->to($contact->email, $contact->name)
+                ->to(new Address($contact->email, $contact->name))
                 ->send(new NewsletterMail($mail));
         } catch (Throwable $exception) {
             return $this->handleSendError($mail, $exception);
