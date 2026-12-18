@@ -133,6 +133,7 @@ const props = defineProps<{
     filterTimezones?: string[];
     projects?: { id: number; name: string }[];
     draftNewsletter: DraftNewsletter | null;
+    defaultTitle?: string;
     defaultTemplate?: EmailTemplateSummary | null;
     initialStep?: StepKey;
     detectedVariables?: string[];
@@ -434,21 +435,11 @@ watch(
 watch(
     [() => props.draftNewsletter?.id, () => props.initialStep],
     () => {
-        const draft = props.draftNewsletter;
-
-        if (!draft) {
-            contentForm.reset();
-            filtersForm.filters = [];
-            filtersForm.segment_id = null;
-            scheduleForm.scheduled_for = '';
-            scheduleForm.action = 'draft';
-            scheduleForm.email_identity_id = '';
-            scheduleForm.project_ids = [];
-            currentStep.value = 0;
-
-            return;
-        }
-
+        // A new newsletter has no row until the first save.
+        const draft: Omit<DraftNewsletter, 'id'> = props.draftNewsletter ?? {
+            status: 'draft',
+            title: props.defaultTitle,
+        };
         const identityId =
             draft.email_identity?.id ?? draft.email_identity_id ?? '';
         scheduleForm.email_identity_id = identityId ? String(identityId) : '';
@@ -535,9 +526,7 @@ const getStepUrl = (index: number): string => {
 };
 
 const saveContent = (): void => {
-    if (!currentDraft.value) {
-        return;
-    }
+    const draft = currentDraft.value;
 
     contentForm
         .transform((data) => ({
@@ -550,10 +539,13 @@ const saveContent = (): void => {
                 ? composeForSubmit(appliedTemplate.value, data.html_content_b)
                 : data.html_content_b,
         }))
-        .patch(newslettersRoutes.content.update(currentDraft.value.id).url, {
-            preserveScroll: true,
-            onError: showSaveErrors,
-        });
+        .submit(
+            draft
+                ? newslettersRoutes.content.update(draft.id)
+                : newslettersRoutes.store(),
+            // The first save opens the next step in place of the new page.
+            { preserveScroll: true, replace: !draft, onError: showSaveErrors },
+        );
 };
 
 const saveVariables = (): void => {
@@ -785,8 +777,11 @@ watch(
                     {{ newsletterWizardTitle(draftNewsletter) }}
                 </h1>
                 <p class="mt-1 text-sm" style="color: var(--bm-text-3)">
-                    Move through each step to go from a draft to a scheduled
-                    send.
+                    {{
+                        currentDraft
+                            ? 'Move through each step to go from a draft to a scheduled send.'
+                            : 'Save the content to create the draft and open the other steps.'
+                    }}
                 </p>
             </div>
 
@@ -806,7 +801,8 @@ watch(
                     >
                         <button
                             type="button"
-                            class="flex touch-target items-center gap-2 rounded-[var(--bm-radius)] px-3 py-1.5 transition-colors"
+                            class="flex touch-target items-center gap-2 rounded-[var(--bm-radius)] px-3 py-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                            :disabled="!currentDraft && step.index !== 0"
                             :style="{
                                 backgroundColor:
                                     currentStep === step.index

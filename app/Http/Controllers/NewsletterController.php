@@ -123,24 +123,33 @@ class NewsletterController extends Controller
         return back();
     }
 
-    public function create(Request $request): RedirectResponse
+    /**
+     * Open an empty content step. The draft exists only after the first save.
+     */
+    public function create(Request $request): Response
     {
-        $newsletter = $request->user()->newsletters()->create([
-            'title' => Newsletter::DEFAULT_TITLE,
-            'scheduled_at' => null,
-            'status' => NewsletterStatus::Draft,
-            'filters' => [],
+        return Inertia::render('newsletters/Create', [
+            ...$this->formProps($request),
+            'defaultTitle' => Newsletter::DEFAULT_TITLE,
         ]);
+    }
 
-        $newsletter->message()->create([
-            'user_id' => $request->user()->id,
-            'subject' => '',
-            'markdown_content' => '',
-            'html_content' => '',
-            'text_content' => '',
-        ]);
+    /**
+     * The first save of a new newsletter creates the draft and its message.
+     */
+    public function store(NewsletterContentRequest $request, UpdateNewsletterContent $updateNewsletterContent): RedirectResponse
+    {
+        $newsletter = DB::transaction(fn (): Newsletter => $updateNewsletterContent->handle(
+            $request->user(),
+            $request->user()->newsletters()->create([
+                'title' => Newsletter::DEFAULT_TITLE,
+                'status' => NewsletterStatus::Draft,
+                'filters' => [],
+            ]),
+            $request->contentChanges(),
+        ));
 
-        return to_route('newsletters.content.show', $newsletter);
+        return to_route('newsletters.variables.show', $newsletter);
     }
 
     public function showContent(Request $request, $newsletterId): Response
