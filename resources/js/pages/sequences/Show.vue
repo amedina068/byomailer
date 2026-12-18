@@ -868,7 +868,7 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
                                     >
                                 </span>
                                 <span>
-                                    Unsub
+                                    Unsubscribed
                                     <span
                                         class="ml-1 tabular-nums"
                                         style="

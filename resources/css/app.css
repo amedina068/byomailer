@@ -190,7 +190,7 @@ body {
     --bm-sidebar-border:  #2A2A30;
     --bm-sidebar-text-1:  #ECECEC;
     --bm-sidebar-text-2:  #888888;
-    --bm-sidebar-text-3:  #555555;
+    --bm-sidebar-text-3:  #828282;    /* 4.9:1 on --bm-sidebar, 4.5:1 on --bm-sidebar-surface */
 }
 
 /* ─── Marketing (light, cohesive) flagship utilities ─────
@@ -242,6 +242,22 @@ body {
     height: 16px;
     background: var(--bm-accent);
     border-radius: 0 2px 2px 0;
+}
+
+/* ─── Data table header (STYLE_GUIDE.md 5.3) ──────────
+   Put it on <thead>. Every list table uses it, so all
+   headers have the same size, weight and color. */
+@layer components {
+    .bm-table-head {
+        background-color: var(--bm-surface-2);
+        border-bottom: 1px solid var(--bm-border-strong);
+        color: var(--bm-text-3);
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 1px;
+        text-align: left;
+        text-transform: uppercase;
+    }
 }
 
 /* ─── BYOMailer prose theme for blog content ────────── */

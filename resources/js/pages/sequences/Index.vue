@@ -207,6 +207,7 @@ const filteredSequences = computed(() => {
                         <input
                             v-model="searchQuery"
                             type="search"
+                            aria-label="Search sequences"
                             placeholder="Search sequences…"
                             class="w-full bg-transparent px-2.5 py-1.5 text-sm focus-visible:outline-none"
                             style="color: var(--bm-text-1)"
@@ -253,18 +254,18 @@ const filteredSequences = computed(() => {
             </div>
 
             <!-- Card list -->
-            <div v-else role="list" class="flex flex-col gap-3">
-                <SequenceCard
-                    v-for="sequence in filteredSequences"
-                    :key="sequence.id"
-                    :sequence="sequence"
-                    :statuses="props.sequenceStatuses"
-                    :view-url="sequenceShow(sequence.id).url"
-                    :project-ids="sequence.project_ids ?? []"
-                    :projects="props.projects"
-                    :sync-url="sequenceProjectsSync(sequence.id).url"
-                />
-            </div>
+            <ul v-else role="list" class="flex flex-col gap-3">
+                <li v-for="sequence in filteredSequences" :key="sequence.id">
+                    <SequenceCard
+                        :sequence="sequence"
+                        :statuses="props.sequenceStatuses"
+                        :view-url="sequenceShow(sequence.id).url"
+                        :project-ids="sequence.project_ids ?? []"
+                        :projects="props.projects"
+                        :sync-url="sequenceProjectsSync(sequence.id).url"
+                    />
+                </li>
+            </ul>
         </section>
     </AppLayout>
 </template>

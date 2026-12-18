@@ -36,7 +36,7 @@ const busyLabel = computed(() =>
     isSchedule.value ? 'Scheduling…' : 'Sending…',
 );
 const scheduledLabel = computed(
-    () => `${props.scheduledFor.replace('T', ' ')} (${props.timezoneLabel})`,
+    () => `${props.scheduledFor.replace('T', ' ')} ${props.timezoneLabel}`,
 );
 </script>
 

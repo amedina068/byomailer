@@ -5,6 +5,8 @@ import { defineComponent } from 'vue';
 const { routerGet } = vi.hoisted(() => ({ routerGet: vi.fn() }));
 
 vi.mock('@inertiajs/vue3', () => ({
+    usePage: () => ({ props: { auth: { timezone: 'UTC' } } }),
+
     Head: defineComponent({ template: '<span />' }),
     Link: defineComponent({ template: '<a><slot /></a>' }),
     router: { get: routerGet },

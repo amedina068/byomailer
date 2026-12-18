@@ -27,6 +27,11 @@ class ValidLiquid implements ValidationRule
     private const HINT = 'Check that each {% if %} and {% for %} has its closing tag.';
 
     /**
+     * The tags that are valid only inside another tag, with that tag.
+     */
+    private const INNER_TAGS = ['else' => 'if', 'elsif' => 'if', 'when' => 'case'];
+
+    /**
      * @param  bool  $showsLine  False for a subject and a preview text: they have one line.
      */
     public function __construct(
@@ -46,7 +51,7 @@ class ValidLiquid implements ValidationRule
         $error = Liquid::error($value);
 
         if ($error !== null && ! $this->keepsInvalidStoredTags($value)) {
-            $fail($this->message($error));
+            $fail($this->message($attribute, $error));
         }
     }
 
@@ -79,24 +84,51 @@ class ValidLiquid implements ValidationRule
     }
 
     /**
-     * The engine text names the problem in code words. Only the sandbox
-     * refusals, an unknown tag and a range, keep a fixed text of their own.
+     * The engine text names the problem in code words. The message names the
+     * part of the email in plain words and says which tag is wrong. It has
+     * the line number only where the author can see lines: the API and MCP.
+     * The dashboard sends each save as an Inertia request, and its visual
+     * editors have no line numbers.
      */
-    private function message(string $error): string
+    private function message(string $attribute, string $error): string
     {
         preg_match('/^The Liquid code has an error(?: on line (\d+))?: (.*)$/s', $error, $match);
         [$line, $detail] = [$match[1] ?? '', $match[2] ?? ''];
+        $where = $this->showsLine && $line !== '' && ! request()->inertia() ? " on line {$line}" : '';
 
-        if (preg_match("/^Unknown tag '(\w+)'$/", $detail, $tag) === 1 && ! str_starts_with($tag[1], 'end')) {
-            return "The :attribute is not valid Liquid. The {% {$tag[1]} %} tag is not available in email content.";
+        return 'The '.self::part($attribute)." is not valid Liquid{$where}. ".self::problem($detail);
+    }
+
+    /**
+     * The part of the email that the author sees, never the field key.
+     */
+    private static function part(string $attribute): string
+    {
+        return match (true) {
+            str_contains($attribute, 'subject') => 'subject',
+            str_contains($attribute, 'preview_text') => 'preview text',
+            default => 'email content',
+        };
+    }
+
+    /**
+     * What is wrong, with the name of the tag. An engine text with no known
+     * shape gets the general hint.
+     */
+    private static function problem(string $detail): string
+    {
+        if (preg_match("/^'(\w+)' tag was never closed$/", $detail, $tag) === 1) {
+            return "A {% {$tag[1]} %} tag has no closing {% end{$tag[1]} %} tag.";
         }
 
-        if (str_starts_with($detail, 'A range ')) {
-            return 'The :attribute is not valid Liquid. '.$detail;
+        if (preg_match("/^Unknown tag '(\w+)'$/", $detail, $tag) === 1) {
+            return match (true) {
+                isset(self::INNER_TAGS[$tag[1]]) => "A {% {$tag[1]} %} tag must be between {% ".self::INNER_TAGS[$tag[1]].' %} and {% end'.self::INNER_TAGS[$tag[1]].' %}.',
+                preg_match('/^end(\w+)$/', $tag[1], $opening) === 1 => "A {% {$tag[1]} %} tag has no opening {% {$opening[1]} %} tag.",
+                default => "The {% {$tag[1]} %} tag is not available in email content.",
+            };
         }
 
-        return $this->showsLine && $line !== ''
-            ? "The :attribute is not valid Liquid on line {$line}. ".self::HINT
-            : 'The :attribute is not valid Liquid. '.self::HINT;
+        return str_starts_with($detail, 'A range ') ? $detail : self::HINT;
     }
 }

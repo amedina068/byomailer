@@ -340,7 +340,7 @@ const filteredNewsletters = computed(() => {
                                 class="px-4 py-2.5 text-right text-[10px] font-semibold tracking-widest uppercase"
                                 style="color: var(--bm-text-3)"
                             >
-                                Unsub
+                                Unsubscribed
                             </th>
                             <th
                                 v-if="props.projects.length > 0"

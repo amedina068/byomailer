@@ -88,6 +88,8 @@ const breadcrumbs = [
     <AppLayout :breadcrumbs="breadcrumbs">
         <Head :title="`Edit automation · ${props.automation.name}`" />
 
+        <h1 class="sr-only">Edit automation {{ props.automation.name }}</h1>
+
         <div
             class="mb-6 flex items-center justify-between rounded-xl border border-sidebar-border/60 bg-card p-4 shadow-sm dark:border-sidebar-border"
         >

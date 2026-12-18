@@ -38,6 +38,7 @@ import CreateListModal from '@/components/lists/CreateListModal.vue';
 import CreateTagModal from '@/components/tags/CreateTagModal.vue';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useDateFormat } from '@/composables/useDateFormat';
 import { toast } from '@/composables/useToast';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { show as contactMailShow } from '@/routes/contact-mails';
@@ -149,8 +150,7 @@ const initials = computed(() => {
     return (parts[0][0] + parts[1][0]).toUpperCase();
 });
 
-const formatDateTime = (value?: string | null) =>
-    value ? new Date(value).toLocaleString() : '—';
+const { formatDateTime } = useDateFormat();
 
 const copiedField = ref<string | null>(null);
 
@@ -672,7 +672,7 @@ const contactIdList = computed(() => [props.contact.id]);
         <Head :title="`Contact · ${contact.name || 'Unknown'}`" />
 
         <div class="space-y-6">
-            <!-- Identity header -->
+            <h1 class="sr-only">Contact {{ contact.name || contact.email }}</h1>
             <section
                 class="overflow-hidden rounded-lg border border-border bg-card shadow-sm"
             >

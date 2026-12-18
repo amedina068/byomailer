@@ -54,4 +54,40 @@ describe('OnboardingChecklist', () => {
             wrapper.find('button[aria-label="Close setup guide"]').exists(),
         ).toBe(true);
     });
+
+    it('names what the count tracks', () => {
+        const wrapper = mount(OnboardingChecklist);
+        const toggle = wrapper.get(
+            'button[aria-controls="onboarding-checklist-panel"]',
+        );
+
+        expect(toggle.text()).toContain('1/3');
+        expect(toggle.get('[data-test="setup-guide-count"]').text()).toBe(
+            '1 of 3 setup tasks done',
+        );
+    });
+
+    it('shows only the icon and the count on a narrow screen', () => {
+        const wrapper = mount(OnboardingChecklist);
+        const label = wrapper.get('[data-test="setup-guide-label"]');
+
+        expect(label.text()).toBe('Setup guide');
+        expect(label.classes()).toEqual(
+            expect.arrayContaining(['sr-only', 'sm:not-sr-only']),
+        );
+    });
+
+    it('says in the panel that the guide tracks the account setup tasks', async () => {
+        const wrapper = mount(OnboardingChecklist, {
+            global: { stubs: { Transition: false } },
+        });
+
+        await wrapper
+            .get('button[aria-controls="onboarding-checklist-panel"]')
+            .trigger('click');
+
+        const panel = wrapper.get('#onboarding-checklist-panel');
+
+        expect(panel.text()).toContain('1 of 3 setup tasks done');
+    });
 });

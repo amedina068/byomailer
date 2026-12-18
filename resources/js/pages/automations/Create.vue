@@ -28,6 +28,8 @@ const breadcrumbs = [
     <AppLayout :breadcrumbs="breadcrumbs">
         <Head title="Create automation" />
 
+        <h1 class="sr-only">Create automation</h1>
+
         <AutomationForm
             :action="props.storeRoute"
             method="post"

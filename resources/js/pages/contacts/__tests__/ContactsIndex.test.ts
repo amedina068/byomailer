@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { defineComponent } from 'vue';
 
 vi.mock('@inertiajs/vue3', () => ({
+    usePage: () => ({ props: { auth: { timezone: 'UTC' } } }),
+
     Head: defineComponent({ template: '<span />' }),
     Link: defineComponent({ template: '<a><slot /></a>' }),
     router: { get: vi.fn(), reload: vi.fn(), visit: vi.fn() },

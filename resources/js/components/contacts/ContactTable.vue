@@ -3,6 +3,7 @@ import { Link, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 import { Checkbox } from '@/components/ui/checkbox';
+import { useDateFormat } from '@/composables/useDateFormat';
 import { show as contactShow } from '@/routes/contacts';
 
 export interface ContactRow {
@@ -20,8 +21,7 @@ const props = defineProps<{
 
 const selected = defineModel<number[]>('selected', { default: () => [] });
 
-const formatDate = (value?: string | null): string =>
-    value ? new Date(value).toLocaleDateString() : '—';
+const { formatDate, formatDateTime } = useDateFormat();
 
 const navigateToContact = (contactId: number): void => {
     router.visit(contactShow(contactId).url);
@@ -63,13 +63,11 @@ const columnCount = computed(() => (props.selectable ? 3 : 2));
 <template>
     <div class="overflow-hidden rounded-lg border border-border">
         <table class="min-w-full divide-y divide-border text-sm">
-            <thead
-                class="bg-muted/50 text-left tracking-wide text-muted-foreground uppercase"
-            >
+            <thead class="bm-table-head">
                 <tr>
                     <th
                         v-if="selectable"
-                        class="w-10 px-4 py-3 touch:px-2 touch:py-0"
+                        class="w-10 px-4 py-2.5 touch:px-2 touch:py-0"
                     >
                         <Checkbox
                             :model-value="allSelected"
@@ -77,8 +75,8 @@ const columnCount = computed(() => (props.selectable ? 3 : 2));
                             @update:model-value="toggleAll"
                         />
                     </th>
-                    <th class="px-4 py-3">Contact</th>
-                    <th class="px-4 py-3">Created</th>
+                    <th class="px-4 py-2.5">Contact</th>
+                    <th class="px-4 py-2.5">Created</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-border">
@@ -120,7 +118,10 @@ const columnCount = computed(() => (props.selectable ? 3 : 2));
                             {{ contact.name || '—' }}
                         </div>
                     </td>
-                    <td class="px-4 py-3 text-muted-foreground">
+                    <td
+                        class="px-4 py-3 font-mono text-muted-foreground tabular-nums"
+                        :title="formatDateTime(contact.created_at)"
+                    >
                         {{ formatDate(contact.created_at) }}
                     </td>
                 </tr>

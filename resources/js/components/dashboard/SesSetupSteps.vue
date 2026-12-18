@@ -167,12 +167,17 @@ const doneCount = computed(
             </div>
             <p
                 class="shrink-0 text-xs"
-                style="
-                    font-family: var(--bm-font-mono);
-                    color: var(--bm-text-3);
-                "
+                style="color: var(--bm-text-3)"
+                data-test="ses-setup-count"
             >
-                {{ doneCount }} of {{ steps.length }} done
+                <span style="font-family: var(--bm-font-mono)">{{
+                    doneCount
+                }}</span>
+                of
+                <span style="font-family: var(--bm-font-mono)">{{
+                    steps.length
+                }}</span>
+                SES steps done
             </p>
         </div>
 

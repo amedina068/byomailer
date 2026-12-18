@@ -141,7 +141,7 @@ Add these to the global CSS file, imported BEFORE Tailwind directives.
   --bm-sidebar-border:  #2A2A30;
   --bm-sidebar-text-1:  #ECECEC;
   --bm-sidebar-text-2:  #888888;
-  --bm-sidebar-text-3:  #555555;
+  --bm-sidebar-text-3:  #828282;    /* group labels, idle nav items. Keep 4.5:1 on --bm-sidebar and --bm-sidebar-surface */
 }
 ```
 

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useDateFormat } from '@/composables/useDateFormat';
 import AppLayout from '@/layouts/AppLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import type { User } from '@/types';
@@ -40,8 +41,7 @@ const props = defineProps<{
     inviteExpiresInHours: number;
 }>();
 
-const formatDateTime = (value?: string | null) =>
-    value ? new Date(value).toLocaleString() : null;
+const { formatDateTime } = useDateFormat();
 
 const invitationIsExpired = (value?: string | null) => {
     if (!value) {
@@ -94,6 +94,8 @@ const breadcrumbs = [
 <template>
     <AppLayout :breadcrumbs="breadcrumbs">
         <Head title="Team settings" />
+
+        <h1 class="sr-only">Team settings</h1>
 
         <SettingsLayout>
             <div class="flex flex-col space-y-10">
@@ -266,7 +268,8 @@ const breadcrumbs = [
                                         {{
                                             formatDateTime(
                                                 member.archived_at,
-                                            ) ?? 'recently'
+                                                'recently',
+                                            )
                                         }}.
                                     </div>
                                 </div>
