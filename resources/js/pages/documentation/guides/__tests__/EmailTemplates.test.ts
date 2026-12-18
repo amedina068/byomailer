@@ -1,0 +1,41 @@
+import { mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { defineComponent } from 'vue';
+
+vi.mock('@inertiajs/vue3', () => ({
+    Head: defineComponent({ template: '<span />' }),
+    Link: defineComponent({ template: '<a><slot /></a>' }),
+    usePage: () => ({ props: { appUrl: 'https://byomailer.example' } }),
+}));
+vi.mock('@/layouts/documentation/DocumentationLayout.vue', () => ({
+    default: defineComponent({ template: '<main><slot /></main>' }),
+}));
+
+import EmailTemplates from '../EmailTemplates.vue';
+
+describe('Email templates guide', () => {
+    it('shows the Liquid tags and the rules of the sandbox', () => {
+        const text = mount(EmailTemplates).text();
+
+        expect(text).toContain('{% if plan == "pro" %}');
+        expect(text).toContain('{% for item in interests %}');
+        expect(text).toContain('API, MCP, Markdown and HTML templates only');
+        expect(text).toContain('output is HTML-escaped');
+        expect(text).toContain(
+            'A save refuses only a {% %} tag that is not valid.',
+        );
+        expect(text).toContain('Other text saves and sends the old way.');
+    });
+
+    it('shows the editor button and the hand-written section format', () => {
+        const text = mount(EmailTemplates).text();
+
+        expect(text).toContain('Show only to…');
+        expect(text).toContain('Who sees this section?');
+        expect(text).toContain(
+            `<div data-bm-condition='[{"category":"tags","mode":"any","values":["vip"]}]'>`,
+        );
+        expect(text).toContain(`<div data-bm-condition='{"segment_id": 4}'>`);
+        expect(text).toContain('is hidden, and the email still goes out.');
+    });
+});
