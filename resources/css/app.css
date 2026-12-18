@@ -8,6 +8,12 @@ body {
 
 @import 'tw-animate-css';
 
+/*
+ * `dark:` follows the `dark` class on <html>, not the OS setting. The
+ * appearance setting (Light, Dark or System) sets that class.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
@@ -128,7 +134,15 @@ body {
 }
 
 /* ─── BYOMailer Design System (light-first) ─────────── */
-:root {
+/*
+ * The light values are the default. `.dark` on <html> replaces them.
+ * `.light` keeps the light values for a page that has a fixed light
+ * palette, for example the public preference center.
+ */
+:root,
+.light {
+    color-scheme: light;
+
     /* Backgrounds — warm off-whites */
     --bm-base:         #F4F4F6;
     --bm-surface:      #FFFFFF;
@@ -191,6 +205,61 @@ body {
     --bm-sidebar-text-1:  #ECECEC;
     --bm-sidebar-text-2:  #888888;
     --bm-sidebar-text-3:  #828282;    /* 4.9:1 on --bm-sidebar, 4.5:1 on --bm-sidebar-surface */
+}
+
+/* ─── Dark theme ─────────────────────────────────────
+   The dark palette continues the sidebar: near-black surfaces,
+   light text and the lime accent #C8FF00. Text, badge and status
+   colors keep 4.5:1 on each dark surface. Radius, fonts and the
+   sidebar tokens do not change with the theme. */
+.dark {
+    color-scheme: dark;
+
+    /* Backgrounds */
+    --bm-base:         #0A0A0B;
+    --bm-surface:      #131316;
+    --bm-surface-2:    #1A1A1E;
+    --bm-elevated:     #222227;
+
+    /* Borders */
+    --bm-border:        #2A2A30;
+    --bm-border-hover:  #3E3E48;
+    --bm-border-strong: #34343C;
+
+    /* Brand accent — lime on near-black, dark text on lime */
+    --bm-accent:       #C8FF00;
+    --bm-accent-hover: #B4E600;
+    --bm-accent-dim:   rgba(200, 255, 0, 0.08);
+    --bm-accent-border: rgba(200, 255, 0, 0.18);
+    --bm-accent-text:  #0A0A0B;
+    --bm-accent-bright: #C8FF00;
+    --bm-accent-bright-dim: rgba(200, 255, 0, 0.10);
+
+    /* Semantic colors */
+    --bm-success:      #3DD68C;
+    --bm-success-dim:  rgba(61, 214, 140, 0.10);
+    --bm-success-light: #0F2A1C;
+    --bm-error:        #FF7A7A;
+    --bm-error-dim:    rgba(255, 122, 122, 0.10);
+    --bm-error-light:  #2E1515;
+    --bm-warning:      #F0B54A;
+    --bm-warning-dim:  rgba(240, 181, 74, 0.10);
+    --bm-warning-light: #2E2410;
+    --bm-info:         #7AB0FF;
+    --bm-info-dim:     rgba(122, 176, 255, 0.10);
+    --bm-info-light:   #14223D;
+
+    /* Text */
+    --bm-text-1:  #ECECEC;
+    --bm-text-2:  #A8A8B4;
+    --bm-text-3:  #9898A4;
+    --bm-text-4:  #8C8C98;
+
+    /* Shadows — darker, because a light shadow does not show on black */
+    --bm-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.30);
+    --bm-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.40), 0 1px 2px rgba(0, 0, 0, 0.30);
+    --bm-shadow:    0 2px 8px rgba(0, 0, 0, 0.40), 0 1px 3px rgba(0, 0, 0, 0.30);
+    --bm-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.50), 0 2px 8px rgba(0, 0, 0, 0.30);
 }
 
 /* ─── Marketing (light, cohesive) flagship utilities ─────
@@ -324,7 +393,8 @@ body {
 ::-webkit-scrollbar-thumb:hover { background: var(--bm-border-hover); }
 
 /* ─── Shadcn theme (light-first, dark sidebar) ──────── */
-:root {
+:root,
+.light {
     --background: #F4F4F6;
     --foreground: #111118;
     --card: #FFFFFF;
@@ -360,6 +430,34 @@ body {
     --sidebar-border: #2A2A30;
     --sidebar-ring: #6AAF00;
     --sidebar: #111114;
+}
+
+/* The shadcn variables in the dark theme. They use the dark --bm-* values. */
+.dark {
+    --background: #0A0A0B;
+    --foreground: #ECECEC;
+    --card: #131316;
+    --card-foreground: #ECECEC;
+    --popover: #1A1A1E;
+    --popover-foreground: #ECECEC;
+    --primary: #C8FF00;
+    --primary-foreground: #0A0A0B;
+    --secondary: #1A1A1E;
+    --secondary-foreground: #ECECEC;
+    --muted: #1A1A1E;
+    --muted-foreground: #A8A8B4;
+    --accent: #222227;
+    --accent-foreground: #ECECEC;
+    --destructive: #FF6B6B;
+    --destructive-foreground: #0A0A0B;
+    --border: #2A2A30;
+    --input: #34343C;
+    --ring: #C8FF00;
+    --chart-1: hsl(220 70% 62%);
+    --chart-2: hsl(160 60% 50%);
+    --chart-3: hsl(30 80% 60%);
+    --chart-4: hsl(280 65% 68%);
+    --chart-5: hsl(340 75% 64%);
 }
 
 @layer base {

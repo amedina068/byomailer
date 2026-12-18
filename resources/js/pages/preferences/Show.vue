@@ -113,7 +113,9 @@ function globalResubscribe(): void {
 </script>
 
 <template>
-    <div class="min-h-dvh bg-background px-6 py-12 text-zinc-900 antialiased">
+    <div
+        class="light min-h-dvh bg-background px-6 py-12 text-zinc-900 antialiased"
+    >
         <Head title="Email preferences" />
 
         <div class="mx-auto max-w-xl space-y-8">
@@ -133,8 +135,7 @@ function globalResubscribe(): void {
                     Choose which emails you want to receive at
                     <span class="font-mono text-zinc-900">{{
                         contact.email
-                    }}</span
-                    >. Turn a topic
+                    }}</span>. Turn a topic
                     <span class="font-semibold text-emerald-700">on</span> to
                     get it,
                     <span class="font-semibold text-zinc-900">off</span> to
