@@ -24,7 +24,9 @@ const SCALE_LABELS: Record<FontSizeKey, string> = {
 };
 
 const currentValue = computed<string | null>(
-    () => (props.editor.getAttributes('textStyle').fontSize as string | null) ?? null,
+    () =>
+        (props.editor.getAttributes('textStyle').fontSize as string | null) ??
+        null,
 );
 
 const currentLabel = computed<string>(() => {
@@ -51,7 +53,7 @@ const select = (px: number | null): void => {
     <div ref="rootRef" class="relative">
         <button
             type="button"
-            class="touch-target flex items-center gap-1 rounded-[var(--bm-radius-md)] px-2 py-1.5 text-xs transition hover:bg-muted disabled:opacity-50"
+            class="flex touch-target items-center gap-1 rounded-[var(--bm-radius-md)] px-2 py-1.5 text-xs transition hover:bg-muted disabled:opacity-50"
             :class="{ 'bg-muted': isOpen }"
             :disabled="disabled"
             :title="`Font size — ${currentLabel}`"
@@ -88,7 +90,11 @@ const select = (px: number | null): void => {
                 @click="select(px)"
             >
                 <span>{{ SCALE_LABELS[key] }}</span>
-                <span data-size-px class="font-mono text-xs text-muted-foreground">{{ px }}px</span>
+                <span
+                    data-size-px
+                    class="font-mono text-xs text-muted-foreground"
+                    >{{ px }}px</span
+                >
             </li>
         </ul>
     </div>

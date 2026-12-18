@@ -13,7 +13,9 @@ const props = defineProps<{
 const { isOpen, rootRef, toggle, close } = useToolbarMenu();
 
 const currentValue = computed<string | null>(
-    () => (props.editor.getAttributes('textStyle').fontFamily as string | null) ?? null,
+    () =>
+        (props.editor.getAttributes('textStyle').fontFamily as string | null) ??
+        null,
 );
 
 const currentLabel = computed<string>(() => {
@@ -35,7 +37,7 @@ const select = (value: string | null): void => {
     <div ref="rootRef" class="relative">
         <button
             type="button"
-            class="touch-target flex items-center gap-1 rounded-[var(--bm-radius-md)] px-2 py-1.5 text-xs transition hover:bg-muted disabled:opacity-50"
+            class="flex touch-target items-center gap-1 rounded-[var(--bm-radius-md)] px-2 py-1.5 text-xs transition hover:bg-muted disabled:opacity-50"
             :class="{ 'bg-muted': isOpen }"
             :disabled="disabled"
             :title="`Font family — ${currentLabel}`"

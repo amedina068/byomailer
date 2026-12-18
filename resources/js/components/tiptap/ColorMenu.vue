@@ -2,8 +2,14 @@
 import { computed, ref } from 'vue';
 import type { Editor } from '@tiptap/core';
 import { PhPalette } from '@phosphor-icons/vue';
-import { isValidHexColor, normalizeHexColor } from '@/components/tiptap/typography';
-import { loadRecentColors, pushRecentColor } from '@/components/tiptap/recentColors';
+import {
+    isValidHexColor,
+    normalizeHexColor,
+} from '@/components/tiptap/typography';
+import {
+    loadRecentColors,
+    pushRecentColor,
+} from '@/components/tiptap/recentColors';
 import { useToolbarMenu } from '@/components/tiptap/useToolbarMenu';
 
 const props = defineProps<{
@@ -18,10 +24,15 @@ const textValue = ref<string>('');
 const errorMessage = ref<string>('');
 
 const currentColor = computed<string | null>(
-    () => (props.editor.getAttributes('textStyle').color as string | null) ?? null,
+    () =>
+        (props.editor.getAttributes('textStyle').color as string | null) ??
+        null,
 );
 
-const apply = (hex: string, options: { close?: boolean } = { close: true }): void => {
+const apply = (
+    hex: string,
+    options: { close?: boolean } = { close: true },
+): void => {
     const normalized = normalizeHexColor(hex);
     if (!normalized) {
         errorMessage.value = 'Invalid hex (use #RRGGBB).';
@@ -57,7 +68,7 @@ const reset = (): void => {
     <div ref="rootRef" class="relative">
         <button
             type="button"
-            class="touch-target flex items-center gap-1 rounded-[var(--bm-radius-md)] p-1.5 transition hover:bg-muted disabled:opacity-50"
+            class="flex touch-target items-center gap-1 rounded-[var(--bm-radius-md)] p-1.5 transition hover:bg-muted disabled:opacity-50"
             :class="{ 'bg-muted': isOpen }"
             :disabled="disabled"
             title="Text color"
@@ -101,7 +112,9 @@ const reset = (): void => {
             </p>
 
             <div v-if="recents.length" class="mt-3">
-                <p class="mb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                <p
+                    class="mb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase"
+                >
                     Recent
                 </p>
                 <div class="flex gap-1.5">

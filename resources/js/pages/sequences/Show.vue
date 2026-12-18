@@ -33,7 +33,10 @@ import stepsRoutes from '@/routes/sequences/steps';
 import variablesRoutes from '@/routes/sequences/variables';
 import type { BreadcrumbItem } from '@/types';
 import type { NewsletterFilter, Segment } from '@/types/newsletters';
-import { sequenceStatusLabel, type SequenceStatusOption } from '@/types/sequences';
+import {
+    sequenceStatusLabel,
+    type SequenceStatusOption,
+} from '@/types/sequences';
 
 interface EmailIdentity {
     id: number;
@@ -154,18 +157,15 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 const sequenceViewMoreUrls = computed<StatLinks>(() => ({
     contacts: sequenceContacts.index(props.sequence.id).url,
-    completed: sequenceContacts.index(
-        props.sequence.id,
-        { query: { filter: 'completed' } },
-    ).url,
-    unsubscribed: sequenceContacts.index(
-        props.sequence.id,
-        { query: { filter: 'unsubscribed' } },
-    ).url,
-    clicked: sequenceContacts.index(
-        props.sequence.id,
-        { query: { filter: 'clicked' } },
-    ).url,
+    completed: sequenceContacts.index(props.sequence.id, {
+        query: { filter: 'completed' },
+    }).url,
+    unsubscribed: sequenceContacts.index(props.sequence.id, {
+        query: { filter: 'unsubscribed' },
+    }).url,
+    clicked: sequenceContacts.index(props.sequence.id, {
+        query: { filter: 'clicked' },
+    }).url,
 }));
 
 const sequenceStatCards = computed(() => {
@@ -249,7 +249,10 @@ const hasSteps = computed(() => props.sequence.steps.length > 0);
 const liveStepsWithoutUnsubscribeLink = computed<string[]>(() =>
     props.sequence.steps.flatMap((step, index) =>
         step.status === 'live' &&
-        needsUnsubscribeWarning(step.message?.html_content, step.message?.text_content)
+        needsUnsubscribeWarning(
+            step.message?.html_content,
+            step.message?.text_content,
+        )
             ? [`Step ${index + 1}`]
             : [],
     ),
@@ -453,13 +456,17 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
             <!-- Header -->
             <div
                 class="rounded-[var(--bm-radius-md)] border p-5"
-                style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs);"
+                style="
+                    background-color: var(--bm-surface);
+                    border-color: var(--bm-border);
+                    box-shadow: var(--bm-shadow-xs);
+                "
             >
                 <div class="flex items-start justify-between gap-4">
                     <div class="min-w-0 flex-1">
                         <p
-                            class="text-[10px] font-semibold uppercase tracking-widest"
-                            style="color: var(--bm-text-3);"
+                            class="text-[10px] font-semibold tracking-widest uppercase"
+                            style="color: var(--bm-text-3)"
                         >
                             Sequence
                         </p>
@@ -476,7 +483,11 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
                                 v-model="sequenceNameForm.name"
                                 type="text"
                                 class="min-w-[220px] rounded-[var(--bm-radius)] border px-2.5 py-1 text-xl font-semibold focus-visible:outline-none"
-                                style="background-color: var(--bm-base); border-color: var(--bm-border); color: var(--bm-text-1);"
+                                style="
+                                    background-color: var(--bm-base);
+                                    border-color: var(--bm-border);
+                                    color: var(--bm-text-1);
+                                "
                                 placeholder="Sequence name"
                                 @keydown.esc.prevent="cancelEditingName"
                                 @blur="handleSequenceNameBlur"
@@ -487,12 +498,16 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
                                 :disabled="sequenceNameForm.processing"
                                 @pointerdown="skipNextBlurSave = true"
                             >
-                                {{ sequenceNameForm.processing ? 'Saving…' : 'Save' }}
+                                {{
+                                    sequenceNameForm.processing
+                                        ? 'Saving…'
+                                        : 'Save'
+                                }}
                             </Button>
                             <button
                                 type="button"
                                 class="text-sm"
-                                style="color: var(--bm-text-3);"
+                                style="color: var(--bm-text-3)"
                                 @pointerdown="skipNextBlurSave = true"
                                 @click="cancelEditingName"
                             >
@@ -504,7 +519,7 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
                                 role="button"
                                 tabindex="0"
                                 class="truncate rounded-[var(--bm-radius)] text-xl font-semibold transition-colors focus-visible:outline-none"
-                                style="color: var(--bm-text-1);"
+                                style="color: var(--bm-text-1)"
                                 @click="startEditingName"
                                 @keydown.enter.prevent="startEditingName"
                                 @keydown.space.prevent="startEditingName"
@@ -517,7 +532,10 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
                                 title="Edit name"
                                 @click="startEditingName"
                             >
-                                <PhPencilSimple :size="16" style="color: var(--bm-text-3);" />
+                                <PhPencilSimple
+                                    :size="16"
+                                    style="color: var(--bm-text-3)"
+                                />
                                 <span class="sr-only">Edit name</span>
                             </button>
                         </div>
@@ -539,7 +557,7 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
                         />
                     </div>
                 </div>
-                <p class="mt-3 text-sm" style="color: var(--bm-text-3);">
+                <p class="mt-3 text-sm" style="color: var(--bm-text-3)">
                     Draft sequences can be edited freely. Go live when the
                     sequence is ready to start.
                 </p>
@@ -551,28 +569,35 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
                     v-for="card in sequenceStatCards"
                     :key="card.key"
                     class="rounded-[var(--bm-radius)] border p-4"
-                    style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs);"
+                    style="
+                        background-color: var(--bm-surface);
+                        border-color: var(--bm-border);
+                        box-shadow: var(--bm-shadow-xs);
+                    "
                 >
                     <p
-                        class="truncate text-[10px] font-semibold uppercase tracking-widest"
-                        style="color: var(--bm-text-3);"
+                        class="truncate text-[10px] font-semibold tracking-widest uppercase"
+                        style="color: var(--bm-text-3)"
                     >
                         {{ card.label }}
                     </p>
                     <p
                         class="mt-1.5 text-2xl font-semibold tabular-nums"
-                        style="font-family: var(--bm-font-mono); color: var(--bm-text-1);"
+                        style="
+                            font-family: var(--bm-font-mono);
+                            color: var(--bm-text-1);
+                        "
                     >
                         {{ formatNumber(card.value) }}
                     </p>
                     <div class="mt-3 flex items-center justify-between gap-2">
-                        <span class="text-xs" style="color: var(--bm-text-3);">
+                        <span class="text-xs" style="color: var(--bm-text-3)">
                             {{ card.description }}
                         </span>
                         <Link
                             :href="card.href"
-                            class="touch-target inline-flex items-center justify-center text-xs font-medium transition hover:underline"
-                            style="color: var(--bm-accent);"
+                            class="inline-flex touch-target items-center justify-center text-xs font-medium transition hover:underline"
+                            style="color: var(--bm-accent)"
                         >
                             View more
                         </Link>
@@ -583,35 +608,58 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
             <!-- Mail metrics (across all steps) -->
             <div
                 class="rounded-[var(--bm-radius-md)] border"
-                style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs); overflow: hidden;"
+                style="
+                    background-color: var(--bm-surface);
+                    border-color: var(--bm-border);
+                    box-shadow: var(--bm-shadow-xs);
+                    overflow: hidden;
+                "
             >
                 <div
                     class="flex items-center justify-between gap-3 border-b px-5 py-3"
-                    style="border-color: var(--bm-border);"
+                    style="border-color: var(--bm-border)"
                 >
-                    <h2 class="text-sm font-semibold" style="color: var(--bm-text-1);">
+                    <h2
+                        class="text-sm font-semibold"
+                        style="color: var(--bm-text-1)"
+                    >
                         Email performance
                     </h2>
-                    <p class="text-xs tabular-nums" style="font-family: var(--bm-font-mono); color: var(--bm-text-3);">
-                        {{ formatNumber(props.sequenceMailMetrics.total) }} total
+                    <p
+                        class="text-xs tabular-nums"
+                        style="
+                            font-family: var(--bm-font-mono);
+                            color: var(--bm-text-3);
+                        "
+                    >
+                        {{ formatNumber(props.sequenceMailMetrics.total) }}
+                        total
                     </p>
                 </div>
-                <div class="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-5">
+                <div
+                    class="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-5"
+                >
                     <div
                         v-for="card in sequenceMailMetricCards"
                         :key="card.label"
                         class="rounded-[var(--bm-radius)] border px-3.5 py-3"
-                        style="background-color: var(--bm-base); border-color: var(--bm-border);"
+                        style="
+                            background-color: var(--bm-base);
+                            border-color: var(--bm-border);
+                        "
                     >
                         <p
-                            class="truncate text-[10px] font-semibold uppercase tracking-widest"
-                            style="color: var(--bm-text-3);"
+                            class="truncate text-[10px] font-semibold tracking-widest uppercase"
+                            style="color: var(--bm-text-3)"
                         >
                             {{ card.label }}
                         </p>
                         <p
                             class="mt-1.5 text-xl font-semibold tabular-nums"
-                            style="font-family: var(--bm-font-mono); color: var(--bm-text-1);"
+                            style="
+                                font-family: var(--bm-font-mono);
+                                color: var(--bm-text-1);
+                            "
                         >
                             {{ card.value }}
                         </p>
@@ -626,19 +674,33 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
             <!-- Steps -->
             <div
                 class="rounded-[var(--bm-radius-md)] border"
-                style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs); overflow: hidden;"
+                style="
+                    background-color: var(--bm-surface);
+                    border-color: var(--bm-border);
+                    box-shadow: var(--bm-shadow-xs);
+                    overflow: hidden;
+                "
             >
                 <div
                     class="flex items-center justify-between gap-3 border-b px-5 py-3"
-                    style="border-color: var(--bm-border);"
+                    style="border-color: var(--bm-border)"
                 >
                     <div class="flex items-center gap-2">
-                        <h2 class="text-sm font-semibold" style="color: var(--bm-text-1);">
+                        <h2
+                            class="text-sm font-semibold"
+                            style="color: var(--bm-text-1)"
+                        >
                             Steps
                         </h2>
                         <span
                             class="px-1.5 py-0.5 text-[10px] tabular-nums"
-                            style="font-family: var(--bm-font-mono); background-color: var(--bm-base); border: 1px solid var(--bm-border); color: var(--bm-text-3); border-radius: 3px;"
+                            style="
+                                font-family: var(--bm-font-mono);
+                                background-color: var(--bm-base);
+                                border: 1px solid var(--bm-border);
+                                color: var(--bm-text-3);
+                                border-radius: 3px;
+                            "
                         >
                             {{ props.sequence.steps.length }}
                         </span>
@@ -658,13 +720,19 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
                     <Link
                         v-for="(step, index) in props.sequence.steps"
                         :key="step.id"
-                        :href="stepsRoutes.show([props.sequence.id, step.id]).url"
+                        :href="
+                            stepsRoutes.show([props.sequence.id, step.id]).url
+                        "
                         class="flex items-center gap-4 border-b px-5 py-3.5 transition-colors last:border-b-0 hover:bg-[var(--bm-surface-2)]"
-                        style="border-color: var(--bm-border);"
+                        style="border-color: var(--bm-border)"
                     >
                         <span
                             class="flex size-7 shrink-0 items-center justify-center rounded-[var(--bm-radius)] text-xs font-semibold tabular-nums"
-                            style="font-family: var(--bm-font-mono); background-color: var(--bm-accent-bright-dim); color: var(--bm-accent);"
+                            style="
+                                font-family: var(--bm-font-mono);
+                                background-color: var(--bm-accent-bright-dim);
+                                color: var(--bm-accent);
+                            "
                         >
                             {{ index + 1 }}
                         </span>
@@ -672,9 +740,11 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
                             <div class="flex items-center gap-2">
                                 <p
                                     class="truncate text-[13px] font-medium"
-                                    style="color: var(--bm-text-1);"
+                                    style="color: var(--bm-text-1)"
                                 >
-                                    {{ step.message?.subject ?? 'Untitled step' }}
+                                    {{
+                                        step.message?.subject ?? 'Untitled step'
+                                    }}
                                 </p>
                                 <span
                                     class="inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5"
@@ -693,56 +763,159 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
                                         borderRadius: '3px',
                                     }"
                                 >
-                                    {{ sequenceStatusLabel(props.sequenceStatuses, step.status) }}
+                                    {{
+                                        sequenceStatusLabel(
+                                            props.sequenceStatuses,
+                                            step.status,
+                                        )
+                                    }}
                                 </span>
                             </div>
-                            <p class="mt-0.5 text-xs" style="color: var(--bm-text-3);">
+                            <p
+                                class="mt-0.5 text-xs"
+                                style="color: var(--bm-text-3)"
+                            >
                                 {{ stepDelayLabel(step, index) }}
                                 ·
                                 <span
                                     class="tabular-nums"
-                                    style="font-family: var(--bm-font-mono);"
-                                >{{ formatNumber(stepStats[step.id]?.contacts ?? 0) }}</span>
-                                contact{{ (stepStats[step.id]?.contacts ?? 0) === 1 ? '' : 's' }}
+                                    style="font-family: var(--bm-font-mono)"
+                                    >{{
+                                        formatNumber(
+                                            stepStats[step.id]?.contacts ?? 0,
+                                        )
+                                    }}</span
+                                >
+                                contact{{
+                                    (stepStats[step.id]?.contacts ?? 0) === 1
+                                        ? ''
+                                        : 's'
+                                }}
                             </p>
                             <div
                                 class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]"
-                                style="color: var(--bm-text-3);"
+                                style="color: var(--bm-text-3)"
                             >
                                 <span>
                                     Sent
-                                    <span class="ml-1 tabular-nums" style="font-family: var(--bm-font-mono); color: var(--bm-text-1);">{{ formatNumber(metricsForStep(step.id).sent) }}</span>
+                                    <span
+                                        class="ml-1 tabular-nums"
+                                        style="
+                                            font-family: var(--bm-font-mono);
+                                            color: var(--bm-text-1);
+                                        "
+                                        >{{
+                                            formatNumber(
+                                                metricsForStep(step.id).sent,
+                                            )
+                                        }}</span
+                                    >
                                 </span>
                                 <span>
                                     Delivered
-                                    <span class="ml-1 tabular-nums" style="font-family: var(--bm-font-mono); color: var(--bm-text-1);">{{ formatNumber(metricsForStep(step.id).delivered) }}</span>
+                                    <span
+                                        class="ml-1 tabular-nums"
+                                        style="
+                                            font-family: var(--bm-font-mono);
+                                            color: var(--bm-text-1);
+                                        "
+                                        >{{
+                                            formatNumber(
+                                                metricsForStep(step.id)
+                                                    .delivered,
+                                            )
+                                        }}</span
+                                    >
                                 </span>
                                 <span>
                                     Opened
-                                    <span class="ml-1 tabular-nums" style="font-family: var(--bm-font-mono); color: var(--bm-text-1);">{{ formatNumber(metricsForStep(step.id).opened) }}</span>
-                                    <span class="ml-1" style="color: var(--bm-text-3);">({{ formatRate(metricsForStep(step.id).open_rate) }})</span>
+                                    <span
+                                        class="ml-1 tabular-nums"
+                                        style="
+                                            font-family: var(--bm-font-mono);
+                                            color: var(--bm-text-1);
+                                        "
+                                        >{{
+                                            formatNumber(
+                                                metricsForStep(step.id).opened,
+                                            )
+                                        }}</span
+                                    >
+                                    <span
+                                        class="ml-1"
+                                        style="color: var(--bm-text-3)"
+                                        >({{
+                                            formatRate(
+                                                metricsForStep(step.id)
+                                                    .open_rate,
+                                            )
+                                        }})</span
+                                    >
                                 </span>
                                 <span>
                                     Bounced
-                                    <span class="ml-1 tabular-nums" style="font-family: var(--bm-font-mono); color: var(--bm-text-1);">{{ formatNumber(metricsForStep(step.id).bounced) }}</span>
+                                    <span
+                                        class="ml-1 tabular-nums"
+                                        style="
+                                            font-family: var(--bm-font-mono);
+                                            color: var(--bm-text-1);
+                                        "
+                                        >{{
+                                            formatNumber(
+                                                metricsForStep(step.id).bounced,
+                                            )
+                                        }}</span
+                                    >
                                 </span>
                                 <span>
                                     Unsub
-                                    <span class="ml-1 tabular-nums" style="font-family: var(--bm-font-mono); color: var(--bm-text-1);">{{ formatNumber(metricsForStep(step.id).unsubscribed) }}</span>
+                                    <span
+                                        class="ml-1 tabular-nums"
+                                        style="
+                                            font-family: var(--bm-font-mono);
+                                            color: var(--bm-text-1);
+                                        "
+                                        >{{
+                                            formatNumber(
+                                                metricsForStep(step.id)
+                                                    .unsubscribed,
+                                            )
+                                        }}</span
+                                    >
                                 </span>
-                                <span v-if="metricsForStep(step.id).complained > 0">
+                                <span
+                                    v-if="
+                                        metricsForStep(step.id).complained > 0
+                                    "
+                                >
                                     Complained
-                                    <span class="ml-1 tabular-nums" style="font-family: var(--bm-font-mono); color: var(--bm-text-1);">{{ formatNumber(metricsForStep(step.id).complained) }}</span>
+                                    <span
+                                        class="ml-1 tabular-nums"
+                                        style="
+                                            font-family: var(--bm-font-mono);
+                                            color: var(--bm-text-1);
+                                        "
+                                        >{{
+                                            formatNumber(
+                                                metricsForStep(step.id)
+                                                    .complained,
+                                            )
+                                        }}</span
+                                    >
                                 </span>
                             </div>
                         </div>
-                        <PhCaretRight :size="16" class="shrink-0" style="color: var(--bm-text-3);" />
+                        <PhCaretRight
+                            :size="16"
+                            class="shrink-0"
+                            style="color: var(--bm-text-3)"
+                        />
                     </Link>
                 </div>
                 <div
                     v-else
                     class="px-5 py-10 text-center text-sm"
-                    style="color: var(--bm-text-3);"
+                    style="color: var(--bm-text-3)"
                 >
                     No steps yet. Add your first message to start the flow.
                 </div>
@@ -751,19 +924,30 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
             <!-- Filters -->
             <div
                 class="rounded-[var(--bm-radius-md)] border"
-                style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs); overflow: hidden;"
+                style="
+                    background-color: var(--bm-surface);
+                    border-color: var(--bm-border);
+                    box-shadow: var(--bm-shadow-xs);
+                    overflow: hidden;
+                "
             >
                 <div
                     class="border-b px-5 py-3"
-                    style="border-color: var(--bm-border);"
+                    style="border-color: var(--bm-border)"
                 >
                     <div class="flex items-center gap-2">
-                        <PhFunnelSimple :size="16" style="color: var(--bm-text-3);" />
-                        <h2 class="text-sm font-semibold" style="color: var(--bm-text-1);">
+                        <PhFunnelSimple
+                            :size="16"
+                            style="color: var(--bm-text-3)"
+                        />
+                        <h2
+                            class="text-sm font-semibold"
+                            style="color: var(--bm-text-1)"
+                        >
                             Audience filters
                         </h2>
                     </div>
-                    <p class="mt-1 text-xs" style="color: var(--bm-text-3);">
+                    <p class="mt-1 text-xs" style="color: var(--bm-text-3)">
                         Contacts who don't match are removed from the sequence.
                     </p>
                 </div>
@@ -792,22 +976,37 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
 
             <!-- Variable defaults -->
             <div
-                v-if="props.detectedVariables && props.detectedVariables.length > 0"
+                v-if="
+                    props.detectedVariables &&
+                    props.detectedVariables.length > 0
+                "
                 class="rounded-[var(--bm-radius-md)] border"
-                style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs); overflow: hidden;"
+                style="
+                    background-color: var(--bm-surface);
+                    border-color: var(--bm-border);
+                    box-shadow: var(--bm-shadow-xs);
+                    overflow: hidden;
+                "
             >
                 <div
                     class="flex items-center gap-2 border-b px-5 py-3"
-                    style="border-color: var(--bm-border);"
+                    style="border-color: var(--bm-border)"
                 >
-                    <PhSlidersHorizontal :size="16" style="color: var(--bm-text-3);" />
-                    <h2 class="text-sm font-semibold" style="color: var(--bm-text-1);">
+                    <PhSlidersHorizontal
+                        :size="16"
+                        style="color: var(--bm-text-3)"
+                    />
+                    <h2
+                        class="text-sm font-semibold"
+                        style="color: var(--bm-text-1)"
+                    >
                         Variable defaults
                     </h2>
                 </div>
                 <div class="p-5">
-                    <p class="text-sm" style="color: var(--bm-text-3);">
-                        Set fallback values for template variables used across steps.
+                    <p class="text-sm" style="color: var(--bm-text-3)">
+                        Set fallback values for template variables used across
+                        steps.
                     </p>
                     <div class="mt-4 space-y-3">
                         <div
@@ -818,24 +1017,35 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
                             <label
                                 :for="`seq_var_${variable}`"
                                 class="text-sm font-medium"
-                                style="font-family: var(--bm-font-mono); color: var(--bm-text-1);"
+                                style="
+                                    font-family: var(--bm-font-mono);
+                                    color: var(--bm-text-1);
+                                "
                             >
                                 {{ variable }}
                             </label>
                             <input
                                 :id="`seq_var_${variable}`"
-                                v-model="contentVariablesForm.content_variables[variable]"
+                                v-model="
+                                    contentVariablesForm.content_variables[
+                                        variable
+                                    ]
+                                "
                                 type="text"
                                 :placeholder="`Default value for ${variable}`"
                                 class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:outline-none"
-                                style="background-color: var(--bm-base); border-color: var(--bm-border); color: var(--bm-text-1);"
+                                style="
+                                    background-color: var(--bm-base);
+                                    border-color: var(--bm-border);
+                                    color: var(--bm-text-1);
+                                "
                                 :disabled="contentVariablesForm.processing"
                             />
                             <p
                                 v-if="isFromGlobalDefault(variable)"
                                 aria-live="polite"
                                 class="text-xs"
-                                style="color: var(--bm-text-4);"
+                                style="color: var(--bm-text-4)"
                             >
                                 This matches your global default.
                             </p>
@@ -846,7 +1056,11 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
                             :disabled="contentVariablesForm.processing"
                             @click="saveContentVariables"
                         >
-                            {{ contentVariablesForm.processing ? 'Saving…' : 'Save defaults' }}
+                            {{
+                                contentVariablesForm.processing
+                                    ? 'Saving…'
+                                    : 'Save defaults'
+                            }}
                         </Button>
                     </div>
                 </div>
@@ -858,7 +1072,9 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
             :is-live="props.sequence.status === 'live'"
             :impact="props.statusImpact"
             label="sequence"
-            @update:is-open="(open: boolean) => !open && (statusToggle.confirming = false)"
+            @update:is-open="
+                (open: boolean) => !open && (statusToggle.confirming = false)
+            "
             @confirm="statusToggle.confirm"
         >
             <ComplianceWarnings
