@@ -193,11 +193,14 @@ Before you upgrade to the version with Liquid content, do these steps:
 
 1. Run `php artisan messages:liquid-check` in your app container. In a Compose install, run `docker compose exec web php artisan messages:liquid-check`. The command changes nothing.
 2. Read each output line. A line names an unsent message whose output changes, and what to do for it.
-3. Make sure that each date in the audience filters of your segments, sequences and newsletters has the format `YYYY-MM-DD`.
+3. Run `php artisan audience-filters:check` in the same container. The command changes nothing.
+4. Open each listed segment, sequence or newsletter and fix the filter.
 
 There is no migration and no new setting.
 
-A stored audience filter that BYOMailer cannot read in full now reaches nobody. Before, it reached every contact. This applies to empty or unusable values, a broken date, and a missing or foreign segment. A newsletter send with a missing or foreign segment stops and is marked failed. Other such filters reach no contact. A live sequence with such a filter exits its contacts. New saves already refuse these filters, so only old stored data changes.
+A stored audience filter that BYOMailer cannot read in full now reaches nobody, not every contact. This applies to empty or unusable values, a broken date, and a missing or foreign segment. A newsletter send with a missing or foreign segment stops and is marked failed. Other such filters reach no contact. A live sequence with such a filter exits its contacts.
+
+New saves already refuse these filters, so only old stored data changes. Steps 3 and 4 find and fix this data.
 
 ## API changes
 
