@@ -136,7 +136,9 @@ class ContentConditionStorageTest extends TestCase
 
         $this->runChunk($newsletter, $newsletter->message, $bob);
 
-        $this->assertSame(['name', 'unsubscribe_url', 'preferences_url'], array_keys($this->mailOf($bob)->template_data));
+        // MySQL stores a JSON object with its keys in its own order.
+        $this->assertEqualsCanonicalizing(['name', 'unsubscribe_url', 'preferences_url'], array_keys($this->mailOf($bob)->template_data));
+        $this->assertArrayNotHasKey('bm_condition', $this->mailOf($bob)->template_data);
     }
 
     /**
@@ -238,7 +240,12 @@ class ContentConditionStorageTest extends TestCase
         $vera = $this->contact('Vera', vip: true);
         $this->sequenceQueries($twoSections, 1, $vera);
 
-        $this->assertSame([self::key(self::tags('vip')) => true, self::key(self::tags('gold')) => false], $this->storedResults($vera));
+        $expected = [self::key(self::tags('vip')) => true, self::key(self::tags('gold')) => false];
+        $stored = (array) $this->storedResults($vera);
+        // MySQL stores a JSON object with its keys in its own order.
+        ksort($expected);
+        ksort($stored);
+        $this->assertSame($expected, $stored);
         $toVera = $this->sentEmails()[array_key_last($this->sentEmails())];
         $this->assertStringContainsString('VIP code', (string) $toVera->getHtmlBody());
         $this->assertStringNotContainsString('Gold code', (string) $toVera->getHtmlBody());
