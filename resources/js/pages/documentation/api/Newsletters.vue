@@ -4,11 +4,10 @@ import { Head } from '@inertiajs/vue3';
 import type { Endpoint } from '@/components/documentation/EndpointCard.vue';
 import EndpointCard from '@/components/documentation/EndpointCard.vue';
 import type { Field } from '@/components/documentation/FieldList.vue';
-import LiquidContentNote, {
-    liquidContentFields,
-} from '@/components/documentation/LiquidContentNote.vue';
+import LiquidContentNote from '@/components/documentation/LiquidContentNote.vue';
 import { useDocumentationSidebar } from '@/composables/useDocumentationSidebar';
 import DocumentationLayout from '@/layouts/documentation/DocumentationLayout.vue';
+import { liquidContentFields } from '@/lib/liquidContentFields';
 
 const filterChildFields: Field[] = [
     {
