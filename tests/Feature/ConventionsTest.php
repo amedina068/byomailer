@@ -343,6 +343,24 @@ class ConventionsTest extends TestCase
     }
 
     /**
+     * `effectiveFilters()` gives no filter for a missing segment, and no
+     * filter means every contact. Only the resources show it. A send or a
+     * count must use `audienceFilters()`, which matches no contact then.
+     */
+    public function test_only_resources_read_effective_filters(): void
+    {
+        $offenders = array_values(array_filter(
+            $this->filesThatCall('app', ['effectiveFilters']),
+            fn (string $offender): bool => ! str_starts_with($offender, 'app/Http/Resources/')
+                && ! str_starts_with($offender, 'app/Models/Concerns/ResolvesSegmentFilters.php:'),
+        ));
+
+        $this->assertSame([], $offenders, 'Use `audienceFilters()` to send to or count an audience. '
+            .'`effectiveFilters()` is for display in app/Http/Resources only. For a missing segment it gives no filter, '
+            .'and no filter means every contact: '.implode(', ', $offenders));
+    }
+
+    /**
      * Each read and send path renders content through `Message::render()`, so
      * no path skips the branch, the escaping or the rendered-shape check. The
      * file lists are fixed on purpose: a new caller needs a change here and a

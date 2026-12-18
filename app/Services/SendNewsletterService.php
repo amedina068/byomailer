@@ -55,6 +55,16 @@ class SendNewsletterService
             return;
         }
 
+        if ($newsletter->segmentIsMissing()) {
+            Log::warning('SendNewsletterService: the segment of the newsletter does not exist. The send stopped.', [
+                'newsletter_id' => $newsletter->id,
+                'segment_id' => $newsletter->segment_id,
+            ]);
+            $newsletter->update(['status' => NewsletterStatus::Failed]);
+
+            return;
+        }
+
         $decision = $this->sendingGate->evaluate($owner);
 
         if (! $decision->allowed) {
@@ -90,7 +100,7 @@ class SendNewsletterService
 
         [$templateNameA, $templateNameB] = $this->templateNames($newsletter, $owner, $messageA, $messageB);
 
-        $filters = $newsletter->effectiveFilters();
+        $filters = $newsletter->audienceFilters();
 
         $recipientQuery = $this->contactFilterService->newsletterRecipientsQuery(
             $newsletter->client_id,

@@ -298,7 +298,7 @@ class SendSequenceContactMailJob implements ShouldQueue
 
     private function contactMatchesSequenceFilters(ContactMail $mail, ContactFilterService $contactFilterService): bool
     {
-        $filters = $mail->sequenceStep->sequence->effectiveFilters();
+        $filters = $mail->sequenceStep->sequence->audienceFilters();
 
         return empty($filters) || $contactFilterService->contactMatchesFilters($mail->contact, $filters);
     }
