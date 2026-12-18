@@ -100,3 +100,21 @@ describe('AppSidebarLayout banners', () => {
         ).toBe(false);
     });
 });
+
+describe('AppSidebarLayout keyboard access', () => {
+    it('puts the skip link before the sidebar', () => {
+        const html = mountLayout().html();
+
+        expect(html.indexOf('Skip to main content')).toBeGreaterThan(-1);
+        expect(html.indexOf('Skip to main content')).toBeLessThan(
+            html.indexOf('app-sidebar-stub'),
+        );
+    });
+
+    it('lets the skip link move focus to the main content', () => {
+        const main = mountLayout().get('#main-content');
+
+        expect(main.attributes('tabindex')).toBe('-1');
+        expect(main.text()).toContain('under review');
+    });
+});
