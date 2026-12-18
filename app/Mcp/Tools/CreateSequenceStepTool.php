@@ -91,9 +91,9 @@ class CreateSequenceStepTool extends Tool
             'email_identity_id' => $schema->integer()
                 ->description('Verified sender identity id to send this step from.')
                 ->required(),
-            'subject' => $schema->string()->description('Email subject line. Supports {{ variable }} template tags.'),
-            'preview_text' => $schema->string()->description('Inbox preview / preheader text.'),
-            'html_content' => $schema->string()->description('HTML body of the step. Plain-text is derived automatically. Send html_content or markdown_content, not both.'),
+            'subject' => $schema->string()->description('Email subject line. Supports {{ variable }} placeholders and Liquid, for example {{ name | default: "friend" }}.'),
+            'preview_text' => $schema->string()->description('Inbox preview / preheader text. Supports Liquid.'),
+            'html_content' => $schema->string()->description('HTML body of the step. Plain-text is derived automatically. Send html_content or markdown_content, not both. Supports Liquid, for example {% if %} and {% for %}. Wrap a part in <div data-bm-condition=\'[...]\'> to show it only to the contacts that match. The server instructions give the format. A save refuses only an invalid {% %} tag or an invalid condition.'),
             'markdown_content' => $this->markdownContentSchema($schema),
             ...$this->filtersSchema($schema, 'Step filters. A contact who does not match them skips only this step and moves on to the next step. The sequence filters still apply first. Use view-newsletter-filters-tool to build the array. Omit to send this step to every contact in the sequence.'),
         ];

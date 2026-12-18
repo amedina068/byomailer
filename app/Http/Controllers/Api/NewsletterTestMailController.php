@@ -24,7 +24,7 @@ class NewsletterTestMailController extends Controller
      * account of your client. The newsletter needs a verified email identity. The
      * limit is 5 requests a minute for each user.
      */
-    #[Response(422, description: 'The newsletter has no sender (`email_identity_id`), or SES did not accept the email (`send`).', type: 'array{message: string, errors: array{email_identity_id?: list<string>, send?: list<string>}}')]
+    #[Response(422, description: 'The newsletter has no sender (`email_identity_id`). Or the content did not render because of a Liquid error, or SES did not accept the email (`send`).', type: 'array{message: string, errors: array{email_identity_id?: list<string>, send?: list<string>}}')]
     public function __invoke(Request $request, int $newsletterId): JsonResponse
     {
         $user = $request->user();

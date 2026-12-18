@@ -145,9 +145,9 @@ class UpdateSequenceStepTool extends Tool
                 ->description('Verified sender identity id to send this step from.'),
             'email_template_id' => $schema->integer()
                 ->description('Optional email template id to wrap the content. Pass null to remove the template.'),
-            'subject' => $schema->string()->description('Email subject line. Supports {{ variable }} template tags.'),
-            'preview_text' => $schema->string()->description('Inbox preview / preheader text.'),
-            'html_content' => $schema->string()->description('HTML body of the step. Plain-text is derived automatically. Send html_content or markdown_content, not both.'),
+            'subject' => $schema->string()->description('Email subject line. Supports {{ variable }} placeholders and Liquid, for example {{ name | default: "friend" }}.'),
+            'preview_text' => $schema->string()->description('Inbox preview / preheader text. Supports Liquid.'),
+            'html_content' => $schema->string()->description('HTML body of the step. Plain-text is derived automatically. Send html_content or markdown_content, not both. Supports Liquid, for example {% if %} and {% for %}. Wrap a part in <div data-bm-condition=\'[...]\'> to show it only to the contacts that match. The server instructions give the format. A save refuses only an invalid {% %} tag or an invalid condition.'),
             'markdown_content' => $this->markdownContentSchema($schema),
             ...$this->filtersSchema($schema, 'Step filters. A contact who does not match them skips only this step and moves on to the next step. The sequence filters still apply first. Use view-newsletter-filters-tool to build the array. Pass an empty array to clear the filters.'),
             ...$this->confirmLiveSchema($schema),
