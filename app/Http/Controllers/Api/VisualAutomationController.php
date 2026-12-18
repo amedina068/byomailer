@@ -10,6 +10,7 @@ use App\Http\Requests\Api\UpdateVisualAutomationRequest;
 use App\Http\Requests\StoreVisualAutomationRequest;
 use App\Http\Resources\VisualAutomationResource;
 use App\Models\VisualAutomation;
+use App\Support\VisualAutomationReentry;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +21,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-#[Group('Visual automations', 'A visual automation is a workflow graph: one trigger, then actions, delays and yes or no conditions. A new automation is a draft. A live automation cannot be changed. Pause it first with the status endpoint.', weight: 13)]
+#[Group('Visual automations', 'A visual automation is a workflow graph: 1 to 5 triggers, then actions, delays and yes or no conditions. The re-entry setting decides if a contact can enter it again. A new automation is a draft. A live automation cannot be changed. Pause it first with the status endpoint.', weight: 13)]
 class VisualAutomationController extends Controller
 {
     /**
@@ -81,7 +82,7 @@ class VisualAutomationController extends Controller
      * Update a visual automation.
      *
      * Changes the fields that you send. A sent `workflow` replaces the whole
-     * stored workflow. A live automation cannot be changed: the response is
+     * stored workflow. A sent `reentry` of `never` clears `reentry_wait_days`. A live automation cannot be changed: the response is
      * 422. Pause it with the status endpoint first. Only `project_ids` can
      * change on a live automation.
      */
@@ -112,6 +113,8 @@ class VisualAutomationController extends Controller
      * Delete a visual automation.
      *
      * Deletes the automation. The contacts in it stop at their current step.
+     * If another automation starts this automation, the response is 422.
+     * Remove the start_automation step from that automation first.
      */
     public function destroy(int $visualAutomationId, DeleteVisualAutomation $deleteVisualAutomation): Response
     {
@@ -128,7 +131,10 @@ class VisualAutomationController extends Controller
      */
     private function definitionOf(array $data): array
     {
-        return Arr::except($data, ['project_ids']);
+        return [
+            ...Arr::only($data, ['name', 'workflow']),
+            ...VisualAutomationReentry::attributes($data),
+        ];
     }
 
     /**

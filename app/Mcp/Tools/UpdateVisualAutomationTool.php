@@ -16,7 +16,7 @@ use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 
-#[Description('Change the name or the workflow of a draft visual automation of the authenticated account. Only the fields you pass change. A passed workflow replaces the whole stored workflow, so start from the "workflow" of visual-automation-details. A live automation cannot be changed, because the engine runs its workflow now: pause it first with set-visual-automation-status (status "draft"), change it, then switch it on again. The save runs the same checks as the dashboard. If a check fails, nothing is saved and the error names each step with a problem. Returns the updated automation.')]
+#[Description('Change the name, the workflow or the re-entry setting of a draft visual automation of the authenticated account. Only the fields you pass change. A passed workflow replaces the whole stored workflow, so start from the "workflow" of visual-automation-details. A live automation cannot be changed, because the engine runs its workflow now: pause it first with set-visual-automation-status (status "draft"), change it, then switch it on again. The save runs the same checks as the dashboard. If a check fails, nothing is saved and the error names each step with a problem. Returns the updated automation.')]
 class UpdateVisualAutomationTool extends Tool
 {
     use HandlesVisualAutomations;
@@ -48,7 +48,7 @@ class UpdateVisualAutomationTool extends Tool
             return $this->liveRefusal($automation);
         }
 
-        $data = $this->validateVisualAutomation($user, $this->visualAutomationInput($request, $automation), $this->workflowValidator, $this->statusService);
+        $data = $this->validateVisualAutomation($user, $this->visualAutomationInput($request, $automation), $this->workflowValidator, $this->statusService, $automation->id);
 
         if ($data instanceof Response) {
             return $data;

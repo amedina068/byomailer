@@ -7097,7 +7097,7 @@
             },
             "patch": {
                 "operationId": "v1.visual-automations.update",
-                "description": "Changes the fields that you send. A sent `workflow` replaces the whole\nstored workflow. A live automation cannot be changed: the response is\n422. Pause it with the status endpoint first. Only `project_ids` can\nchange on a live automation.",
+                "description": "Changes the fields that you send. A sent `workflow` replaces the whole\nstored workflow. A sent `reentry` of `never` clears `reentry_wait_days`. A live automation cannot be changed: the response is\n422. Pause it with the status endpoint first. Only `project_ids` can\nchange on a live automation.",
                 "summary": "Update a visual automation",
                 "tags": [
                     "Visual automations"
@@ -7184,7 +7184,7 @@
             },
             "delete": {
                 "operationId": "v1.visual-automations.destroy",
-                "description": "Deletes the automation. The contacts in it stop at their current step.",
+                "description": "Deletes the automation. The contacts in it stop at their current step.\nIf another automation starts this automation, the response is 422.\nRemove the start_automation step from that automation first.",
                 "summary": "Delete a visual automation",
                 "tags": [
                     "Visual automations"
@@ -9658,7 +9658,11 @@
                         ]
                     },
                     "reentry": {
-                        "type": "string"
+                        "type": "string",
+                        "enum": [
+                            "never",
+                            "after_exit"
+                        ]
                     },
                     "reentry_wait_days": {
                         "type": [
