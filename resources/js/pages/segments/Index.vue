@@ -79,7 +79,7 @@ const setArchived = (segment: SegmentListItem, archived: boolean): void => {
 
             <div
                 v-if="archivedCount > 0 || showingArchived"
-                class="flex items-center gap-1 text-sm"
+                class="flex items-center gap-1 text-sm touch:gap-2"
             >
                 <Link
                     :href="segmentsIndex().url"

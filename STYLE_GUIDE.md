@@ -102,17 +102,17 @@ The user can also select the Dark theme on `/settings/appearance`. The Dark valu
   --bm-accent-bright: #6AAF00;   /* for badges, highlights where more pop is needed */
   --bm-accent-bright-dim: rgba(106, 175, 0, 0.08);
 
-  /* Semantic colors — saturated but not neon */
-  --bm-success:      #1A8A4A;
+  /* Semantic colors — saturated but not neon. 4.5:1 on each light surface and on their own tints. */
+  --bm-success:      #177941;
   --bm-success-dim:  rgba(26, 138, 74, 0.06);
   --bm-success-light: #E8F5EE;   /* bg tint for success banners */
-  --bm-error:        #DC3030;
+  --bm-error:        #C92C2C;
   --bm-error-dim:    rgba(220, 48, 48, 0.05);
   --bm-error-light:  #FDF0F0;
-  --bm-warning:      #A86E00;
+  --bm-warning:      #915F00;
   --bm-warning-dim:  rgba(168, 110, 0, 0.06);
   --bm-warning-light: #FFF8EB;
-  --bm-info:         #2563EB;
+  --bm-info:         #2461E6;
   --bm-info-dim:     rgba(37, 99, 235, 0.05);
   --bm-info-light:   #EFF4FF;
 
@@ -191,7 +191,7 @@ The `dark` class on `<html>` replaces the light values. The appearance setting a
 - Each color token of the light theme must have a dark value. `resources/js/__tests__/darkTheme.test.ts` makes sure of this.
 - Text, link and status colors keep 4.5:1 on `--bm-base`, `--bm-surface`, `--bm-surface-2` and `--bm-elevated`. A status color keeps 4.5:1 on its `-light` token.
 - The `dark:` variant of Tailwind follows the `dark` class, not the OS setting.
-- The email canvas (the editor body and the previews) stays white in both themes.
+- The email canvas (the editor body and the previews) stays white in both themes. The canvas has the `light` class, so the section headers inside it use the light tokens.
 - A page with a fixed light palette puts the `light` class on its root element. The public preference center does this.
 
 ### Key Design Decision: Dark Sidebar

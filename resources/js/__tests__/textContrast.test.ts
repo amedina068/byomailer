@@ -69,3 +69,75 @@ describe('sidebar text color tokens', () => {
         }
     }
 });
+
+/** The color of a tint token (rgba) over an opaque background. */
+function blend(tint: string, background: string): string {
+    const match = css.match(
+        new RegExp(
+            `--${tint}:\\s*rgba\\((\\d+),\\s*(\\d+),\\s*(\\d+),\\s*([\\d.]+)\\)`,
+        ),
+    );
+    if (!match) {
+        throw new Error(`Token --${tint} not found`);
+    }
+
+    const alpha = Number(match[4]);
+
+    return `#${[1, 2, 3]
+        .map((index) => {
+            const channel = Number(match[index]);
+            const under = parseInt(
+                background.slice(index * 2 - 1, index * 2 + 1),
+                16,
+            );
+
+            return Math.round(channel * alpha + under * (1 - alpha))
+                .toString(16)
+                .padStart(2, '0');
+        })
+        .join('')}`;
+}
+
+/*
+ * Status text and badges are 10 to 12 px. In the light theme they must reach
+ * 4.5:1 on each surface, on the hover surface and on their own tints (QA S-15).
+ */
+describe('light status color tokens', () => {
+    const surfaces = ['bm-surface', 'bm-surface-2', 'bm-base', 'bm-elevated'];
+
+    for (const status of ['success', 'error', 'warning', 'info']) {
+        for (const background of surfaces) {
+            it(`--bm-${status} on --${background} reaches 4.5:1`, () => {
+                expect(
+                    contrast(token(`bm-${status}`), token(background)),
+                ).toBeGreaterThanOrEqual(4.5);
+            });
+        }
+
+        it(`--bm-${status} on --bm-${status}-light reaches 4.5:1`, () => {
+            expect(
+                contrast(token(`bm-${status}`), token(`bm-${status}-light`)),
+            ).toBeGreaterThanOrEqual(4.5);
+        });
+
+        for (const background of ['bm-surface', 'bm-surface-2', 'bm-base']) {
+            it(`--bm-${status} on --bm-${status}-dim over --${background} reaches 4.5:1`, () => {
+                expect(
+                    contrast(
+                        token(`bm-${status}`),
+                        blend(`bm-${status}-dim`, token(background)),
+                    ),
+                ).toBeGreaterThanOrEqual(4.5);
+            });
+        }
+    }
+
+    it('--destructive on --background and on --accent reaches 4.5:1', () => {
+        expect(
+            contrast(token('destructive'), token('background')),
+        ).toBeGreaterThanOrEqual(4.5);
+        expect(
+            contrast(token('destructive'), token('accent')),
+        ).toBeGreaterThanOrEqual(4.5);
+    });
+});

@@ -579,8 +579,9 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
         </div>
 
         <div class="p-3">
+            <!-- The email is white in both themes, so the canvas keeps the light tokens. -->
             <div
-                class="overflow-hidden rounded-md border border-border/40 bg-white"
+                class="light overflow-hidden rounded-md border border-border/40 bg-white"
             >
                 <div
                     v-if="templateChrome?.hasSlot"
@@ -758,9 +759,11 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
     margin-bottom: 8px;
 }
 
+/* The padding makes a 24 px high target and does not move the lines. */
 .tiptap-editor .ProseMirror a {
     color: #2563eb;
     text-decoration: underline;
+    padding-block: max(4px, calc(12px - 0.5em));
 }
 
 .tiptap-editor .tiptap-content-slot-badge {

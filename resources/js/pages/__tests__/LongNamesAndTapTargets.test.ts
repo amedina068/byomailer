@@ -230,3 +230,50 @@ describe('more tap targets on touch (QA S-11b)', () => {
         }
     });
 });
+
+describe('touch spacing and full labels (QA S-15)', () => {
+    const page = (path: string): string =>
+        readFileSync(`resources/js/${path}`, 'utf8');
+
+    it.each(['newsletters/Index.vue', 'sequences/Index.vue'])(
+        'puts 8 px between the status filter pills on %s on touch',
+        (path) => {
+            const source = page(`pages/${path}`);
+            const pills = source.indexOf('v-for="tab in statusTabs"');
+            const row = source.lastIndexOf('<div', pills);
+            const [tag] = source.slice(row).match(/<div[^>]*>/)!;
+
+            expect(tag).toMatch(/class="[^"]*(?<![\w-])touch:gap-2\b/);
+        },
+    );
+
+    it('puts 8 px between Active and Archived on the segments page on touch', () => {
+        const [row] = page('pages/segments/Index.vue').match(
+            /<div\s+v-if="archivedCount > 0 \|\| showingArchived"[^>]*>/,
+        )!;
+
+        expect(row).toMatch(/class="[^"]*(?<![\w-])touch:gap-2\b/);
+    });
+
+    it('makes the Light, Dark and System buttons touch targets', () => {
+        const tabs = page('components/AppearanceTabs.vue');
+        const [button] = tabs.match(/'flex [^']*rounded-md[^']*'/)!;
+
+        expect(button.split(/[' ]/)).toContain('touch-target');
+        expect(tabs).toMatch(/class="[^"]*(?<![\w-])touch:gap-2\b/);
+    });
+
+    it('shows the full label of each newsletter stat card', () => {
+        const show = page('pages/newsletters/Show.vue');
+        const [grid] = show.match(/<div\s+class="grid grid-cols-2[^"]*"/)!;
+        const [label] = show.match(
+            /<p\s+class="[^"]*"[^>]*>\s*\{\{ card\.label \}\}/,
+        )!;
+
+        // Eight cards in one row cut "Deliverability" at 1280 px.
+        expect(grid).not.toMatch(/\bxl:grid-cols-8\b/);
+        expect(grid).toMatch(/\b2xl:grid-cols-8\b/);
+        expect(label).not.toMatch(/\btruncate\b/);
+        expect(label).toMatch(/\bwrap-break-word\b/);
+    });
+});
