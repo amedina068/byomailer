@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\UserRole;
 use App\Models\Contact;
 use App\Models\EmailCredential;
 use App\Models\EmailIdentity;
@@ -10,6 +11,7 @@ use App\Models\User;
 use App\Models\UserStorageSetting;
 use App\Support\OnboardingChecklist;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class OnboardingChecklistTest extends TestCase
@@ -146,6 +148,7 @@ class OnboardingChecklistTest extends TestCase
             $this->assertArrayHasKey('label', $step);
             $this->assertArrayHasKey('completed', $step);
             $this->assertArrayHasKey('href', $step);
+            $this->assertArrayHasKey('adminOnly', $step);
         }
     }
 
@@ -167,5 +170,47 @@ class OnboardingChecklistTest extends TestCase
         $actualOrder = array_column($result['steps'], 'key');
 
         $this->assertSame($expectedOrder, $actualOrder);
+    }
+
+    /**
+     * @return array<string, array{0: UserRole}>
+     */
+    public static function nonAdminRoles(): array
+    {
+        return [
+            'editor' => [UserRole::Editor],
+            'viewer' => [UserRole::Viewer],
+        ];
+    }
+
+    /**
+     * The Setup Guide shows an admin-only step to an Editor or a Viewer as
+     * text with no link. The flag must match the page that the step opens.
+     */
+    #[DataProvider('nonAdminRoles')]
+    public function test_a_step_is_admin_only_when_its_page_refuses_the_role(UserRole $role): void
+    {
+        $admin = User::factory()->create();
+        $member = User::factory()->create([
+            'client_id' => $admin->client_id,
+            'role' => $role->value,
+        ]);
+
+        $steps = OnboardingChecklist::forClient($admin->client)['steps'];
+
+        $this->assertSame(
+            ['aws_credentials', 'email_identity', 'domain_tracking', 'storage'],
+            array_column(array_filter($steps, fn (array $step): bool => $step['adminOnly']), 'key'),
+        );
+
+        foreach ($steps as $step) {
+            $status = $this->actingAs($member)->get($step['href'])->status();
+
+            $this->assertSame(
+                $step['adminOnly'],
+                $status === 403,
+                "Step {$step['key']} ({$step['href']}) answered {$status} to a {$role->value}.",
+            );
+        }
     }
 }

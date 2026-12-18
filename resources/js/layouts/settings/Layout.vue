@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { useActiveUrl } from '@/composables/useActiveUrl';
+import { useIsAdmin } from '@/composables/useIsAdmin';
 import { toUrl } from '@/lib/utils';
 import { index as apiTokens } from '@/routes/api-tokens';
 import { edit as editAppearance } from '@/routes/appearance';
@@ -62,13 +63,19 @@ const sidebarNavItems: NavItem[] = [
     },
 ];
 
-const page = usePage();
-const isAdmin = computed(() => page.props.auth.user?.role === 'admin');
+const isAdmin = useIsAdmin();
 
-// The webhook pages refuse a user who is not an admin.
+// These pages refuse a user who is not an admin.
+const adminOnlyUrls = [
+    emailIdentities().url,
+    emailCredentials().url,
+    storageSetting().url,
+    webhooks().url,
+];
+
 const visibleNavItems = computed(() =>
     sidebarNavItems.filter(
-        (item) => isAdmin.value || toUrl(item.href) !== webhooks().url,
+        (item) => isAdmin.value || !adminOnlyUrls.includes(toUrl(item.href)),
     ),
 );
 
