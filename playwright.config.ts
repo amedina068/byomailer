@@ -50,5 +50,9 @@ export default defineConfig({
         timeout: 180_000,
         stdout: 'ignore',
         stderr: 'pipe',
+        // "artisan serve" runs the PHP workers in their own process group and
+        // stops that group when it gets SIGTERM. The default SIGKILL leaves the
+        // workers alive, and the teardown then waits until the job times out.
+        gracefulShutdown: { signal: 'SIGTERM', timeout: 15_000 },
     },
 });

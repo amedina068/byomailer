@@ -8,6 +8,7 @@ use App\Http\Requests\Concerns\ValidatesProjectIds;
 use App\Rules\NotInPast;
 use App\Rules\SafeHtml;
 use App\Rules\SafeTemplatedHtml;
+use App\Support\EmailMarkdown;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -32,6 +33,7 @@ class UpdateNewsletterRequest extends FormRequest
             'subject' => ['sometimes', 'nullable', 'string', 'max:255'],
             'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml],
             'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml],
+            'markdown_content' => EmailMarkdown::rules('markdown_content'),
             'status' => ['sometimes', 'string', 'in:draft,live'],
             'scheduled_at' => ['required_if:status,live', 'prohibited_unless:status,live', 'nullable', 'date', new NotInPast],
             'email_identity_id' => [
@@ -53,6 +55,7 @@ class UpdateNewsletterRequest extends FormRequest
             'subject_b' => ['sometimes', 'nullable', 'string', 'max:255'],
             'preview_text_b' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml],
             'html_content_b' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml],
+            'markdown_content_b' => EmailMarkdown::rules('markdown_content_b'),
             'content_variables' => ['sometimes', 'nullable', 'array'],
             'content_variables.*' => ['nullable', 'string', 'max:255'],
             'filters' => ['sometimes', 'array', 'max:20'],
@@ -65,9 +68,9 @@ class UpdateNewsletterRequest extends FormRequest
     {
         $validator->after(function (Validator $validator): void {
             $fields = [
-                'title', 'subject', 'preview_text', 'html_content', 'status', 'scheduled_at',
+                'title', 'subject', 'preview_text', 'html_content', 'markdown_content', 'status', 'scheduled_at',
                 'email_identity_id', 'email_template_id', 'ab_test_enabled',
-                'subject_b', 'preview_text_b', 'html_content_b', 'content_variables', 'filters', 'project_ids',
+                'subject_b', 'preview_text_b', 'html_content_b', 'markdown_content_b', 'content_variables', 'filters', 'project_ids',
             ];
 
             if (! collect($fields)->contains(fn (string $field) => $this->has($field))) {

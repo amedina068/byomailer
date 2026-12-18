@@ -12,6 +12,7 @@ use App\Http\Requests\Api\UpdateNewsletterRequest;
 use App\Http\Resources\Api\NewsletterResource;
 use App\Models\Newsletter;
 use App\Services\NewsletterScheduleService;
+use App\Support\EmailMarkdown;
 use Carbon\Carbon;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\Response;
@@ -90,11 +91,16 @@ class NewsletterController extends Controller
      * Create a newsletter.
      *
      * Creates a draft newsletter. To schedule it, send `status: live` with
-     * `scheduled_at`, `subject`, `html_content` and a verified
-     * `email_identity_id`. A `scheduled_at` in the past or now queues the send at
-     * once. The send checks the content, the sender and the sending permissions
-     * of your AWS account first. `meta.warnings` lists the compliance warnings of
-     * a scheduled or queued newsletter. They never block the send.
+     * `scheduled_at`, `subject`, `html_content` or `markdown_content`, and a
+     * verified `email_identity_id`. A `scheduled_at` in the past or now queues
+     * the send at once. The send checks the content, the sender and the sending
+     * permissions of your AWS account first. `meta.warnings` lists the
+     * compliance warnings of a scheduled or queued newsletter. They never block
+     * the send.
+     *
+     * Send the body as `html_content` or as `markdown_content`, not both. The
+     * server converts Markdown to HTML with the styles of the dashboard editor
+     * and stores the HTML. `markdown_content_b` does the same for variant B.
      */
     public function store(StoreNewsletterRequest $request, UpdateNewsletterContent $updateNewsletterContent): JsonResponse
     {
@@ -243,12 +249,12 @@ class NewsletterController extends Controller
 
     /**
      * The content fields of the request. A field that the request leaves out
-     * does not change.
+     * does not change. Markdown becomes the HTML body.
      *
      * @return array<string, mixed>
      */
     private function contentChanges(FormRequest $request): array
     {
-        return Arr::only($request->validated(), UpdateNewsletterContent::FIELDS);
+        return Arr::only(EmailMarkdown::resolve($request->validated()), UpdateNewsletterContent::FIELDS);
     }
 }
