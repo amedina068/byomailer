@@ -107,10 +107,10 @@ class ConventionsTest extends TestCase
         'resources/js/pages/Dashboard.vue' => 1035,
         'resources/js/pages/documentation/api/Newsletters.vue' => 1101,
         'resources/js/pages/documentation/Api.vue' => 737,
-        'resources/js/pages/newsletters/Create.vue' => 1741,
+        'resources/js/pages/newsletters/Create.vue' => 1740,
         'resources/js/pages/newsletters/Show.vue' => 983,
         'resources/js/pages/sequences/Show.vue' => 1086,
-        'resources/js/pages/sequences/steps/Show.vue' => 890,
+        'resources/js/pages/sequences/steps/Show.vue' => 884,
         'resources/js/pages/visual-automations/Show.vue' => 871,
     ];
 
