@@ -24310,6 +24310,2266 @@
                     "protocolProfileBehavior": {
                         "disableBodyPruning": true
                     }
+                },
+                {
+                    "name": "List visual automations",
+                    "request": {
+                        "name": "List visual automations",
+                        "description": {
+                            "content": "Returns the visual automations of your client, newest first, with the\nnumber of contacts that entered each one and the number of contacts in\nit now.",
+                            "type": "text/plain"
+                        },
+                        "url": {
+                            "path": [
+                                "api",
+                                "v1",
+                                "visual-automations"
+                            ],
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "query": [
+                                {
+                                    "disabled": true,
+                                    "description": {
+                                        "content": " (This can only be one of draft,live)",
+                                        "type": "text/plain"
+                                    },
+                                    "key": "status",
+                                    "value": "draft"
+                                },
+                                {
+                                    "disabled": true,
+                                    "description": {
+                                        "content": "",
+                                        "type": "text/plain"
+                                    },
+                                    "key": "per_page",
+                                    "value": "<integer>"
+                                },
+                                {
+                                    "disabled": true,
+                                    "description": {
+                                        "content": "",
+                                        "type": "text/plain"
+                                    },
+                                    "key": "cursor",
+                                    "value": "<string,null>"
+                                }
+                            ],
+                            "variable": []
+                        },
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "method": "GET",
+                        "body": [],
+                        "auth": null
+                    },
+                    "response": [
+                        {
+                            "name": "Paginated set of `VisualAutomationResource`",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": " (This can only be one of draft,live)",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "status",
+                                            "value": "draft"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "per_page",
+                                            "value": "<integer>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "cursor",
+                                            "value": "<string,null>"
+                                        }
+                                    ],
+                                    "variable": []
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "GET",
+                                "body": []
+                            },
+                            "status": "OK",
+                            "code": 200,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"data\": [\n    {\n      \"id\": \"<integer>\",\n      \"name\": \"<string>\",\n      \"status\": \"<string>\",\n      \"workflow\": {\n        \"nodes\": [\n          {\n            \"key_0\": \"string\"\n          },\n          {\n            \"key_0\": \"string\"\n          }\n        ],\n        \"edges\": [\n          {\n            \"key_0\": \"string\"\n          },\n          {\n            \"key_0\": \"string\"\n          }\n        ]\n      },\n      \"reentry\": \"<string>\",\n      \"reentry_wait_days\": \"<integer,null>\",\n      \"enrollments_count\": \"<integer>\",\n      \"created_at\": \"<string,null-date-time>\",\n      \"updated_at\": \"<string,null-date-time>\",\n      \"active_enrollments_count\": \"<integer>\",\n      \"project_ids\": [\n        \"<integer>\",\n        \"<integer>\"\n      ]\n    },\n    {\n      \"id\": \"<integer>\",\n      \"name\": \"<string>\",\n      \"status\": \"<string>\",\n      \"workflow\": {\n        \"nodes\": [\n          {\n            \"key_0\": \"string\"\n          },\n          {\n            \"key_0\": \"string\"\n          }\n        ],\n        \"edges\": [\n          {\n            \"key_0\": \"string\"\n          },\n          {\n            \"key_0\": \"string\"\n          }\n        ]\n      },\n      \"reentry\": \"<string>\",\n      \"reentry_wait_days\": \"<integer,null>\",\n      \"enrollments_count\": \"<integer>\",\n      \"created_at\": \"<string,null-date-time>\",\n      \"updated_at\": \"<string,null-date-time>\",\n      \"active_enrollments_count\": \"<integer>\",\n      \"project_ids\": [\n        \"<integer>\",\n        \"<integer>\"\n      ]\n    }\n  ],\n  \"links\": {\n    \"first\": \"<string,null>\",\n    \"last\": \"<string,null>\",\n    \"prev\": \"<string,null>\",\n    \"next\": \"<string,null>\"\n  },\n  \"meta\": {\n    \"path\": \"<string,null>\",\n    \"per_page\": \"<integer>\",\n    \"next_cursor\": \"<string,null>\",\n    \"prev_cursor\": \"<string,null>\"\n  }\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Unauthenticated",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": " (This can only be one of draft,live)",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "status",
+                                            "value": "draft"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "per_page",
+                                            "value": "<integer>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "cursor",
+                                            "value": "<string,null>"
+                                        }
+                                    ],
+                                    "variable": []
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "GET",
+                                "body": []
+                            },
+                            "status": "Unauthorized",
+                            "code": 401,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Authorization error",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": " (This can only be one of draft,live)",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "status",
+                                            "value": "draft"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "per_page",
+                                            "value": "<integer>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "cursor",
+                                            "value": "<string,null>"
+                                        }
+                                    ],
+                                    "variable": []
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "GET",
+                                "body": []
+                            },
+                            "status": "Forbidden",
+                            "code": 403,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Validation error",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": " (This can only be one of draft,live)",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "status",
+                                            "value": "draft"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "per_page",
+                                            "value": "<integer>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "cursor",
+                                            "value": "<string,null>"
+                                        }
+                                    ],
+                                    "variable": []
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "GET",
+                                "body": []
+                            },
+                            "status": "Unprocessable Entity (WebDAV) (RFC 4918)",
+                            "code": 422,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\",\n  \"errors\": {\n    \"key_0\": [\n      \"<string>\",\n      \"<string>\"\n    ]\n  }\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Too many requests",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": " (This can only be one of draft,live)",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "status",
+                                            "value": "draft"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "per_page",
+                                            "value": "<integer>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "cursor",
+                                            "value": "<string,null>"
+                                        }
+                                    ],
+                                    "variable": []
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "GET",
+                                "body": []
+                            },
+                            "status": "Too Many Requests",
+                            "code": 429,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                },
+                                {
+                                    "disabled": true,
+                                    "description": {
+                                        "content": "The number of seconds to wait before you send the request again.",
+                                        "type": "text/plain"
+                                    },
+                                    "key": "Retry-After",
+                                    "value": "<integer>"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        }
+                    ],
+                    "event": [],
+                    "protocolProfileBehavior": {
+                        "disableBodyPruning": true
+                    }
+                },
+                {
+                    "name": "Create a visual automation",
+                    "request": {
+                        "name": "Create a visual automation",
+                        "description": {
+                            "content": "Creates a draft with the same checks as the dashboard. A draft enrolls\nno contact. Switch it on with the status endpoint.",
+                            "type": "text/plain"
+                        },
+                        "url": {
+                            "path": [
+                                "api",
+                                "v1",
+                                "visual-automations"
+                            ],
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "query": [],
+                            "variable": []
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "method": "POST",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"<string>\",\n  \"workflow\": {\n    \"nodes\": [\n      {\n        \"id\": \"<string>\",\n        \"type\": \"trigger\",\n        \"position\": {\n          \"x\": \"<number>\",\n          \"y\": \"<number>\"\n        },\n        \"data\": {\n          \"trigger_type\": \"contact_added_to_list\",\n          \"action_type\": \"add_tag\",\n          \"condition_type\": \"has_tag\",\n          \"value\": \"<integer,null>\",\n          \"duration\": \"<integer,null>\",\n          \"unit\": \"minutes\",\n          \"url\": \"<string,null>\",\n          \"attribute_key\": \"<string,null>\",\n          \"attribute_value\": \"<string,null>\",\n          \"days\": \"<integer,null>\",\n          \"percent\": \"<integer,null>\",\n          \"operator\": \"<string,null>\"\n        }\n      }\n    ],\n    \"edges\": [\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      },\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      }\n    ]\n  },\n  \"reentry\": \"never\",\n  \"reentry_wait_days\": \"<integer,null>\",\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                            "options": {
+                                "raw": {
+                                    "headerFamily": "json",
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "auth": null
+                    },
+                    "response": [
+                        {
+                            "name": "`VisualAutomationResource`",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "POST",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"name\": \"<string>\",\n  \"workflow\": {\n    \"nodes\": [\n      {\n        \"id\": \"<string>\",\n        \"type\": \"trigger\",\n        \"position\": {\n          \"x\": \"<number>\",\n          \"y\": \"<number>\"\n        },\n        \"data\": {\n          \"trigger_type\": \"contact_added_to_list\",\n          \"action_type\": \"add_tag\",\n          \"condition_type\": \"has_tag\",\n          \"value\": \"<integer,null>\",\n          \"duration\": \"<integer,null>\",\n          \"unit\": \"minutes\",\n          \"url\": \"<string,null>\",\n          \"attribute_key\": \"<string,null>\",\n          \"attribute_value\": \"<string,null>\",\n          \"days\": \"<integer,null>\",\n          \"percent\": \"<integer,null>\",\n          \"operator\": \"<string,null>\"\n        }\n      }\n    ],\n    \"edges\": [\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      },\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      }\n    ]\n  },\n  \"reentry\": \"never\",\n  \"reentry_wait_days\": \"<integer,null>\",\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "Created",
+                            "code": 201,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"data\": {\n    \"id\": \"<integer>\",\n    \"name\": \"<string>\",\n    \"status\": \"<string>\",\n    \"workflow\": {\n      \"nodes\": [\n        {\n          \"key_0\": \"string\"\n        },\n        {\n          \"key_0\": \"string\"\n        }\n      ],\n      \"edges\": [\n        {\n          \"key_0\": \"string\"\n        },\n        {\n          \"key_0\": \"string\"\n        }\n      ]\n    },\n    \"reentry\": \"<string>\",\n    \"reentry_wait_days\": \"<integer,null>\",\n    \"enrollments_count\": \"<integer>\",\n    \"created_at\": \"<string,null-date-time>\",\n    \"updated_at\": \"<string,null-date-time>\",\n    \"active_enrollments_count\": \"<integer>\",\n    \"project_ids\": [\n      \"<integer>\",\n      \"<integer>\"\n    ]\n  }\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Unauthenticated",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "POST",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"name\": \"<string>\",\n  \"workflow\": {\n    \"nodes\": [\n      {\n        \"id\": \"<string>\",\n        \"type\": \"trigger\",\n        \"position\": {\n          \"x\": \"<number>\",\n          \"y\": \"<number>\"\n        },\n        \"data\": {\n          \"trigger_type\": \"contact_added_to_list\",\n          \"action_type\": \"add_tag\",\n          \"condition_type\": \"has_tag\",\n          \"value\": \"<integer,null>\",\n          \"duration\": \"<integer,null>\",\n          \"unit\": \"minutes\",\n          \"url\": \"<string,null>\",\n          \"attribute_key\": \"<string,null>\",\n          \"attribute_value\": \"<string,null>\",\n          \"days\": \"<integer,null>\",\n          \"percent\": \"<integer,null>\",\n          \"operator\": \"<string,null>\"\n        }\n      }\n    ],\n    \"edges\": [\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      },\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      }\n    ]\n  },\n  \"reentry\": \"never\",\n  \"reentry_wait_days\": \"<integer,null>\",\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "Unauthorized",
+                            "code": 401,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Authorization error",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "POST",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"name\": \"<string>\",\n  \"workflow\": {\n    \"nodes\": [\n      {\n        \"id\": \"<string>\",\n        \"type\": \"trigger\",\n        \"position\": {\n          \"x\": \"<number>\",\n          \"y\": \"<number>\"\n        },\n        \"data\": {\n          \"trigger_type\": \"contact_added_to_list\",\n          \"action_type\": \"add_tag\",\n          \"condition_type\": \"has_tag\",\n          \"value\": \"<integer,null>\",\n          \"duration\": \"<integer,null>\",\n          \"unit\": \"minutes\",\n          \"url\": \"<string,null>\",\n          \"attribute_key\": \"<string,null>\",\n          \"attribute_value\": \"<string,null>\",\n          \"days\": \"<integer,null>\",\n          \"percent\": \"<integer,null>\",\n          \"operator\": \"<string,null>\"\n        }\n      }\n    ],\n    \"edges\": [\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      },\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      }\n    ]\n  },\n  \"reentry\": \"never\",\n  \"reentry_wait_days\": \"<integer,null>\",\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "Forbidden",
+                            "code": 403,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Not found",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "POST",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"name\": \"<string>\",\n  \"workflow\": {\n    \"nodes\": [\n      {\n        \"id\": \"<string>\",\n        \"type\": \"trigger\",\n        \"position\": {\n          \"x\": \"<number>\",\n          \"y\": \"<number>\"\n        },\n        \"data\": {\n          \"trigger_type\": \"contact_added_to_list\",\n          \"action_type\": \"add_tag\",\n          \"condition_type\": \"has_tag\",\n          \"value\": \"<integer,null>\",\n          \"duration\": \"<integer,null>\",\n          \"unit\": \"minutes\",\n          \"url\": \"<string,null>\",\n          \"attribute_key\": \"<string,null>\",\n          \"attribute_value\": \"<string,null>\",\n          \"days\": \"<integer,null>\",\n          \"percent\": \"<integer,null>\",\n          \"operator\": \"<string,null>\"\n        }\n      }\n    ],\n    \"edges\": [\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      },\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      }\n    ]\n  },\n  \"reentry\": \"never\",\n  \"reentry_wait_days\": \"<integer,null>\",\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "Not Found",
+                            "code": 404,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Validation error",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "POST",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"name\": \"<string>\",\n  \"workflow\": {\n    \"nodes\": [\n      {\n        \"id\": \"<string>\",\n        \"type\": \"trigger\",\n        \"position\": {\n          \"x\": \"<number>\",\n          \"y\": \"<number>\"\n        },\n        \"data\": {\n          \"trigger_type\": \"contact_added_to_list\",\n          \"action_type\": \"add_tag\",\n          \"condition_type\": \"has_tag\",\n          \"value\": \"<integer,null>\",\n          \"duration\": \"<integer,null>\",\n          \"unit\": \"minutes\",\n          \"url\": \"<string,null>\",\n          \"attribute_key\": \"<string,null>\",\n          \"attribute_value\": \"<string,null>\",\n          \"days\": \"<integer,null>\",\n          \"percent\": \"<integer,null>\",\n          \"operator\": \"<string,null>\"\n        }\n      }\n    ],\n    \"edges\": [\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      },\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      }\n    ]\n  },\n  \"reentry\": \"never\",\n  \"reentry_wait_days\": \"<integer,null>\",\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "Unprocessable Entity (WebDAV) (RFC 4918)",
+                            "code": 422,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\",\n  \"errors\": {\n    \"key_0\": [\n      \"<string>\",\n      \"<string>\"\n    ]\n  }\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Too many requests",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "POST",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"name\": \"<string>\",\n  \"workflow\": {\n    \"nodes\": [\n      {\n        \"id\": \"<string>\",\n        \"type\": \"trigger\",\n        \"position\": {\n          \"x\": \"<number>\",\n          \"y\": \"<number>\"\n        },\n        \"data\": {\n          \"trigger_type\": \"contact_added_to_list\",\n          \"action_type\": \"add_tag\",\n          \"condition_type\": \"has_tag\",\n          \"value\": \"<integer,null>\",\n          \"duration\": \"<integer,null>\",\n          \"unit\": \"minutes\",\n          \"url\": \"<string,null>\",\n          \"attribute_key\": \"<string,null>\",\n          \"attribute_value\": \"<string,null>\",\n          \"days\": \"<integer,null>\",\n          \"percent\": \"<integer,null>\",\n          \"operator\": \"<string,null>\"\n        }\n      }\n    ],\n    \"edges\": [\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      },\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      }\n    ]\n  },\n  \"reentry\": \"never\",\n  \"reentry_wait_days\": \"<integer,null>\",\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "Too Many Requests",
+                            "code": 429,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                },
+                                {
+                                    "disabled": true,
+                                    "description": {
+                                        "content": "The number of seconds to wait before you send the request again.",
+                                        "type": "text/plain"
+                                    },
+                                    "key": "Retry-After",
+                                    "value": "<integer>"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        }
+                    ],
+                    "event": [],
+                    "protocolProfileBehavior": {
+                        "disableBodyPruning": true
+                    }
+                },
+                {
+                    "name": "Get a visual automation",
+                    "request": {
+                        "name": "Get a visual automation",
+                        "description": {
+                            "content": "Returns one visual automation with its whole workflow graph.",
+                            "type": "text/plain"
+                        },
+                        "url": {
+                            "path": [
+                                "api",
+                                "v1",
+                                "visual-automations",
+                                ":visualAutomationId"
+                            ],
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "query": [],
+                            "variable": [
+                                {
+                                    "type": "any",
+                                    "value": "<integer>",
+                                    "key": "visualAutomationId",
+                                    "disabled": false,
+                                    "description": {
+                                        "content": "(Required) ",
+                                        "type": "text/plain"
+                                    }
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "method": "GET",
+                        "body": [],
+                        "auth": null
+                    },
+                    "response": [
+                        {
+                            "name": "`VisualAutomationResource`",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "GET",
+                                "body": []
+                            },
+                            "status": "OK",
+                            "code": 200,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"data\": {\n    \"id\": \"<integer>\",\n    \"name\": \"<string>\",\n    \"status\": \"<string>\",\n    \"workflow\": {\n      \"nodes\": [\n        {\n          \"key_0\": \"string\"\n        },\n        {\n          \"key_0\": \"string\"\n        }\n      ],\n      \"edges\": [\n        {\n          \"key_0\": \"string\"\n        },\n        {\n          \"key_0\": \"string\"\n        }\n      ]\n    },\n    \"reentry\": \"<string>\",\n    \"reentry_wait_days\": \"<integer,null>\",\n    \"enrollments_count\": \"<integer>\",\n    \"created_at\": \"<string,null-date-time>\",\n    \"updated_at\": \"<string,null-date-time>\",\n    \"active_enrollments_count\": \"<integer>\",\n    \"project_ids\": [\n      \"<integer>\",\n      \"<integer>\"\n    ]\n  }\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Unauthenticated",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "GET",
+                                "body": []
+                            },
+                            "status": "Unauthorized",
+                            "code": 401,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Authorization error",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "GET",
+                                "body": []
+                            },
+                            "status": "Forbidden",
+                            "code": 403,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Not found",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "GET",
+                                "body": []
+                            },
+                            "status": "Not Found",
+                            "code": 404,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Too many requests",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "GET",
+                                "body": []
+                            },
+                            "status": "Too Many Requests",
+                            "code": 429,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                },
+                                {
+                                    "disabled": true,
+                                    "description": {
+                                        "content": "The number of seconds to wait before you send the request again.",
+                                        "type": "text/plain"
+                                    },
+                                    "key": "Retry-After",
+                                    "value": "<integer>"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        }
+                    ],
+                    "event": [],
+                    "protocolProfileBehavior": {
+                        "disableBodyPruning": true
+                    }
+                },
+                {
+                    "name": "Update a visual automation",
+                    "request": {
+                        "name": "Update a visual automation",
+                        "description": {
+                            "content": "Changes the fields that you send. A sent `workflow` replaces the whole\nstored workflow. A live automation cannot be changed: the response is\n422. Pause it with the status endpoint first. Only `project_ids` can\nchange on a live automation.",
+                            "type": "text/plain"
+                        },
+                        "url": {
+                            "path": [
+                                "api",
+                                "v1",
+                                "visual-automations",
+                                ":visualAutomationId"
+                            ],
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "query": [],
+                            "variable": [
+                                {
+                                    "type": "any",
+                                    "value": "<integer>",
+                                    "key": "visualAutomationId",
+                                    "disabled": false,
+                                    "description": {
+                                        "content": "(Required) ",
+                                        "type": "text/plain"
+                                    }
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "method": "PATCH",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"workflow\": {\n    \"nodes\": [\n      {\n        \"id\": \"<string>\",\n        \"type\": \"trigger\",\n        \"position\": {\n          \"x\": \"<number>\",\n          \"y\": \"<number>\"\n        },\n        \"data\": {\n          \"trigger_type\": \"contact_added_to_list\",\n          \"action_type\": \"add_tag\",\n          \"condition_type\": \"has_tag\",\n          \"value\": \"<integer,null>\",\n          \"duration\": \"<integer,null>\",\n          \"unit\": \"minutes\",\n          \"url\": \"<string,null>\",\n          \"attribute_key\": \"<string,null>\",\n          \"attribute_value\": \"<string,null>\",\n          \"days\": \"<integer,null>\",\n          \"percent\": \"<integer,null>\",\n          \"operator\": \"<string,null>\"\n        }\n      }\n    ],\n    \"edges\": [\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      },\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      }\n    ]\n  },\n  \"name\": \"<string>\",\n  \"reentry\": \"never\",\n  \"reentry_wait_days\": \"<integer,null>\",\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                            "options": {
+                                "raw": {
+                                    "headerFamily": "json",
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "auth": null
+                    },
+                    "response": [
+                        {
+                            "name": "`VisualAutomationResource`",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "PATCH",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"workflow\": {\n    \"nodes\": [\n      {\n        \"id\": \"<string>\",\n        \"type\": \"trigger\",\n        \"position\": {\n          \"x\": \"<number>\",\n          \"y\": \"<number>\"\n        },\n        \"data\": {\n          \"trigger_type\": \"contact_added_to_list\",\n          \"action_type\": \"add_tag\",\n          \"condition_type\": \"has_tag\",\n          \"value\": \"<integer,null>\",\n          \"duration\": \"<integer,null>\",\n          \"unit\": \"minutes\",\n          \"url\": \"<string,null>\",\n          \"attribute_key\": \"<string,null>\",\n          \"attribute_value\": \"<string,null>\",\n          \"days\": \"<integer,null>\",\n          \"percent\": \"<integer,null>\",\n          \"operator\": \"<string,null>\"\n        }\n      }\n    ],\n    \"edges\": [\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      },\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      }\n    ]\n  },\n  \"name\": \"<string>\",\n  \"reentry\": \"never\",\n  \"reentry_wait_days\": \"<integer,null>\",\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "OK",
+                            "code": 200,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"data\": {\n    \"id\": \"<integer>\",\n    \"name\": \"<string>\",\n    \"status\": \"<string>\",\n    \"workflow\": {\n      \"nodes\": [\n        {\n          \"key_0\": \"string\"\n        },\n        {\n          \"key_0\": \"string\"\n        }\n      ],\n      \"edges\": [\n        {\n          \"key_0\": \"string\"\n        },\n        {\n          \"key_0\": \"string\"\n        }\n      ]\n    },\n    \"reentry\": \"<string>\",\n    \"reentry_wait_days\": \"<integer,null>\",\n    \"enrollments_count\": \"<integer>\",\n    \"created_at\": \"<string,null-date-time>\",\n    \"updated_at\": \"<string,null-date-time>\",\n    \"active_enrollments_count\": \"<integer>\",\n    \"project_ids\": [\n      \"<integer>\",\n      \"<integer>\"\n    ]\n  }\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Unauthenticated",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "PATCH",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"workflow\": {\n    \"nodes\": [\n      {\n        \"id\": \"<string>\",\n        \"type\": \"trigger\",\n        \"position\": {\n          \"x\": \"<number>\",\n          \"y\": \"<number>\"\n        },\n        \"data\": {\n          \"trigger_type\": \"contact_added_to_list\",\n          \"action_type\": \"add_tag\",\n          \"condition_type\": \"has_tag\",\n          \"value\": \"<integer,null>\",\n          \"duration\": \"<integer,null>\",\n          \"unit\": \"minutes\",\n          \"url\": \"<string,null>\",\n          \"attribute_key\": \"<string,null>\",\n          \"attribute_value\": \"<string,null>\",\n          \"days\": \"<integer,null>\",\n          \"percent\": \"<integer,null>\",\n          \"operator\": \"<string,null>\"\n        }\n      }\n    ],\n    \"edges\": [\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      },\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      }\n    ]\n  },\n  \"name\": \"<string>\",\n  \"reentry\": \"never\",\n  \"reentry_wait_days\": \"<integer,null>\",\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "Unauthorized",
+                            "code": 401,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Authorization error",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "PATCH",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"workflow\": {\n    \"nodes\": [\n      {\n        \"id\": \"<string>\",\n        \"type\": \"trigger\",\n        \"position\": {\n          \"x\": \"<number>\",\n          \"y\": \"<number>\"\n        },\n        \"data\": {\n          \"trigger_type\": \"contact_added_to_list\",\n          \"action_type\": \"add_tag\",\n          \"condition_type\": \"has_tag\",\n          \"value\": \"<integer,null>\",\n          \"duration\": \"<integer,null>\",\n          \"unit\": \"minutes\",\n          \"url\": \"<string,null>\",\n          \"attribute_key\": \"<string,null>\",\n          \"attribute_value\": \"<string,null>\",\n          \"days\": \"<integer,null>\",\n          \"percent\": \"<integer,null>\",\n          \"operator\": \"<string,null>\"\n        }\n      }\n    ],\n    \"edges\": [\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      },\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      }\n    ]\n  },\n  \"name\": \"<string>\",\n  \"reentry\": \"never\",\n  \"reentry_wait_days\": \"<integer,null>\",\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "Forbidden",
+                            "code": 403,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Not found",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "PATCH",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"workflow\": {\n    \"nodes\": [\n      {\n        \"id\": \"<string>\",\n        \"type\": \"trigger\",\n        \"position\": {\n          \"x\": \"<number>\",\n          \"y\": \"<number>\"\n        },\n        \"data\": {\n          \"trigger_type\": \"contact_added_to_list\",\n          \"action_type\": \"add_tag\",\n          \"condition_type\": \"has_tag\",\n          \"value\": \"<integer,null>\",\n          \"duration\": \"<integer,null>\",\n          \"unit\": \"minutes\",\n          \"url\": \"<string,null>\",\n          \"attribute_key\": \"<string,null>\",\n          \"attribute_value\": \"<string,null>\",\n          \"days\": \"<integer,null>\",\n          \"percent\": \"<integer,null>\",\n          \"operator\": \"<string,null>\"\n        }\n      }\n    ],\n    \"edges\": [\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      },\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      }\n    ]\n  },\n  \"name\": \"<string>\",\n  \"reentry\": \"never\",\n  \"reentry_wait_days\": \"<integer,null>\",\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "Not Found",
+                            "code": 404,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Validation error",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "PATCH",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"workflow\": {\n    \"nodes\": [\n      {\n        \"id\": \"<string>\",\n        \"type\": \"trigger\",\n        \"position\": {\n          \"x\": \"<number>\",\n          \"y\": \"<number>\"\n        },\n        \"data\": {\n          \"trigger_type\": \"contact_added_to_list\",\n          \"action_type\": \"add_tag\",\n          \"condition_type\": \"has_tag\",\n          \"value\": \"<integer,null>\",\n          \"duration\": \"<integer,null>\",\n          \"unit\": \"minutes\",\n          \"url\": \"<string,null>\",\n          \"attribute_key\": \"<string,null>\",\n          \"attribute_value\": \"<string,null>\",\n          \"days\": \"<integer,null>\",\n          \"percent\": \"<integer,null>\",\n          \"operator\": \"<string,null>\"\n        }\n      }\n    ],\n    \"edges\": [\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      },\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      }\n    ]\n  },\n  \"name\": \"<string>\",\n  \"reentry\": \"never\",\n  \"reentry_wait_days\": \"<integer,null>\",\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "Unprocessable Entity (WebDAV) (RFC 4918)",
+                            "code": 422,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\",\n  \"errors\": {\n    \"key_0\": [\n      \"<string>\",\n      \"<string>\"\n    ]\n  }\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Too many requests",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "PATCH",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"workflow\": {\n    \"nodes\": [\n      {\n        \"id\": \"<string>\",\n        \"type\": \"trigger\",\n        \"position\": {\n          \"x\": \"<number>\",\n          \"y\": \"<number>\"\n        },\n        \"data\": {\n          \"trigger_type\": \"contact_added_to_list\",\n          \"action_type\": \"add_tag\",\n          \"condition_type\": \"has_tag\",\n          \"value\": \"<integer,null>\",\n          \"duration\": \"<integer,null>\",\n          \"unit\": \"minutes\",\n          \"url\": \"<string,null>\",\n          \"attribute_key\": \"<string,null>\",\n          \"attribute_value\": \"<string,null>\",\n          \"days\": \"<integer,null>\",\n          \"percent\": \"<integer,null>\",\n          \"operator\": \"<string,null>\"\n        }\n      }\n    ],\n    \"edges\": [\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      },\n      {\n        \"id\": \"<string>\",\n        \"source\": \"<string>\",\n        \"target\": \"<string>\",\n        \"sourceHandle\": \"yes\",\n        \"targetHandle\": \"<string,null>\"\n      }\n    ]\n  },\n  \"name\": \"<string>\",\n  \"reentry\": \"never\",\n  \"reentry_wait_days\": \"<integer,null>\",\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "Too Many Requests",
+                            "code": 429,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                },
+                                {
+                                    "disabled": true,
+                                    "description": {
+                                        "content": "The number of seconds to wait before you send the request again.",
+                                        "type": "text/plain"
+                                    },
+                                    "key": "Retry-After",
+                                    "value": "<integer>"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        }
+                    ],
+                    "event": [],
+                    "protocolProfileBehavior": {
+                        "disableBodyPruning": true
+                    }
+                },
+                {
+                    "name": "Delete a visual automation",
+                    "request": {
+                        "name": "Delete a visual automation",
+                        "description": {
+                            "content": "Deletes the automation. The contacts in it stop at their current step.",
+                            "type": "text/plain"
+                        },
+                        "url": {
+                            "path": [
+                                "api",
+                                "v1",
+                                "visual-automations",
+                                ":visualAutomationId"
+                            ],
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "query": [],
+                            "variable": [
+                                {
+                                    "type": "any",
+                                    "value": "<integer>",
+                                    "key": "visualAutomationId",
+                                    "disabled": false,
+                                    "description": {
+                                        "content": "(Required) ",
+                                        "type": "text/plain"
+                                    }
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "method": "DELETE",
+                        "body": [],
+                        "auth": null
+                    },
+                    "response": [
+                        {
+                            "name": "No content",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "method": "DELETE",
+                                "body": []
+                            },
+                            "status": "No Content",
+                            "code": 204,
+                            "header": [],
+                            "cookie": [],
+                            "_postman_previewlanguage": "text"
+                        },
+                        {
+                            "name": "Unauthenticated",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "DELETE",
+                                "body": []
+                            },
+                            "status": "Unauthorized",
+                            "code": 401,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Authorization error",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "DELETE",
+                                "body": []
+                            },
+                            "status": "Forbidden",
+                            "code": 403,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Not found",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "DELETE",
+                                "body": []
+                            },
+                            "status": "Not Found",
+                            "code": 404,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Validation error",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "DELETE",
+                                "body": []
+                            },
+                            "status": "Unprocessable Entity (WebDAV) (RFC 4918)",
+                            "code": 422,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\",\n  \"errors\": {\n    \"key_0\": [\n      \"<string>\",\n      \"<string>\"\n    ]\n  }\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Too many requests",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "DELETE",
+                                "body": []
+                            },
+                            "status": "Too Many Requests",
+                            "code": 429,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                },
+                                {
+                                    "disabled": true,
+                                    "description": {
+                                        "content": "The number of seconds to wait before you send the request again.",
+                                        "type": "text/plain"
+                                    },
+                                    "key": "Retry-After",
+                                    "value": "<integer>"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        }
+                    ],
+                    "event": [],
+                    "protocolProfileBehavior": {
+                        "disableBodyPruning": true
+                    }
+                },
+                {
+                    "name": "Change the status of a visual automation",
+                    "request": {
+                        "name": "Change the status of a visual automation",
+                        "description": {
+                            "content": "Set `status` to `live` to switch the automation on, or to `draft` to\npause it. Before the automation goes live, the stored workflow gets the\nsame checks as in the dashboard: the save rules, a step after the\ntrigger, and a live sequence in each `add_sequence` step. If a check\nfails, the response is 422 and `errors.status` lists the problems. A\nlive automation enrolls the contacts that match its trigger from now\non. A paused automation enrolls no contact, and the contacts in it wait\nat their step until it goes live again.",
+                            "type": "text/plain"
+                        },
+                        "url": {
+                            "path": [
+                                "api",
+                                "v1",
+                                "visual-automations",
+                                ":visualAutomationId",
+                                "status"
+                            ],
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "query": [],
+                            "variable": [
+                                {
+                                    "type": "any",
+                                    "value": "<integer>",
+                                    "key": "visualAutomationId",
+                                    "disabled": false,
+                                    "description": {
+                                        "content": "(Required) ",
+                                        "type": "text/plain"
+                                    }
+                                }
+                            ]
+                        },
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "method": "PATCH",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"status\": \"draft\"\n}",
+                            "options": {
+                                "raw": {
+                                    "headerFamily": "json",
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "auth": null
+                    },
+                    "response": [
+                        {
+                            "name": "`VisualAutomationResource`",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId",
+                                        "status"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "PATCH",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"status\": \"draft\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "OK",
+                            "code": 200,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"data\": {\n    \"id\": \"<integer>\",\n    \"name\": \"<string>\",\n    \"status\": \"<string>\",\n    \"workflow\": {\n      \"nodes\": [\n        {\n          \"key_0\": \"string\"\n        },\n        {\n          \"key_0\": \"string\"\n        }\n      ],\n      \"edges\": [\n        {\n          \"key_0\": \"string\"\n        },\n        {\n          \"key_0\": \"string\"\n        }\n      ]\n    },\n    \"reentry\": \"<string>\",\n    \"reentry_wait_days\": \"<integer,null>\",\n    \"enrollments_count\": \"<integer>\",\n    \"created_at\": \"<string,null-date-time>\",\n    \"updated_at\": \"<string,null-date-time>\",\n    \"active_enrollments_count\": \"<integer>\",\n    \"project_ids\": [\n      \"<integer>\",\n      \"<integer>\"\n    ]\n  }\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Unauthenticated",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId",
+                                        "status"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "PATCH",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"status\": \"draft\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "Unauthorized",
+                            "code": 401,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Authorization error",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId",
+                                        "status"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "PATCH",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"status\": \"draft\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "Forbidden",
+                            "code": 403,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Not found",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId",
+                                        "status"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "PATCH",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"status\": \"draft\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "Not Found",
+                            "code": 404,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Validation error",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId",
+                                        "status"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "PATCH",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"status\": \"draft\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "Unprocessable Entity (WebDAV) (RFC 4918)",
+                            "code": 422,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\",\n  \"errors\": {\n    \"key_0\": [\n      \"<string>\",\n      \"<string>\"\n    ]\n  }\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Too many requests",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "visual-automations",
+                                        ":visualAutomationId",
+                                        "status"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "visualAutomationId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "PATCH",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"status\": \"draft\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "status": "Too Many Requests",
+                            "code": 429,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                },
+                                {
+                                    "disabled": true,
+                                    "description": {
+                                        "content": "The number of seconds to wait before you send the request again.",
+                                        "type": "text/plain"
+                                    },
+                                    "key": "Retry-After",
+                                    "value": "<integer>"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        }
+                    ],
+                    "event": [],
+                    "protocolProfileBehavior": {
+                        "disableBodyPruning": true
+                    }
                 }
             ]
         }
