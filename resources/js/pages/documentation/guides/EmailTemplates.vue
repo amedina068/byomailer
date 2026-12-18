@@ -183,7 +183,7 @@ const { activeSection, sidebarItems } = useDocumentationSidebar('email-templates
                 </li>
                 <li>Click <strong>Apply</strong>.</li>
             </ol>
-            <p class="mb-6 text-muted-foreground">
+            <p class="mb-4 text-muted-foreground">
                 To change a condition, click
                 <strong>Edit who sees this</strong> on the section. You can also
                 put the cursor in the section and click
@@ -191,6 +191,23 @@ const { activeSection, sidebarItems } = useDocumentationSidebar('email-templates
                 contacts, click <strong>Remove (show to everyone)</strong>. Your
                 text stays.
             </p>
+            <ul class="mb-6 list-disc space-y-2 pl-6 text-muted-foreground">
+                <li>
+                    An email can have sections for 10 different groups of
+                    contacts at most.
+                </li>
+                <li>
+                    A section can be inside another section, 3 levels deep at
+                    most.
+                </li>
+                <li>
+                    If a tag, list or topic is deleted after the save, a
+                    condition in mode any skips it, and the other values still
+                    count. In mode all or none, the deleted value hides the
+                    section. If the segment is deleted or archived, the section
+                    is hidden.
+                </li>
+            </ul>
 
             <h3 class="mb-2 text-lg font-semibold">
                 By hand (API, MCP, Markdown and HTML)

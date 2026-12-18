@@ -36,6 +36,12 @@ describe('Email templates guide', () => {
         );
         expect(text).toContain('Who sees this section?');
         expect(text).toContain(
+            'An email can have sections for 10 different groups of contacts at most.',
+        );
+        expect(text).toContain(
+            'A section can be inside another section, 3 levels deep at most.',
+        );
+        expect(text).toContain(
             `<div data-bm-condition='[{"category":"tags","mode":"any","values":["vip"]}]'>`,
         );
         expect(text).toContain(`<div data-bm-condition='{"segment_id": 4}'>`);
