@@ -6,6 +6,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import NewsletterTestMailController from '@/actions/App/Http/Controllers/NewsletterTestMailController';
 import ComplianceWarnings from '@/components/ComplianceWarnings.vue';
 import InputError from '@/components/InputError.vue';
+import LeaveGuardDialog from '@/components/LeaveGuardDialog.vue';
 import SendConfirmDialog from '@/components/newsletters/SendConfirmDialog.vue';
 import TargetingForm from '@/components/newsletters/TargetingForm.vue';
 import ProjectMultiSelect from '@/components/projects/ProjectMultiSelect.vue';
@@ -16,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useAudienceCount } from '@/composables/useAudienceCount';
 import { matchesGlobalDefault } from '@/composables/useGlobalDefaultHint';
+import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { useTemplateApply, type EmailTemplateSummary } from '@/composables/useTemplateApply';
 import { toast } from '@/composables/useToast';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -696,7 +698,9 @@ const sendTestMail = (): void => {
 
 /** The form of each step, in step order. The preview step has no form. */
 const stepForms = [contentForm, variablesForm, filtersForm, null, scheduleForm];
-const pendingStepUrl = ref<string | null>(null);
+const leaveGuard = useLeaveGuard(() =>
+    Boolean(stepForms[currentStep.value]?.isDirty),
+);
 
 const setStep = (index: number): void => {
     const url = getStepUrl(index);
@@ -705,20 +709,12 @@ const setStep = (index: number): void => {
         return;
     }
 
-    if (index !== currentStep.value && stepForms[currentStep.value]?.isDirty) {
-        pendingStepUrl.value = url;
+    if (index === currentStep.value) {
+        router.visit(url);
         return;
     }
 
-    router.visit(url);
-};
-
-const leaveStep = (): void => {
-    const url = pendingStepUrl.value;
-    pendingStepUrl.value = null;
-    if (url) {
-        router.visit(url);
-    }
+    leaveGuard.visit(url);
 };
 
 const {
@@ -1494,15 +1490,7 @@ watch(
             :without-unsubscribe-link="partsWithoutUnsubscribeLink"
             @confirm="confirmSend"
         />
-        <ConfirmDialog
-            :is-open="pendingStepUrl !== null"
-            title="Leave without saving?"
-            description="This step has changes that are not saved. If you leave, you lose them."
-            confirm-label="Leave"
-            cancel-label="Stay"
-            @update:is-open="(open?: boolean) => !open && (pendingStepUrl = null)"
-            @confirm="leaveStep"
-        />
+        <LeaveGuardDialog :guard="leaveGuard" />
 
         <ConfirmDialog
             v-model:is-open="showEmptyFiltersConfirm"

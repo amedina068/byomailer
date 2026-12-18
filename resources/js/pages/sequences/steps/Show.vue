@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue';
 import SequenceStepTestMailController from '@/actions/App/Http/Controllers/SequenceStepTestMailController';
 import ComplianceWarnings from '@/components/ComplianceWarnings.vue';
 import InputError from '@/components/InputError.vue';
+import LeaveGuardDialog from '@/components/LeaveGuardDialog.vue';
 import FiltersForm from '@/components/newsletters/FiltersForm.vue';
 import ConfirmDeleteStepModal from '@/components/sequences/ConfirmDeleteStepModal.vue';
 import ConfirmStatusToggleModal from '@/components/sequences/ConfirmStatusToggleModal.vue';
@@ -14,6 +15,7 @@ import TemplatePickerModal from '@/components/templates/TemplatePickerModal.vue'
 import TiptapEditor from '@/components/TiptapEditor.vue';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { useStatusToggle } from '@/composables/useStatusToggle';
 import { useTemplateApply, type EmailTemplateSummary } from '@/composables/useTemplateApply';
 import { toast } from '@/composables/useToast';
@@ -282,6 +284,9 @@ watch(
         ) {
             appliedTemplate.value = props.defaultTemplate;
         }
+
+        // The saved values become the defaults, so isDirty means unsaved edits.
+        form.defaults();
     },
     { immediate: true },
 );
@@ -310,9 +315,12 @@ watch(
     () => props.step.id,
     () => {
         filtersForm.filters = props.step.filters ?? [];
+        filtersForm.defaults();
         filtersForm.clearErrors();
     },
 );
+
+const leaveGuard = useLeaveGuard(() => form.isDirty || filtersForm.isDirty);
 
 const saveFilters = () => {
     // Reload only the flash message: a fresh `step` prop would reset the
@@ -765,5 +773,6 @@ const describeDelay = computed(() => {
             @select="handleTemplateSelect"
         />
 
+        <LeaveGuardDialog :guard="leaveGuard" />
     </AppLayout>
 </template>
