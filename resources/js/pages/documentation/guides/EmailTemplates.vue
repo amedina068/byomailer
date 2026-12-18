@@ -363,7 +363,10 @@ const { activeSection, sidebarItems } =
                 </li>
                 <li>
                     If the Liquid of a test has an error, the message names the
-                    part (subject, preview text or content) and the line.
+                    part: subject, preview text or content. A syntax error also
+                    names the line, for example: "Failed to send test email. The
+                    error is in the content. Liquid error on line 3. Correct the
+                    content and send again."
                 </li>
                 <li>
                     Old content shows, saves and sends the same as before. Only

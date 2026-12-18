@@ -37,5 +37,8 @@ describe('Email templates guide', () => {
         );
         expect(text).toContain(`<div data-bm-condition='{"segment_id": 4}'>`);
         expect(text).toContain('is hidden, and the email still goes out.');
+        expect(text).toContain(
+            'The error is in the content. Liquid error on line 3.',
+        );
     });
 });
