@@ -43,6 +43,13 @@ vi.mock('@/routes', () => ({
     conditionOptions: () => ({ url: '/condition-options' }),
 }));
 
+/*
+ * Load the dialog one time when the file loads. The first transform of the
+ * dialog and its imports is slow, and the test timeout does not include
+ * this step. Each test then imports a fresh copy from the transform cache.
+ */
+await import('../ConditionDialog.vue');
+
 let wrapper: VueWrapper | null = null;
 
 /** The options composable caches in module scope, so each test gets a fresh copy. */
