@@ -150,74 +150,6 @@ const { activeSection, sidebarItems } = useDocumentationSidebar('email-templates
         </section>
 
         <section class="mb-12">
-            <h2 class="mb-4 text-2xl font-bold">Liquid tags and filters</h2>
-            <p class="mb-4 text-muted-foreground">
-                Subjects, preview texts and bodies use Liquid. You can show text
-                to some contacts only and change a value with a filter:
-            </p>
-            <pre
-                class="overflow-x-auto rounded-md border border-border bg-muted p-4 text-sm"
-            ><code>&#123;% if plan == "pro" %&#125;
-  &lt;p&gt;Thanks for your Pro plan.&lt;/p&gt;
-&#123;% else %&#125;
-  &lt;p&gt;Try Pro free for 14 days.&lt;/p&gt;
-&#123;% endif %&#125;
-&lt;p&gt;Hi &#123;&#123; name | default: "friend" | capitalize &#125;&#125;&lt;/p&gt;</code></pre>
-            <p class="my-4 text-muted-foreground">
-                A loop repeats text for each item of a list attribute. Write
-                loops in the API, MCP, Markdown and HTML templates only. The
-                visual editor does not keep a loop.
-            </p>
-            <pre
-                class="overflow-x-auto rounded-md border border-border bg-muted p-4 text-sm"
-            ><code>&lt;ul&gt;&#123;% for item in interests %&#125;&lt;li&gt;&#123;&#123; item &#125;&#125;&lt;/li&gt;&#123;% endfor %&#125;&lt;/ul&gt;</code></pre>
-            <ul class="mt-4 list-disc space-y-2 pl-6 text-muted-foreground">
-                <li>
-                    Each <code>&#123;&#123; &#125;&#125;</code> output is
-                    HTML-escaped. Write HTML tags in the content, not in a
-                    variable.
-                </li>
-                <li>
-                    A missing or empty attribute is false in
-                    <code>&#123;% if %&#125;</code>.
-                </li>
-                <li>
-                    Attribute values are text. Compare them with text, for
-                    example <code>&#123;% if count == "5" %&#125;</code>.
-                </li>
-                <li>
-                    A range must use two whole numbers and hold 1000 numbers or
-                    less, for example <code>(1..5)</code>.
-                </li>
-                <li>
-                    The <code>render</code>, <code>include</code>,
-                    <code>echo</code>, <code>liquid</code>,
-                    <code>cycle</code> and <code>ifchanged</code> tags are not
-                    available.
-                </li>
-                <li>
-                    Print a variable directly, not through
-                    <code>&#123;% capture %&#125;</code>. A captured value is
-                    escaped two times.
-                </li>
-                <li>
-                    A save refuses only a <code>&#123;% %&#125;</code> tag that
-                    is not valid. Other text saves and sends the old way. The
-                    message of a body error names the line.
-                </li>
-                <li>
-                    Content that uses only
-                    <code>&#123;&#123; variable &#125;&#125;</code> placeholders
-                    sends the same as before.
-                </li>
-                <li>
-                    An email that uses Liquid tags or filters sends one email
-                    for each contact. It sends more slowly than a plain email.
-                </li>
-            </ul>
-        </section>
-
-        <section class="mb-12">
             <h2 class="mb-4 text-2xl font-bold">
                 Show a section to some contacts only
             </h2>
@@ -350,6 +282,74 @@ const { activeSection, sidebarItems } = useDocumentationSidebar('email-templates
                     a hand-written <code>&lt;div&gt;</code> with
                     <code>data-bm-condition</code> in old content becomes a
                     conditional section.
+                </li>
+            </ul>
+        </section>
+
+        <section class="mb-12">
+            <h2 class="mb-4 text-2xl font-bold">Liquid tags and filters</h2>
+            <p class="mb-4 text-muted-foreground">
+                Subjects, preview texts and bodies use Liquid. You can show text
+                to some contacts only and change a value with a filter:
+            </p>
+            <pre
+                class="overflow-x-auto rounded-md border border-border bg-muted p-4 text-sm"
+            ><code>&#123;% if plan == "pro" %&#125;
+  &lt;p&gt;Thanks for your Pro plan.&lt;/p&gt;
+&#123;% else %&#125;
+  &lt;p&gt;Try Pro free for 14 days.&lt;/p&gt;
+&#123;% endif %&#125;
+&lt;p&gt;Hi &#123;&#123; name | default: "friend" | capitalize &#125;&#125;&lt;/p&gt;</code></pre>
+            <p class="my-4 text-muted-foreground">
+                A loop repeats text for each item of a list attribute. Write
+                loops in the API, MCP, Markdown and HTML templates only. The
+                visual editor does not keep a loop.
+            </p>
+            <pre
+                class="overflow-x-auto rounded-md border border-border bg-muted p-4 text-sm"
+            ><code>&lt;ul&gt;&#123;% for item in interests %&#125;&lt;li&gt;&#123;&#123; item &#125;&#125;&lt;/li&gt;&#123;% endfor %&#125;&lt;/ul&gt;</code></pre>
+            <ul class="mt-4 list-disc space-y-2 pl-6 text-muted-foreground">
+                <li>
+                    Each <code>&#123;&#123; &#125;&#125;</code> output is
+                    HTML-escaped. Write HTML tags in the content, not in a
+                    variable.
+                </li>
+                <li>
+                    A missing or empty attribute is false in
+                    <code>&#123;% if %&#125;</code>.
+                </li>
+                <li>
+                    Attribute values are text. Compare them with text, for
+                    example <code>&#123;% if count == "5" %&#125;</code>.
+                </li>
+                <li>
+                    A range must use two whole numbers and hold 1000 numbers or
+                    less, for example <code>(1..5)</code>.
+                </li>
+                <li>
+                    The <code>render</code>, <code>include</code>,
+                    <code>echo</code>, <code>liquid</code>,
+                    <code>cycle</code> and <code>ifchanged</code> tags are not
+                    available.
+                </li>
+                <li>
+                    Print a variable directly, not through
+                    <code>&#123;% capture %&#125;</code>. A captured value is
+                    escaped two times.
+                </li>
+                <li>
+                    A save refuses only a <code>&#123;% %&#125;</code> tag that
+                    is not valid. Other text saves and sends the old way. The
+                    message of a body error names the line.
+                </li>
+                <li>
+                    Content that uses only
+                    <code>&#123;&#123; variable &#125;&#125;</code> placeholders
+                    sends the same as before.
+                </li>
+                <li>
+                    An email that uses Liquid tags or filters sends one email
+                    for each contact. It sends more slowly than a plain email.
                 </li>
             </ul>
         </section>
