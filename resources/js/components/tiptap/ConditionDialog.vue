@@ -201,7 +201,7 @@ const apply = (): void => {
         :open="open"
         @update:open="(next: boolean) => emit('update:open', next)"
     >
-        <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent class="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
             <DialogHeader>
                 <DialogTitle>Who sees this section?</DialogTitle>
                 <DialogDescription>
@@ -433,7 +433,10 @@ const apply = (): void => {
                 />
             </div>
 
-            <DialogFooter class="items-center gap-2">
+            <!-- The footer stays in view when the content scrolls, so Apply stays reachable. -->
+            <DialogFooter
+                class="sticky bottom-0 -mx-6 -mb-6 items-center gap-2 border-t border-border bg-background px-6 py-4"
+            >
                 <p
                     v-if="ready && reason"
                     id="condition-dialog-reason"
