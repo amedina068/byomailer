@@ -27,7 +27,7 @@ class JsonNotFoundMessageTest extends TestCase
             'newsletter' => ['GET', '/newsletters/9999', 'No newsletter with ID 9999 exists in this account.'],
             'segment' => ['GET', '/segments/9999', 'No segment with ID 9999 exists in this account.'],
             'list' => ['GET', '/lists/9999', 'No list with ID 9999 exists in this account.'],
-            'team member' => ['PATCH', '/settings/team/invite', 'No user with ID invite exists in this account.'],
+            'team member' => ['PATCH', '/settings/team/99999', 'No user with ID 99999 exists in this account.'],
         ];
     }
 
