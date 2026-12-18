@@ -1326,6 +1326,8 @@ class ByoMailerServerTest extends TestCase
         $this->assertStringContainsString('{"segment_id": n}', $instructions);
         $this->assertStringContainsString('A save refuses only an invalid {% %} tag or an invalid condition.', $instructions);
         $this->assertStringContainsString('one email to each contact', $instructions);
+        $this->assertStringContainsString('In mode any, a missing tag, list or topic is skipped. In mode all or none, a missing value hides the section. A missing segment also hides it.', $instructions);
+        $this->assertStringNotContainsString('stays hidden', $instructions);
     }
 
     public function test_tools_list_describes_liquid_and_conditional_sections_on_the_content_tools(): void
