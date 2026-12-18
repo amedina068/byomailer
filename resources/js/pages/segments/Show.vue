@@ -99,20 +99,18 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-const sentenceContext = computed(
-    (): FilterSentenceContext => ({
-        lists: props.lists.map((list) => ({ id: list.id, name: list.name })),
-        topics: (props.topics ?? []).map((topic) => ({
-            id: topic.id,
-            name: topic.name,
-            list_name: topic.list_name,
-        })),
-        newsletters: (props.filterNewsletters ?? []).map((newsletter) => ({
-            id: newsletter.id,
-            title: newsletter.title,
-        })),
-    }),
-);
+const sentenceContext = computed((): FilterSentenceContext => ({
+    lists: props.lists.map((list) => ({ id: list.id, name: list.name })),
+    topics: (props.topics ?? []).map((topic) => ({
+        id: topic.id,
+        name: topic.name,
+        list_name: topic.list_name,
+    })),
+    newsletters: (props.filterNewsletters ?? []).map((newsletter) => ({
+        id: newsletter.id,
+        title: newsletter.title,
+    })),
+}));
 
 const filters = computed(() => props.segment.filters ?? []);
 const hasMatches = computed(() => props.matchingCount > 0);
@@ -327,16 +325,9 @@ const goTo = (url: string | null): void => {
                     <table class="min-w-full text-sm">
                         <thead class="bm-table-head">
                             <tr>
-                                <th scope="col" class="px-6 py-2.5">
-                                    Name
-                                </th>
-                                <th scope="col" class="px-6 py-2.5">
-                                    Email
-                                </th>
-                                <th
-                                    scope="col"
-                                    class="px-6 py-2.5 text-right"
-                                >
+                                <th scope="col" class="px-6 py-2.5">Name</th>
+                                <th scope="col" class="px-6 py-2.5">Email</th>
+                                <th scope="col" class="px-6 py-2.5 text-right">
                                     Status
                                 </th>
                             </tr>

@@ -191,13 +191,11 @@ const allPermissionsGranted = computed(() =>
                             Region:
                             <span class="font-medium">{{
                                 credential.region
-                            }}</span
-                            >. Last updated:
+                            }}</span>. Last updated:
                             <span class="font-medium">
                                 {{
                                     formatDateTime(credential.updated_at)
-                                }} </span
-                            >. Access key ending in
+                                }} </span>. Access key ending in
                             <span class="font-medium">
                                 {{ credential.access_key_hint ?? '••••' }}
                             </span>
@@ -439,7 +437,9 @@ const allPermissionsGranted = computed(() =>
                             <p class="text-xs text-muted-foreground">
                                 Last checked:
                                 {{
-                                    formatDateTime(credential.permissions_checked_at)
+                                    formatDateTime(
+                                        credential.permissions_checked_at,
+                                    )
                                 }}
                             </p>
                         </div>

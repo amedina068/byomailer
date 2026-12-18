@@ -5,7 +5,10 @@ import { computed, ref } from 'vue';
 
 import AttributeRow from '@/components/attributes/AttributeRow.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
-import { index as attributesIndex, update as attributesUpdate } from '@/routes/attributes';
+import {
+    index as attributesIndex,
+    update as attributesUpdate,
+} from '@/routes/attributes';
 import { index as contactsIndex } from '@/routes/contacts';
 import type { BreadcrumbItem } from '@/types';
 

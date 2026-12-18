@@ -265,7 +265,10 @@ const metricCards = computed(() => [
     { label: 'Deliverability', value: formatRate(metrics.value.delivery_rate) },
     { label: 'Open rate', value: formatRate(metrics.value.open_rate) },
     { label: 'Click rate', value: formatRate(metrics.value.click_rate) },
-    { label: 'Unsubscribe rate', value: formatRate(metrics.value.unsubscribe_rate) },
+    {
+        label: 'Unsubscribe rate',
+        value: formatRate(metrics.value.unsubscribe_rate),
+    },
     { label: 'Pending', value: formatNumber(metrics.value.pending) },
     { label: 'Bounced', value: formatNumber(metrics.value.bounced) },
     { label: 'Complained', value: formatNumber(metrics.value.complained) },

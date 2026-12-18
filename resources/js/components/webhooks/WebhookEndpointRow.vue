@@ -26,7 +26,12 @@ const { formatDateTime, formatRelative } = useDateFormat();
 
 const statusMeta = computed(() => {
     if (props.endpoint.active) {
-        return { label: 'Active', icon: PhCheckCircle, fg: 'var(--bm-success)', bg: 'var(--bm-success-dim)' };
+        return {
+            label: 'Active',
+            icon: PhCheckCircle,
+            fg: 'var(--bm-success)',
+            bg: 'var(--bm-success-dim)',
+        };
     }
     if (props.endpoint.disabled_reason === props.autoFailuresReason) {
         return {
@@ -36,7 +41,12 @@ const statusMeta = computed(() => {
             bg: 'var(--bm-warning-dim)',
         };
     }
-    return { label: 'Inactive', icon: PhProhibit, fg: 'var(--bm-text-3)', bg: 'var(--bm-surface-2)' };
+    return {
+        label: 'Inactive',
+        icon: PhProhibit,
+        fg: 'var(--bm-text-3)',
+        bg: 'var(--bm-surface-2)',
+    };
 });
 
 const navigate = (): void => {
@@ -44,7 +54,9 @@ const navigate = (): void => {
 };
 
 const onHover = (event: Event, on: boolean): void => {
-    (event.currentTarget as HTMLElement).style.backgroundColor = on ? 'var(--bm-surface-2)' : 'transparent';
+    (event.currentTarget as HTMLElement).style.backgroundColor = on
+        ? 'var(--bm-surface-2)'
+        : 'transparent';
 };
 </script>
 
@@ -60,7 +72,7 @@ const onHover = (event: Event, on: boolean): void => {
             <div class="flex flex-col gap-1">
                 <Link
                     :href="viewUrl"
-                    class="truncate rounded text-[13px] font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--bm-accent)]"
+                    class="truncate rounded text-[13px] font-medium focus-visible:ring-1 focus-visible:ring-[var(--bm-accent)] focus-visible:outline-none"
                     style="color: var(--bm-text-1)"
                     @click.stop
                     >{{ endpoint.url }}</Link
@@ -70,7 +82,12 @@ const onHover = (event: Event, on: boolean): void => {
                         v-for="event in endpoint.events"
                         :key="event"
                         class="px-1.5 py-0.5 text-[10px]"
-                        style="font-family: var(--bm-font-mono); background-color: var(--bm-surface-2); color: var(--bm-text-3); border-radius: 3px"
+                        style="
+                            font-family: var(--bm-font-mono);
+                            background-color: var(--bm-surface-2);
+                            color: var(--bm-text-3);
+                            border-radius: 3px;
+                        "
                     >
                         {{ event }}
                     </span>
@@ -80,7 +97,14 @@ const onHover = (event: Event, on: boolean): void => {
         <td class="px-4 py-3">
             <span
                 class="inline-flex items-center gap-1.5 px-2 py-0.5"
-                :style="{ backgroundColor: statusMeta.bg, color: statusMeta.fg, fontFamily: 'var(--bm-font-mono)', fontSize: '10px', fontWeight: 500, borderRadius: '3px' }"
+                :style="{
+                    backgroundColor: statusMeta.bg,
+                    color: statusMeta.fg,
+                    fontFamily: 'var(--bm-font-mono)',
+                    fontSize: '10px',
+                    fontWeight: 500,
+                    borderRadius: '3px',
+                }"
                 :aria-label="`Status: ${statusMeta.label}`"
             >
                 <component :is="statusMeta.icon" :size="11" />
@@ -90,19 +114,37 @@ const onHover = (event: Event, on: boolean): void => {
         <td
             class="px-4 py-3 text-[11px] tabular-nums"
             style="font-family: var(--bm-font-mono); color: var(--bm-text-4)"
-            :title="endpoint.last_triggered_at ? formatDateTime(endpoint.last_triggered_at) : undefined"
+            :title="
+                endpoint.last_triggered_at
+                    ? formatDateTime(endpoint.last_triggered_at)
+                    : undefined
+            "
         >
             {{ formatRelative(endpoint.last_triggered_at) }}
         </td>
         <td class="px-4 py-3 text-right" @click.stop>
-            <Form v-bind="WebhookStatusController.form(endpoint.id)" v-slot="{ processing }">
-                <input type="hidden" name="active" :value="endpoint.active ? '0' : '1'" />
+            <Form
+                v-bind="WebhookStatusController.form(endpoint.id)"
+                v-slot="{ processing }"
+            >
+                <input
+                    type="hidden"
+                    name="active"
+                    :value="endpoint.active ? '0' : '1'"
+                />
                 <button
                     type="submit"
                     :disabled="processing"
-                    :aria-label="endpoint.active ? 'Disable endpoint' : 'Enable endpoint'"
+                    :aria-label="
+                        endpoint.active ? 'Disable endpoint' : 'Enable endpoint'
+                    "
                     class="px-2 py-1 text-[11px]"
-                    style="font-family: var(--bm-font-mono); color: var(--bm-text-2); border: 1px solid var(--bm-border); border-radius: 3px"
+                    style="
+                        font-family: var(--bm-font-mono);
+                        color: var(--bm-text-2);
+                        border: 1px solid var(--bm-border);
+                        border-radius: 3px;
+                    "
                 >
                     {{ endpoint.active ? 'Disable' : 'Enable' }}
                 </button>

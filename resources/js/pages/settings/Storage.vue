@@ -194,16 +194,18 @@ const remove = (): void => {
                             Provider:
                             <span class="font-medium uppercase">{{
                                 setting.provider
-                            }}</span
-                            >. Bucket:
-                            <span class="font-medium">{{ setting.bucket }}</span
-                            >. Region:
-                            <span class="font-medium">{{ setting.region }}</span
-                            >.
+                            }}</span>. Bucket:
+                            <span class="font-medium">{{
+                                setting.bucket
+                            }}</span>. Region:
+                            <span class="font-medium">{{
+                                setting.region
+                            }}</span>.
                             <span v-if="setting.updated_at">
                                 Last updated:
-                                <span class="font-medium">{{ formatDateTime(setting.updated_at) }}</span
-                                >.
+                                <span class="font-medium">{{
+                                    formatDateTime(setting.updated_at)
+                                }}</span>.
                             </span>
                         </AlertDescription>
                     </Alert>
