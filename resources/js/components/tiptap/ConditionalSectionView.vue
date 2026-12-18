@@ -83,8 +83,11 @@ const groupName = computed(() => {
     return matchesNobody.value ? `${name}. ${NOBODY}` : name;
 });
 
-const edit = (): void => {
+const edit = (event: MouseEvent): void => {
     const pos = props.getPos();
+
+    // Some browsers do not focus a clicked button. The dialog returns the focus to it.
+    (event.currentTarget as HTMLButtonElement).focus();
 
     if (pos !== undefined) {
         props.editor.storage.conditionalSection.onEditRequest(pos);

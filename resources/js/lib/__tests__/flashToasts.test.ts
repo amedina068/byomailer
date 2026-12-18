@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { toast, useToast } from '@/composables/useToast';
 
 import {
     type FinishedVisit,
@@ -11,6 +13,8 @@ const visit = (overrides: Partial<FinishedVisit> = {}): FinishedVisit => ({
     interrupted: false,
     only: [],
     except: [],
+    method: 'get',
+    url: new URL('https://byomailer.test/newsletters'),
     ...overrides,
 });
 
@@ -77,6 +81,87 @@ describe('flashToasts', () => {
             { variant: 'success', message: success },
             { variant: 'error', message: error },
         ]);
+    });
+
+    it.each(['/newsletters/7/test-mail', '/sequences/2/steps/5/test-mail'])(
+        'shows the test-send success toast for 8 seconds (%s)',
+        (path) => {
+            const testSend = visit({
+                method: 'post',
+                url: new URL(`https://byomailer.test${path}`),
+                only: ['flash'],
+            });
+
+            expect(
+                flashToasts(testSend, {
+                    success: 'Test email sent to ann@example.com',
+                    error: 'Failed.',
+                }),
+            ).toEqual([
+                {
+                    variant: 'success',
+                    message: 'Test email sent to ann@example.com',
+                    duration: 8000,
+                },
+                { variant: 'error', message: 'Failed.' },
+            ]);
+        },
+    );
+
+    it('keeps the default duration for every other flash', () => {
+        const save = visit({
+            method: 'post',
+            url: new URL('https://byomailer.test/newsletters/7'),
+        });
+
+        expect(flashToasts(save, { success: 'Saved.' })).toEqual([
+            { variant: 'success', message: 'Saved.' },
+        ]);
+    });
+
+    describe('on screen', () => {
+        afterEach(() => {
+            vi.useRealTimers();
+            useToast().toasts.value = [];
+        });
+
+        it('keeps the test-send success for 8000 ms and another flash for 4000 ms', () => {
+            vi.useFakeTimers();
+            const shown = [
+                ...flashToasts(
+                    visit({
+                        method: 'post',
+                        url: new URL(
+                            'https://byomailer.test/newsletters/7/test-mail',
+                        ),
+                    }),
+                    { success: 'Test email sent to ann@example.com' },
+                ),
+                ...flashToasts(visit(), { success: 'Saved.' }),
+            ];
+
+            for (const { variant, message, duration } of shown) {
+                toast[variant](message, duration);
+            }
+
+            const messages = (): string[] =>
+                useToast().toasts.value.map((item) => item.message);
+
+            vi.advanceTimersByTime(3999);
+            expect(messages()).toEqual([
+                'Test email sent to ann@example.com',
+                'Saved.',
+            ]);
+
+            vi.advanceTimersByTime(1);
+            expect(messages()).toEqual(['Test email sent to ann@example.com']);
+
+            vi.advanceTimersByTime(3999);
+            expect(messages()).toEqual(['Test email sent to ann@example.com']);
+
+            vi.advanceTimersByTime(1);
+            expect(messages()).toEqual([]);
+        });
     });
 
     it('returns nothing when the flash is empty or missing', () => {

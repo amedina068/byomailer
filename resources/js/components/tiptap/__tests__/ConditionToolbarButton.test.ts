@@ -230,6 +230,37 @@ describe('ConditionToolbarButton', () => {
         );
     });
 
+    it.each([
+        ['Apply', () => button('Apply').click()],
+        [
+            'Escape',
+            () =>
+                document.activeElement!.dispatchEvent(
+                    new KeyboardEvent('keydown', {
+                        key: 'Escape',
+                        bubbles: true,
+                    }),
+                ),
+        ],
+    ])(
+        'returns the focus to the clicked header Edit button after %s',
+        async (_name, close) => {
+            await mountEditor(
+                '<p>Before</p><div data-bm-condition="{&quot;segment_id&quot;:3}"><p>In</p></div>',
+            );
+
+            // A mouse click in Safari does not focus the button.
+            button('Edit who sees this').click();
+            await dialogOpens();
+
+            close();
+            await settle();
+
+            expect(document.querySelector('[role="dialog"]')).toBeNull();
+            expect(document.activeElement).toBe(button('Edit who sees this'));
+        },
+    );
+
     it('removes the condition and keeps the text', async () => {
         await mountEditor(`<div data-bm-condition="${VIP}"><p>In</p></div>`);
 
