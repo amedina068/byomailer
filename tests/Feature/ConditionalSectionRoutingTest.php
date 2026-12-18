@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Jobs\SendNewsletterChunkJob;
+use App\Models\Block;
 use App\Models\Contact;
 use App\Models\ContactMail;
 use App\Models\EmailIdentity;
 use App\Models\EmailTemplate;
 use App\Models\Message;
 use App\Models\Newsletter;
+use App\Models\Tag;
 use App\Models\User;
 use App\Services\NewsletterTransport;
 use App\Support\ContentConditions;
@@ -22,9 +24,8 @@ use Tests\TestCase;
 
 /**
  * A message with a conditional section renders through Liquid on every send
- * (T-026), also old content with a hand-typed section (T-028). Until the
- * send sets the condition results (S13), each section is hidden for each
- * contact.
+ * (T-026), also old content with a hand-typed section (T-028). A contact
+ * without the tag "vip" does not see a VIP section.
  */
 class ConditionalSectionRoutingTest extends TestCase
 {
@@ -129,12 +130,51 @@ class ConditionalSectionRoutingTest extends TestCase
     /**
      * Director decision: a hand-typed section in content saved before the
      * deploy becomes a section after the deploy. The release note says so.
-     *
-     * TODO(S13): with no evaluator, every section is hidden for every
-     * contact, so this test also passes for a VIP contact. S13 adds the VIP
-     * case: a contact with the tag "vip" sees the text.
      */
     public function test_a_hand_typed_section_in_old_content_is_hidden_from_a_contact_without_the_tag(): void
+    {
+        $newsletter = $this->oldNewsletterWithAHandTypedSection();
+
+        $email = $this->sendTo($newsletter, $this->contact('Bob'));
+
+        $this->assertStringContainsString('<p>Hello</p>', (string) $email->getHtmlBody());
+        $this->assertStringNotContainsString('Members only', (string) $email->getHtmlBody());
+        $this->assertStringNotContainsString('Members only', (string) $email->getTextBody());
+    }
+
+    public function test_a_hand_typed_section_in_old_content_shows_to_a_contact_with_the_tag(): void
+    {
+        $newsletter = $this->oldNewsletterWithAHandTypedSection();
+
+        $email = $this->sendTo($newsletter, $this->vip('Vera'));
+
+        $this->assertStringContainsString('<p>Hello</p>', (string) $email->getHtmlBody());
+        $this->assertStringContainsString('Members only: 40% off', (string) $email->getHtmlBody());
+        $this->assertStringContainsString('Members only: 40% off', (string) $email->getTextBody());
+    }
+
+    /**
+     * Blocks refuse a section at save, but a block saved before the deploy
+     * can have one. The send expands the block, and the section shows only
+     * to a contact who matches it.
+     */
+    public function test_an_old_block_with_a_section_shows_to_a_vip_and_hides_from_others(): void
+    {
+        Block::factory()->for($this->user)->create(['name' => 'promo', 'html_content' => self::VIP_OPEN.'<p>VIP code 1234</p></div>']);
+        $newsletter = $this->newsletter(html: '<p>Hi {{ name }}</p>{{ block.promo }}');
+        $vip = $this->vip('Vera');
+        $bob = $this->contact('Bob');
+
+        $this->runChunk($newsletter, $vip, $bob);
+
+        [$toVera, $toBob] = $this->sentEmails();
+        $this->assertStringContainsString('<p>Hi Vera</p><p>VIP code 1234</p>', (string) $toVera->getHtmlBody());
+        $this->assertStringContainsString('<p>Hi Bob</p>', (string) $toBob->getHtmlBody());
+        $this->assertStringNotContainsString('VIP code', (string) $toBob->getHtmlBody());
+        $this->assertStringNotContainsString('VIP code', (string) $toBob->getTextBody());
+    }
+
+    private function oldNewsletterWithAHandTypedSection(): Newsletter
     {
         $newsletter = $this->newsletter(html: '<p>Hello</p>');
         Message::query()->whereKey($newsletter->message->id)->update([
@@ -142,11 +182,15 @@ class ConditionalSectionRoutingTest extends TestCase
             'text_content' => "Hello\nMembers only: 40% off",
         ]);
 
-        $email = $this->sendTo($newsletter->fresh(), $this->contact('Bob'));
+        return $newsletter->fresh();
+    }
 
-        $this->assertStringContainsString('<p>Hello</p>', (string) $email->getHtmlBody());
-        $this->assertStringNotContainsString('Members only', (string) $email->getHtmlBody());
-        $this->assertStringNotContainsString('Members only', (string) $email->getTextBody());
+    private function vip(string $name): Contact
+    {
+        $contact = $this->contact($name);
+        $contact->tags()->attach(Tag::query()->firstOrCreate(['name' => 'vip'], ['user_id' => $this->user->id, 'client_id' => $this->user->client_id]));
+
+        return $contact;
     }
 
     public function test_a_section_that_is_not_closed_next_to_a_hidden_section_fails_the_row(): void
@@ -239,7 +283,7 @@ class ConditionalSectionRoutingTest extends TestCase
         return $emails[0];
     }
 
-    private function runChunk(Newsletter $newsletter, Contact $contact): void
+    private function runChunk(Newsletter $newsletter, Contact ...$contacts): void
     {
         $message = $newsletter->message->fresh();
 
@@ -248,7 +292,7 @@ class ConditionalSectionRoutingTest extends TestCase
             user: $this->user,
             fromEmail: $message->from_email,
             fromName: $message->from_name,
-            contactIds: [$contact->id],
+            contactIds: array_map(fn (Contact $contact): int => $contact->id, $contacts),
             templateName: null,
             message: $message,
             tenantName: null,

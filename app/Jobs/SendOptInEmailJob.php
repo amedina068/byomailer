@@ -59,7 +59,7 @@ class SendOptInEmailJob implements ShouldQueue
         }
 
         $decision = $gate->evaluate($this->mailList->user);
-        $templateData = $message->templateData($this->contact, new ContactMail);
+        $templateData = $message->resolveTemplateData($this->contact, new ContactMail);
 
         $contactMail = ContactMail::withoutGlobalScopes()->updateOrCreate(
             [

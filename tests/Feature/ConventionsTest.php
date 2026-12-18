@@ -352,6 +352,7 @@ class ConventionsTest extends TestCase
     {
         $engine = [
             'app/Models/Message.php',
+            'app/Support/MessageRenderer.php',
             'app/Support/Liquid.php',
             'app/Support/Liquid/',
             'app/Support/ContentConditions.php',

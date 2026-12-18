@@ -202,7 +202,7 @@ class ContentConditionsCompileTest extends TestCase
         $key = self::key(self::open());
         $compiled = ContentConditions::compile(self::open().'{% if plan == "pro" %}Pro{% endif %} VIP</div>');
 
-        $this->assertSame('Pro VIP', Liquid::render($compiled, ['plan' => 'pro', "bm_condition.{$key}" => true]));
+        $this->assertSame('Pro VIP', Liquid::render($compiled, ['plan' => 'pro', 'bm_condition' => [$key => true]]));
         $this->assertSame('', Liquid::render($compiled, ['plan' => 'pro']));
     }
 
@@ -236,8 +236,8 @@ class ContentConditionsCompileTest extends TestCase
         $compiled = ContentConditions::compile($html);
         $key = self::key(self::open());
 
-        $this->assertSame('<p>Pro</p><p>VIP</p>', Liquid::render($compiled, ['plan' => 'pro', "bm_condition.{$key}" => true]));
+        $this->assertSame('<p>Pro</p><p>VIP</p>', Liquid::render($compiled, ['plan' => 'pro', 'bm_condition' => [$key => true]]));
         $this->assertSame('<p>Pro</p>', Liquid::render($compiled, ['plan' => 'pro']));
-        $this->assertSame('<p></p>', Liquid::render($compiled, ['plan' => 'free', "bm_condition.{$key}" => false]));
+        $this->assertSame('<p></p>', Liquid::render($compiled, ['plan' => 'free', 'bm_condition' => [$key => false]]));
     }
 }

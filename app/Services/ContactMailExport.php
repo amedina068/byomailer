@@ -20,7 +20,10 @@ use Carbon\CarbonInterface;
  * The block expansion runs one time per message, not one time per row, so a
  * large export does not run a block query for each recipient.
  *
- * Liquid content renders with the stored template data of each row. A render
+ * Liquid content renders with the stored template data of each row. A
+ * conditional section shows only when the stored results of the row
+ * (`bm_condition`) say so. The export does not evaluate a condition again,
+ * so the output stays the same after a contact changes. A render
  * error does not stop the export: the cell then shows the content without
  * the contact data, or no content when it has a conditional section. The first render error of an export goes to `report()`.
  */
