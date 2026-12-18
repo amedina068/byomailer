@@ -113,21 +113,26 @@ class ContentConditionEvaluator
     private function loadConditions(Message $message): array
     {
         $sections = $message->conditionSections();
-        $filterSections = array_values(array_filter($sections, fn (array $section): bool => ! array_key_exists('segment_id', (array) $section['condition'])));
+        $segments = $this->segmentFilters($message->client_id, $sections);
+
+        // The filters of the segments pass the same reference checks as the
+        // filters of the sections. One lookup for each label covers both.
+        $filterLists = [
+            ...array_filter($sections, fn (array $section): bool => ! array_key_exists('segment_id', (array) $section['condition'])),
+            ...array_map(fn (array $filters): array => ['number' => 0, 'condition' => $filters], array_values($segments)),
+        ];
         $missing = [];
 
-        foreach (ConditionReferences::missing($message->client_id, ConditionReferences::collect($filterSections)) as [, $label, $value]) {
+        foreach (ConditionReferences::missing($message->client_id, ConditionReferences::collect($filterLists)) as [, $label, $value]) {
             $missing[$label.':'.mb_strtolower($value)] = true;
         }
 
-        $segments = $this->segmentFilters($message->client_id, $sections);
         $conditions = [];
 
         foreach ($sections as $section) {
             $condition = (array) $section['condition'];
-            $filters = array_key_exists('segment_id', $condition)
-                ? $segments[$condition['segment_id']] ?? null
-                : array_map(fn (array $filter): array => $this->usable($filter, $missing), $condition);
+            $filters = array_key_exists('segment_id', $condition) ? $segments[$condition['segment_id']] ?? null : $condition;
+            $filters = $filters === null ? null : array_map(fn (array $filter): array => $this->usable($filter, $missing), $filters);
 
             // ContactFilterService matches each contact for an empty list.
             $conditions[(string) $section['key']] = $filters === [] ? null : $filters;
@@ -171,17 +176,22 @@ class ContentConditionEvaluator
      */
     private function usable(array $filter, array $missing): array
     {
-        $mode = FilterCategory::fromStored($filter['category'] ?? null)?->storedMode($filter['mode'] ?? null);
+        $category = FilterCategory::fromStored($filter['category'] ?? null);
+        $mode = $category?->storedMode($filter['mode'] ?? null);
 
+        // A date or engagement filter has no mode and no value list.
         if ($mode === null) {
             return $filter;
         }
 
         $values = (array) ($filter['values'] ?? []);
         $label = ConditionReferences::label($filter['category'] ?? null);
-        $usable = $label === null
-            ? array_values(array_filter($values, $this->isUsableAttribute(...)))
-            : array_values(array_filter(ConditionReferences::values($filter), fn (string $value): bool => ! isset($missing[$label.':'.mb_strtolower($value)])));
+        $usable = match (true) {
+            $label !== null => array_filter(ConditionReferences::values($filter), fn (string $value): bool => ! isset($missing[$label.':'.mb_strtolower($value)])),
+            $category === FilterCategory::Location => array_filter($values, fn (mixed $value): bool => is_string($value) && $value !== ''),
+            default => array_filter($values, $this->isUsableAttribute(...)),
+        };
+        $usable = array_values($usable);
 
         if ($usable === [] || ($mode !== FilterMode::Any && count($usable) !== count($values))) {
             return ['connector' => $filter['connector'] ?? null, 'category' => self::NOBODY_CATEGORY];

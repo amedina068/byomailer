@@ -151,6 +151,27 @@ class ContentConditionEvaluatorTest extends TestCase
         $this->assertSame('<p>Hi</p>', $message->render($html, $message->resolveTemplateData($contact, new ContactMail)));
     }
 
+    /**
+     * A segment filter passes the same checks as a section filter: an
+     * unusable value cannot widen the segment to every contact. Date and
+     * location filters of a segment keep their meaning.
+     */
+    public function test_segment_filters_pass_the_same_value_checks(): void
+    {
+        $vip = Tag::factory()->for($this->user)->create(['name' => 'vip']);
+        $member = Contact::factory()->for($this->user)->create(['country' => 'MX']);
+        $member->tags()->attach($vip);
+        $other = Contact::factory()->for($this->user)->create(['country' => 'US']);
+        $segment = fn (array $filters): array => ['segment_id' => Segment::factory()->create(['client_id' => $this->user->client_id, 'filters' => $filters])->id];
+
+        $this->assertMatches([], $segment([self::filter('lists', 'any', ['abc'])]), [$member, $other]);
+        $this->assertMatches([], $segment([self::filter('tags', 'all', ['vip', 'ghost'])]), [$member, $other]);
+        $this->assertMatches([$member], $segment([self::filter('tags', 'any', ['vip', 'ghost'])]), [$member, $other]);
+        $this->assertMatches([$member], $segment([['connector' => 'and', 'category' => 'location', 'field' => 'country', 'mode' => 'any', 'values' => ['MX']]]), [$member, $other]);
+        $this->assertMatches([], $segment([['connector' => 'and', 'category' => 'location', 'field' => 'country', 'mode' => 'any', 'values' => ['', 5]]]), [$member, $other]);
+        $this->assertMatches([$member, $other], $segment([['connector' => 'and', 'category' => 'date', 'operator' => 'in_last', 'values' => ['days' => 30]]]), [$member, $other]);
+    }
+
     public function test_a_foreign_list_and_topic_match_nobody(): void
     {
         $otherUser = User::factory()->create();
