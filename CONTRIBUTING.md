@@ -170,6 +170,7 @@ A `Client` has many users. Each resource model uses the `BelongsToClient` trait,
 - Send each campaign email through `UserMailerFactory::mailerFor($user)`, so it uses the SES credentials of the account. Do not use `Mail::to()` for campaign email.
 - Gate each new send path with `EmailSendingGate::evaluate()`. Check the content with `SendableContentCheck::problems()` before a newsletter or a sequence step goes live. That check blocks a blank subject or a blank body.
 - Show the result of `SendableContentCheck::warnings()` to the user. It reports content without `{{ unsubscribe_url }}` and accounts without a postal address. These are the responsibility of the sender, so they never block a send.
+- Pass the HTML of each send path through `EmailHtmlCleaner::clean()`. It removes the slot marker and the styles that repeat the base style of `emails.newsletter`. Make the plain text part with `HtmlToText::convert()`.
 - If you add a route that a contact opens from an email, add its path to `RestrictHostToLinkRoutes::ALLOWED_PATHS`. Build its URL through `ContactMail::linkDomainHost()`, so it works on custom link domains.
 - Content uses `{{ variable }}` placeholders. The `DetectsTemplateVariables` and `ReplacesTemplateVariables` traits in `app/Support/` find and replace them. The mailable adds `unsubscribe_url` and `opt_in_url` when it renders the email.
 
