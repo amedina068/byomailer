@@ -8,7 +8,7 @@ use App\Models\Message;
 use App\Models\Newsletter;
 use App\Models\SequenceStep;
 use App\Models\TestMail;
-use App\Support\ContentSlot;
+use App\Support\EmailHtmlCleaner;
 use App\Support\HtmlToText;
 use App\Support\ReplacesBlockVariables;
 use Illuminate\Mail\Mailables\Address;
@@ -111,7 +111,7 @@ trait BuildsFromContactMail
         // Expand the blocks in the HTML first. The plain part is derived from
         // the expanded HTML, so a block cannot land in `text/plain` with its
         // tags intact. A stored text body gets the text rendering of the block.
-        $htmlContent = $this->replaceBlockVariables($htmlContent, $client);
+        $htmlContent = EmailHtmlCleaner::clean($this->replaceBlockVariables($htmlContent, $client));
         $previewText = $this->replaceBlockVariablesAsText($previewText, $client);
 
         $textContent = $message?->currentTemplate() !== null || $message?->text_content === null
@@ -125,8 +125,6 @@ trait BuildsFromContactMail
             $textContent = $message->replaceTemplateVariables($textContent, $templateData);
             $previewText = $message->replaceTemplateVariables($previewText, $templateData);
         }
-
-        $htmlContent = ContentSlot::unwrap($htmlContent);
 
         return [
             'htmlContent' => new HtmlString($htmlContent),

@@ -29,7 +29,7 @@ class StyledContentSequenceStepTest extends TestCase
         $step = SequenceStep::factory()->for($sequence)->create();
 
         $html = '<h2 style="font-family: Georgia, serif; font-size: 24px; color: #111827">Welcome</h2>'
-            .'<p style="font-family: Arial, sans-serif; font-size: 16px; color: #1f2937">'
+            .'<p style="font-family: Arial, sans-serif; font-size: 18px; color: #1f2937">'
             .'Body with <span style="color: #c8ff00">accent</span>.'
             .'</p>';
 
@@ -61,7 +61,7 @@ class StyledContentSequenceStepTest extends TestCase
         $this->assertStringContainsString('font-size: 24px', $rendered);
         $this->assertStringContainsString('color: #111827', $rendered);
         $this->assertStringContainsString('font-family: Arial, sans-serif', $rendered);
-        $this->assertStringContainsString('font-size: 16px', $rendered);
+        $this->assertStringContainsString('font-size: 18px', $rendered);
         $this->assertStringContainsString('color: #c8ff00', $rendered);
     }
 }

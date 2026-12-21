@@ -6,7 +6,7 @@ use App\Concerns\AppliesUtmParameters;
 use App\Models\Message;
 use App\Models\Newsletter;
 use App\Models\User;
-use App\Support\ContentSlot;
+use App\Support\EmailHtmlCleaner;
 use App\Support\HtmlToText;
 use App\Support\QueryStringJoiner;
 use App\Support\ReplacesBlockVariables;
@@ -41,7 +41,7 @@ class SesBulkEmailService
         // `{{ }}` as handlebars against the per-recipient data, and block names
         // are never in that data, so an unexpanded `{{ block.footer }}` renders
         // as nothing — silently dropping the footer from every newsletter.
-        $htmlContent = $this->replaceBlockVariables(ContentSlot::unwrap($message->composedHtml()), $client);
+        $htmlContent = EmailHtmlCleaner::clean($this->replaceBlockVariables($message->composedHtml(), $client));
         $subject = $this->replaceBlockVariablesAsText((string) $message->subject, $client);
         $previewText = $this->replaceBlockVariablesAsText((string) ($message->preview_text ?? ''), $client);
 

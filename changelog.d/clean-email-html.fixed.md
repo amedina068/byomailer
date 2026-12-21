@@ -1,0 +1,2 @@
+- Sent emails have shorter HTML. The email no longer repeats the base font, size, and color on each paragraph. A template with `{{ content }}` in a paragraph no longer adds an empty paragraph above the content.
+- The plain text part of an email is easier to read. A link shows as `text (url)`, list text stays next to its bullet, and an image link does not repeat the text link to the same page. Apostrophes and `&` no longer show as HTML entities in emails that BYOMailer sends one at a time.
