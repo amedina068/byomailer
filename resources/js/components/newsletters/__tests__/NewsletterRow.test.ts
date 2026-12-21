@@ -4,7 +4,10 @@ import { defineComponent } from 'vue';
 
 const { visit } = vi.hoisted(() => ({ visit: vi.fn() }));
 
-vi.mock('@inertiajs/vue3', () => ({ router: { visit } }));
+vi.mock('@inertiajs/vue3', () => ({
+    usePage: () => ({ props: { auth: { timezone: 'UTC' } } }),
+    router: { visit },
+}));
 vi.mock('@/components/projects/ProjectQuickAssign.vue', () => ({
     default: defineComponent({
         template: '<button type="button" data-test="assign">Assign</button>',

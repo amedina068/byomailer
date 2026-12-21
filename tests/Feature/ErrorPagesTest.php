@@ -47,6 +47,49 @@ class ErrorPagesTest extends TestCase
             ->assertSee('href="/"', false);
     }
 
+    public function test_a_missing_page_follows_the_dark_appearance_cookie(): void
+    {
+        config(['app.debug' => false]);
+
+        $response = $this->withUnencryptedCookie('appearance', 'dark')->get('/this-page-does-not-exist');
+
+        $response->assertNotFound();
+        $this->assertMatchesRegularExpression('/<html[^>]*class="dark"/', $response->getContent());
+        $response->assertSee("const appearance = 'dark';", false);
+    }
+
+    public function test_a_missing_page_with_the_light_cookie_stays_light(): void
+    {
+        config(['app.debug' => false]);
+
+        $response = $this->withUnencryptedCookie('appearance', 'light')->get('/this-page-does-not-exist');
+
+        $response->assertNotFound();
+        $this->assertDoesNotMatchRegularExpression('/<html[^>]*class="dark"/', $response->getContent());
+        $response->assertSee("const appearance = 'light';", false);
+    }
+
+    public function test_a_missing_page_with_an_unknown_cookie_follows_the_system_setting(): void
+    {
+        config(['app.debug' => false]);
+
+        $response = $this->withUnencryptedCookie('appearance', "';alert(1);//")->get('/this-page-does-not-exist');
+
+        $response->assertNotFound();
+        $response->assertSee("const appearance = 'system';", false);
+        $response->assertDontSee('alert(1)', false);
+    }
+
+    public function test_an_error_page_has_the_dark_colors_and_the_app_fonts(): void
+    {
+        $html = view('errors.403')->render();
+
+        // The dark tokens are the dark --bm-* values of resources/css/app.css.
+        $this->assertMatchesRegularExpression('/html\.dark\s*\{[^}]*--bm-base:\s*#0A0A0B;[^}]*--bm-surface:\s*#131316;/', $html);
+        $this->assertStringContainsString('api.fontshare.com/v2/css?f[]=general-sans', $html);
+        $this->assertStringContainsString('family=JetBrains+Mono', $html);
+    }
+
     public function test_the_error_pages_load_no_build_assets(): void
     {
         // An error page must render when the frontend build is missing.

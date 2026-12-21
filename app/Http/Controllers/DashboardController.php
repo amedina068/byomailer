@@ -10,6 +10,8 @@ use App\Models\ContactMailClick;
 use App\Models\EmailIdentity;
 use App\Services\SesPermissionChecker;
 use Carbon\Carbon;
+use DateTimeZone;
+use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -29,7 +31,7 @@ class DashboardController extends Controller
             ->exists();
         $pendingIdentityId = $hasVerifiedIdentity ? null : EmailIdentity::query()->latest('id')->value('id');
 
-        $sevenDaysAgo = Carbon::today()->subDays(6)->startOfDay();
+        [$weekStartLocal, $sevenDaysAgo] = $this->weekStart($client);
         $monthStart = Carbon::now()->startOfMonth();
 
         $stats = $client->contactMails()->withoutGlobalScopes()
@@ -89,7 +91,7 @@ class DashboardController extends Controller
             ] : null,
             'monthlySesCost' => $monthlySesCost,
             'weeklyStats' => $weeklyStats,
-            'contactGrowth' => Inertia::defer(fn () => $this->buildContactGrowthChart($client, $sevenDaysAgo)),
+            'contactGrowth' => Inertia::defer(fn () => $this->buildContactGrowthChart($client, $weekStartLocal)),
             'latestNewsletters' => Inertia::defer(fn () => $this->buildLatestNewsletters($client)),
             'newsletterStatuses' => NewsletterStatus::options(),
             'sequenceStatuses' => SequenceStatus::options(),
@@ -208,40 +210,79 @@ class DashboardController extends Controller
     }
 
     /**
+     * The chart days are days in the time zone of the account.
+     *
      * @return array<int, array{day: string, new: int, unsubscribed: int, net: int}>
      */
-    private function buildContactGrowthChart(Client $client, Carbon $startDate): array
+    private function buildContactGrowthChart(Client $client, Carbon $weekStartLocal): array
     {
-        $today = Carbon::today();
+        $days = [];
 
-        $newByDay = $client->contacts()
-            ->where('created_at', '>=', $startDate)
-            ->selectRaw('DATE(created_at) as date, COUNT(*) as count')
-            ->groupByRaw('DATE(created_at)')
-            ->pluck('count', 'date');
+        for ($day = $weekStartLocal->copy(); $day->lte(Carbon::today($weekStartLocal->getTimezone())); $day->addDay()) {
+            $days[] = $day->copy();
+        }
 
-        $unsubsByDay = $client->contacts()
-            ->whereNotNull('unsubscribed_at')
-            ->where('unsubscribed_at', '>=', $startDate)
-            ->selectRaw('DATE(unsubscribed_at) as date, COUNT(*) as count')
-            ->groupByRaw('DATE(unsubscribed_at)')
-            ->pluck('count', 'date');
+        $newByDay = $this->countPerDay($client, 'created_at', $days);
+        $unsubsByDay = $this->countPerDay($client, 'unsubscribed_at', $days);
 
         $chart = [];
 
-        for ($day = $startDate->copy(); $day->lte($today); $day->addDay()) {
-            $dateKey = $day->toDateString();
-            $new = (int) ($newByDay[$dateKey] ?? 0);
-            $unsubs = (int) ($unsubsByDay[$dateKey] ?? 0);
-
+        foreach ($days as $index => $day) {
             $chart[] = [
                 'day' => $day->format('D j'),
-                'new' => $new,
-                'unsubscribed' => $unsubs,
-                'net' => $new - $unsubs,
+                'new' => $newByDay[$index],
+                'unsubscribed' => $unsubsByDay[$index],
+                'net' => $newByDay[$index] - $unsubsByDay[$index],
             ];
         }
 
         return $chart;
+    }
+
+    /**
+     * Counts the contacts per local day with one query. Each day is a UTC
+     * range, so the SQL is the same on MySQL and SQLite.
+     *
+     * @param  list<Carbon>  $days
+     * @return list<int>
+     */
+    private function countPerDay(Client $client, string $column, array $days): array
+    {
+        $appTimezone = config('app.timezone');
+        $selects = [];
+        $bindings = [];
+
+        foreach ($days as $index => $day) {
+            $selects[] = "COUNT(CASE WHEN {$column} >= ? AND {$column} < ? THEN 1 END) as day_{$index}";
+            $bindings[] = $day->copy()->setTimezone($appTimezone);
+            $bindings[] = $day->copy()->addDay()->setTimezone($appTimezone);
+        }
+
+        $row = $client->contacts()
+            ->where($column, '>=', $days[0]->copy()->setTimezone($appTimezone))
+            ->selectRaw(implode(', ', $selects), $bindings)
+            ->toBase()
+            ->first();
+
+        return array_map(fn (int $index): int => (int) ($row->{"day_{$index}"} ?? 0), array_keys($days));
+    }
+
+    /**
+     * The first day of the last 7 days, at midnight in the time zone of the
+     * account. An unknown zone falls back to the app time zone.
+     *
+     * @return array{0: Carbon, 1: Carbon} The start in the account zone, and the same instant in the app zone for queries.
+     */
+    private function weekStart(Client $client): array
+    {
+        try {
+            $timezone = (new DateTimeZone((string) $client->timezone))->getName();
+        } catch (Exception) {
+            $timezone = config('app.timezone');
+        }
+
+        $local = Carbon::today($timezone)->subDays(6);
+
+        return [$local, $local->copy()->setTimezone(config('app.timezone'))];
     }
 }

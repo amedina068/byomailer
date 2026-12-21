@@ -6,10 +6,12 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LogoutDeactivatedUser;
 use App\Http\Middleware\RedirectLoopbackHost;
 use App\Http\Middleware\RedirectToSetup;
+use App\Http\Middleware\RejectInvalidJsonBody;
 use App\Http\Middleware\RestrictHostToLinkRoutes;
 use App\Http\Middleware\TrustProxies;
 use App\Http\Middleware\ValidateSignatureWithPreviousUrls;
 use App\Models\MailList;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
@@ -18,9 +20,11 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Middleware\TrustProxies as BaseTrustProxies;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -57,6 +61,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'one-click-unsubscribe/*',
         ]);
 
+        // A JSON body that does not decode gets 400. Laravel reads it as an
+        // empty body, and the request then runs with no input.
+        $middleware->api(append: [RejectInvalidJsonBody::class]);
+
         $middleware->web(append: [
             HandleAppearance::class,
             HandleInertiaRequests::class,
@@ -82,24 +90,57 @@ return Application::configure(basePath: dirname(__DIR__))
         // The API and the MCP server always answer errors with JSON. Without
         // this, a client that does not send `Accept: application/json` gets
         // a redirect to the login page or an HTML error page.
-        $exceptions->shouldRenderJsonWhen(
-            fn (Request $request): bool => $request->is('api/*', 'mcp') || $request->expectsJson(),
-        );
+        $rendersJson = fn (Request $request): bool => $request->is('api/*', 'mcp') || $request->expectsJson();
 
-        // Name the missing record, not the PHP model class.
-        $exceptions->render(function (NotFoundHttpException $exception, Request $request): ?JsonResponse {
+        $exceptions->shouldRenderJsonWhen($rendersJson);
+
+        // Name the missing record, not the PHP model class. This applies to
+        // the API and to each dashboard request that asks for JSON.
+        $exceptions->render(function (NotFoundHttpException $exception, Request $request) use ($rendersJson): ?JsonResponse {
             $missing = $exception->getPrevious();
 
-            if (! $missing instanceof ModelNotFoundException || ! $request->is('api/*')) {
+            if (! $missing instanceof ModelNotFoundException || ! $rendersJson($request)) {
                 return null;
             }
 
             $record = $missing->getModel() === MailList::class
                 ? 'list'
                 : Str::snake(class_basename($missing->getModel()), ' ');
+            $ids = $missing->getIds();
 
             return response()->json([
-                'message' => "No {$record} with ID ".implode(', ', $missing->getIds()).' exists in this account.',
+                'message' => $ids === []
+                    ? "The {$record} was not found."
+                    : "No {$record} with ID ".implode(', ', $ids).' exists in this account.',
             ], 404);
+        });
+
+        // A dashboard page can stay open after its session ended. The next
+        // save or visit of the page goes to the login page with a message.
+        // After the login, the user goes back to the page.
+        $sessionEnded = fn (string $loginUrl): RedirectResponse => redirect()
+            ->guest($loginUrl, 303)
+            ->with('status', 'Your session ended. Log in again.');
+
+        $exceptions->render(function (AuthenticationException $exception, Request $request) use ($rendersJson, $sessionEnded): ?RedirectResponse {
+            if ($rendersJson($request) || ! $request->hasHeader('X-Inertia')) {
+                return null;
+            }
+
+            return $sessionEnded($exception->redirectTo($request) ?? route('login'));
+        });
+
+        // An expired CSRF token gives 419. With no session, the user must log
+        // in again. With a live session, the page stays open with its edits.
+        $exceptions->render(function (HttpException $exception, Request $request) use ($rendersJson, $sessionEnded): ?RedirectResponse {
+            if ($exception->getStatusCode() !== 419 || $rendersJson($request) || ! $request->hasHeader('X-Inertia')) {
+                return null;
+            }
+
+            if ($request->user() === null) {
+                return $sessionEnded(route('login'));
+            }
+
+            return back(303)->with('error', 'The page expired. Save again to keep your changes.');
         });
     })->create();

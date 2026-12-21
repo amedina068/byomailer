@@ -39,11 +39,13 @@ class EmailMarkdown
 
     /**
      * The rules of a Markdown field. A request can send the Markdown field
-     * or its HTML field, not both.
+     * or its HTML field, not both. On an update, pass the stored HTML of the
+     * record: the HTML of the Markdown then keeps the stored Liquid tags of
+     * an old draft.
      *
      * @return list<mixed>
      */
-    public static function rules(string $markdownField): array
+    public static function rules(string $markdownField, ?string $storedHtml = null): array
     {
         return [
             'sometimes',
@@ -51,7 +53,7 @@ class EmailMarkdown
             'string',
             'max:'.SafeMarkdown::MAX_LENGTH,
             'prohibits:'.self::FIELDS[$markdownField],
-            new SafeMarkdown,
+            new SafeMarkdown($storedHtml),
         ];
     }
 

@@ -10,6 +10,7 @@ use App\Http\Requests\Api\StoreProjectRequest;
 use App\Http\Requests\Api\UpdateProjectRequest;
 use App\Http\Resources\ProjectResource;
 use App\Models\Project;
+use App\Rules\ValidCursor;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,14 +29,14 @@ class ProjectController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $request->validate([
-            'per_page' => ['sometimes', 'integer', 'min:1'],
-            'cursor' => ['sometimes', 'nullable', 'string'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'cursor' => ['sometimes', 'nullable', 'string', new ValidCursor('id')],
         ]);
 
         $projects = Project::query()
             ->withCount(['newsletters', 'sequences', 'automations', 'visualAutomations'])
             ->latest('id')
-            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+            ->cursorPaginate($request->integer('per_page', 25));
 
         return ProjectResource::collection($projects);
     }

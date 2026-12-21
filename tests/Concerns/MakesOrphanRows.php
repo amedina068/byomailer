@@ -6,14 +6,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Point a row to a client that does not exist, inside the transaction of
- * RefreshDatabase. The rollback removes the orphan row after the test.
+ * Point a row to a client, or to another parent row, that does not exist,
+ * inside the transaction of RefreshDatabase. The rollback removes the
+ * orphan row after the test.
  */
 trait MakesOrphanRows
 {
-    protected function makeOrphan(string $table, int $id, int $clientId): void
+    protected function makeOrphan(string $table, int $id, int $missingId, string $column = 'client_id'): void
     {
-        $update = fn () => DB::table($table)->where('id', $id)->update(['client_id' => $clientId]);
+        $update = fn () => DB::table($table)->where('id', $id)->update([$column => $missingId]);
 
         // SQLite ignores "PRAGMA foreign_keys" inside a transaction. A deferred
         // key is checked at commit, and the test never commits.

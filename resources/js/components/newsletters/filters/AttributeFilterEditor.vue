@@ -149,10 +149,7 @@ const updateValue = (valueIndex: number, value: string): void => {
                         )
                     "
                 />
-                <p
-                    v-else
-                    class="px-3 py-2 text-sm text-muted-foreground"
-                >
+                <p v-else class="px-3 py-2 text-sm text-muted-foreground">
                     No value needed
                 </p>
             </div>
@@ -163,6 +160,7 @@ const updateValue = (valueIndex: number, value: string): void => {
                     variant="ghost"
                     size="sm"
                     :disabled="processing"
+                    :aria-label="`Remove attribute ${value.key || valueIndex + 1}`"
                     @click="removeRule(valueIndex)"
                 >
                     Remove

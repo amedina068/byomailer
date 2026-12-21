@@ -1,0 +1,1 @@
+- On a phone, the switches, checkboxes, "Edit name" and "Edit title", the status filters, "Show only to…", "Use template" and the text fields are now 44 px or more. In "Who sees this section?", only the body scrolls, and Apply stays at the bottom of the dialog.

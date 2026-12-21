@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\DkimStatus;
+use App\Support\AwsErrorMessage;
 use Aws\Exception\AwsException;
 use Aws\SesV2\SesV2Client;
 use Closure;
@@ -81,7 +82,7 @@ class SesDomainIdentityService
         } catch (AwsException $e) {
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }
@@ -111,7 +112,7 @@ class SesDomainIdentityService
         } catch (AwsException $e) {
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }
@@ -225,7 +226,7 @@ class SesDomainIdentityService
         } catch (AwsException $e) {
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }
@@ -263,7 +264,7 @@ class SesDomainIdentityService
         } catch (AwsException $e) {
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }

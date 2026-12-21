@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\SesEventType;
+use App\Support\AwsErrorMessage;
 use Aws\Exception\AwsException;
 use Aws\Ses\SesClient;
 use Aws\SesV2\SesV2Client;
@@ -63,7 +64,7 @@ class SesConfigurationSetService
         } catch (AwsException $e) {
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }
@@ -102,7 +103,7 @@ class SesConfigurationSetService
         } catch (AwsException $e) {
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }
@@ -141,7 +142,7 @@ class SesConfigurationSetService
         } catch (AwsException $e) {
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }
@@ -178,7 +179,7 @@ class SesConfigurationSetService
 
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }
@@ -235,7 +236,7 @@ class SesConfigurationSetService
         } catch (AwsException $e) {
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }
@@ -287,7 +288,7 @@ class SesConfigurationSetService
         } catch (AwsException $e) {
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }
@@ -317,7 +318,7 @@ class SesConfigurationSetService
         } catch (AwsException $e) {
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }
@@ -347,7 +348,7 @@ class SesConfigurationSetService
         } catch (AwsException $e) {
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }
@@ -374,7 +375,7 @@ class SesConfigurationSetService
         } catch (AwsException $e) {
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }

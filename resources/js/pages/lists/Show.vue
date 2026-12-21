@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 import TopicModal from '@/components/topics/TopicModal.vue';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useDateFormat } from '@/composables/useDateFormat';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { index as contactsIndex } from '@/routes/contacts';
 import {
@@ -95,13 +96,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-const formatDate = (value?: string | null): string => {
-    return value ? new Date(value).toLocaleDateString() : '—';
-};
-
-const formatDateTime = (value?: string | null): string => {
-    return value ? new Date(value).toLocaleString() : '—';
-};
+const { formatDate, formatDateTime } = useDateFormat();
 
 const hasImports = computed(() => props.imports.length > 0);
 
@@ -177,7 +172,12 @@ const getStatusConfig = (status: string) => ({
                             {{ list.name }}
                         </h1>
                         <p class="text-sm text-muted-foreground">
-                            Created {{ formatDate(list.created_at) }}
+                            Created
+                            <span
+                                class="font-mono tabular-nums"
+                                :title="formatDateTime(list.created_at)"
+                                >{{ formatDate(list.created_at) }}</span
+                            >
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-3">
@@ -260,56 +260,61 @@ const getStatusConfig = (status: string) => ({
                             Create first topic
                         </Button>
                     </div>
-                    <table v-else class="w-full text-sm">
-                        <thead>
-                            <tr
-                                class="border-b border-border text-left text-xs text-muted-foreground"
-                            >
-                                <th class="py-2 font-medium whitespace-nowrap">
-                                    Name
-                                </th>
-                                <th class="py-2 font-medium whitespace-nowrap">
-                                    Description
-                                </th>
-                                <th
-                                    class="py-2 text-right font-medium whitespace-nowrap"
-                                >
-                                    Subscribers
-                                </th>
-                                <th class="py-2 whitespace-nowrap"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-for="topic in topics"
-                                :key="topic.id"
-                                class="border-b border-border"
-                            >
-                                <td class="py-2 font-medium">
-                                    {{ topic.name }}
-                                </td>
-                                <td
-                                    class="max-w-xs truncate py-2 text-xs text-muted-foreground"
-                                >
-                                    {{ topic.description ?? '—' }}
-                                </td>
-                                <td
-                                    class="py-2 text-right font-mono tabular-nums"
-                                >
-                                    {{ topic.subscribed_count }}
-                                </td>
-                                <td class="py-2 text-right">
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        @click="askTopicDelete(topic)"
+                    <div
+                        v-else
+                        class="overflow-x-auto rounded-lg border border-border"
+                    >
+                        <table
+                            class="min-w-full divide-y divide-border text-sm"
+                        >
+                            <thead class="bm-table-head">
+                                <tr>
+                                    <th scope="col" class="px-4 py-2.5">
+                                        Name
+                                    </th>
+                                    <th scope="col" class="px-4 py-2.5">
+                                        Description
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="px-4 py-2.5 text-right"
                                     >
-                                        Delete
-                                    </Button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                                        Subscribers
+                                    </th>
+                                    <th scope="col" class="px-4 py-2.5">
+                                        <span class="sr-only">Actions</span>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-border">
+                                <tr v-for="topic in topics" :key="topic.id">
+                                    <td class="px-4 py-3 font-medium">
+                                        {{ topic.name }}
+                                    </td>
+                                    <td
+                                        class="max-w-xs truncate px-4 py-3 text-xs text-muted-foreground"
+                                    >
+                                        {{ topic.description ?? '—' }}
+                                    </td>
+                                    <td
+                                        class="px-4 py-3 text-right font-mono tabular-nums"
+                                    >
+                                        {{ topic.subscribed_count }}
+                                    </td>
+                                    <td class="px-4 py-2 text-right">
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            class="text-destructive hover:text-destructive"
+                                            @click="askTopicDelete(topic)"
+                                        >
+                                            Delete
+                                        </Button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
@@ -331,16 +336,18 @@ const getStatusConfig = (status: string) => ({
                     class="mt-6 overflow-x-auto rounded-lg border border-border"
                 >
                     <table class="min-w-full divide-y divide-border text-sm">
-                        <thead
-                            class="bg-muted/50 text-left tracking-wide text-muted-foreground uppercase"
-                        >
+                        <thead class="bm-table-head">
                             <tr>
-                                <th scope="col" class="px-4 py-3">File</th>
-                                <th scope="col" class="px-4 py-3">Status</th>
-                                <th scope="col" class="px-4 py-3">Progress</th>
-                                <th scope="col" class="px-4 py-3">Rows</th>
-                                <th scope="col" class="px-4 py-3">Imported</th>
-                                <th scope="col" class="px-4 py-3">Skipped</th>
+                                <th scope="col" class="px-4 py-2.5">File</th>
+                                <th scope="col" class="px-4 py-2.5">Status</th>
+                                <th scope="col" class="px-4 py-2.5">
+                                    Progress
+                                </th>
+                                <th scope="col" class="px-4 py-2.5">Rows</th>
+                                <th scope="col" class="px-4 py-2.5">
+                                    Imported
+                                </th>
+                                <th scope="col" class="px-4 py-2.5">Skipped</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-border">

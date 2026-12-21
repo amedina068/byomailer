@@ -14,6 +14,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useAccessLevel } from '@/composables/useAccessLevel';
 import { useAudienceCount } from '@/composables/useAudienceCount';
 import {
     store as segmentsStore,
@@ -78,6 +79,7 @@ const props = withDefaults(
 );
 
 const isEdit = computed(() => props.segment !== null);
+const { isReadOnly } = useAccessLevel();
 
 const form = useForm<{
     name: string;
@@ -257,7 +259,7 @@ const confirmSave = (): void => {
             :filter-countries="filterCountries"
             :filter-timezones="filterTimezones"
             :processing="form.processing"
-            :can-edit="true"
+            :can-edit="!isReadOnly"
             :require-list-filter="false"
             :show-back-button="false"
             :errors="form.errors"
@@ -281,7 +283,10 @@ const confirmSave = (): void => {
                     <DialogClose as-child>
                         <Button variant="outline">Cancel</Button>
                     </DialogClose>
-                    <Button :disabled="form.processing" @click="confirmSave">
+                    <Button
+                        :disabled="form.processing || isReadOnly"
+                        @click="confirmSave"
+                    >
                         {{ form.processing ? 'Saving…' : 'Save segment' }}
                     </Button>
                 </DialogFooter>

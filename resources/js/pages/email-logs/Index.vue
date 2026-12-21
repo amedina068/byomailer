@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useDateFormat } from '@/composables/useDateFormat';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
     index as emailLogsIndex,
@@ -95,17 +96,7 @@ const statusColor = (status: string): string => {
     return map[status] ?? 'bg-muted text-muted-foreground';
 };
 
-const formatDate = (value?: string | null): string => {
-    if (!value) {
-        return '\u2014';
-    }
-    const d = new Date(value);
-    return (
-        d.toLocaleDateString() +
-        ' ' +
-        d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    );
-};
+const { formatDateTime } = useDateFormat();
 
 const truncate = (value: string | null, length: number = 40): string => {
     if (!value) {
@@ -172,9 +163,9 @@ const goToPage = (url: string | null) => {
                 class="rounded-xl border border-sidebar-border/60 bg-card p-6 dark:border-sidebar-border"
             >
                 <div class="space-y-1">
-                    <h2 class="text-xl font-semibold text-foreground">
+                    <h1 class="text-xl font-semibold text-foreground">
                         Email Logs
-                    </h2>
+                    </h1>
                     <p class="text-sm text-muted-foreground">
                         Track all SES API requests, responses, and delivery
                         events.
@@ -221,18 +212,22 @@ const goToPage = (url: string | null) => {
 
                 <div class="overflow-x-auto rounded-lg border border-border">
                     <table class="min-w-full divide-y divide-border text-sm">
-                        <thead
-                            class="bg-muted/50 text-left tracking-wide text-muted-foreground uppercase"
-                        >
+                        <thead class="bm-table-head">
                             <tr>
-                                <th scope="col" class="px-4 py-3">Status</th>
-                                <th scope="col" class="px-4 py-3">Operation</th>
-                                <th scope="col" class="px-4 py-3">Recipient</th>
-                                <th scope="col" class="px-4 py-3">
+                                <th scope="col" class="px-4 py-2.5">Status</th>
+                                <th scope="col" class="px-4 py-2.5">
+                                    Operation
+                                </th>
+                                <th scope="col" class="px-4 py-2.5">
+                                    Recipient
+                                </th>
+                                <th scope="col" class="px-4 py-2.5">
                                     Message ID
                                 </th>
-                                <th scope="col" class="px-4 py-3">Error</th>
-                                <th scope="col" class="px-4 py-3">Logged At</th>
+                                <th scope="col" class="px-4 py-2.5">Error</th>
+                                <th scope="col" class="px-4 py-2.5">
+                                    Logged At
+                                </th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-border">
@@ -271,7 +266,7 @@ const goToPage = (url: string | null) => {
                                 <td
                                     class="px-4 py-3 font-mono text-xs text-muted-foreground"
                                 >
-                                    {{ formatDate(log.logged_at) }}
+                                    {{ formatDateTime(log.logged_at) }}
                                 </td>
                             </tr>
                             <tr v-if="!hasLogs">

@@ -1,0 +1,1 @@
+- A Viewer sees a view-only banner, and the save buttons and editors of the edit pages are off. A refused save shows a toast instead of an error page. When the session ends, the next save or page visit opens the login page with the message "Your session ended. Log in again.", and the login goes back to the page.

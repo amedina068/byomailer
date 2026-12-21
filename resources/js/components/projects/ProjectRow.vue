@@ -3,7 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import { PhPencilSimple, PhTrash } from '@phosphor-icons/vue';
 import { computed } from 'vue';
 
-import { useRelativeTime } from '@/composables/useRelativeTime';
+import { useDateFormat } from '@/composables/useDateFormat';
 import { index as automationsIndex } from '@/routes/automations';
 import { index as newslettersIndex } from '@/routes/newsletters';
 import { index as sequencesIndex } from '@/routes/sequences';
@@ -29,11 +29,9 @@ const emit = defineEmits<{
     (e: 'delete'): void;
 }>();
 
-const { formatRelative } = useRelativeTime();
+const { formatDate, formatDateTime } = useDateFormat();
 
-const createdLabel = computed(() =>
-    formatRelative(props.project.created_at, { emptyLabel: '—', withYear: true }),
-);
+const createdLabel = computed(() => formatDate(props.project.created_at));
 
 const resourceLinks = computed(
     (): { label: string; count: number; href: string }[] => {
@@ -109,6 +107,7 @@ const onHover = (event: Event, on: boolean): void => {
         <td
             class="px-4 py-3 text-right text-[11px] tabular-nums"
             style="font-family: var(--bm-font-mono); color: var(--bm-text-4)"
+            :title="formatDateTime(project.created_at)"
         >
             {{ createdLabel }}
         </td>

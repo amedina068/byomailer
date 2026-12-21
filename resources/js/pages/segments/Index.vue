@@ -79,11 +79,11 @@ const setArchived = (segment: SegmentListItem, archived: boolean): void => {
 
             <div
                 v-if="archivedCount > 0 || showingArchived"
-                class="flex items-center gap-1 text-sm"
+                class="flex items-center gap-1 text-sm touch:gap-2"
             >
                 <Link
                     :href="segmentsIndex().url"
-                    class="rounded-md px-3 py-1.5 font-medium transition-colors"
+                    class="inline-flex touch-target items-center rounded-md px-3 py-1.5 font-medium transition-colors"
                     :style="
                         !showingArchived
                             ? 'background-color: var(--bm-surface-2); color: var(--bm-text-1);'
@@ -99,7 +99,7 @@ const setArchived = (segment: SegmentListItem, archived: boolean): void => {
                 </Link>
                 <Link
                     :href="segmentsIndex({ query: { archived: 1 } }).url"
-                    class="rounded-md px-3 py-1.5 font-medium transition-colors"
+                    class="inline-flex touch-target items-center rounded-md px-3 py-1.5 font-medium transition-colors"
                     :style="
                         showingArchived
                             ? 'background-color: var(--bm-surface-2); color: var(--bm-text-1);'
@@ -125,30 +125,14 @@ const setArchived = (segment: SegmentListItem, archived: boolean): void => {
 
                 <div v-if="hasSegments" class="overflow-x-auto rounded-xl">
                     <table class="min-w-full text-sm">
-                        <thead
-                            class="text-left text-[10px] tracking-widest uppercase"
-                            style="
-                                background-color: var(--bm-surface-2);
-                                color: var(--bm-text-3);
-                            "
-                        >
+                        <thead class="bm-table-head">
                             <tr>
-                                <th scope="col" class="px-4 py-2.5 font-medium">
-                                    Name
-                                </th>
-                                <th scope="col" class="px-4 py-2.5 font-medium">
-                                    Filters
-                                </th>
-                                <th
-                                    scope="col"
-                                    class="px-4 py-2.5 text-right font-medium"
-                                >
+                                <th scope="col" class="px-4 py-2.5">Name</th>
+                                <th scope="col" class="px-4 py-2.5">Filters</th>
+                                <th scope="col" class="px-4 py-2.5 text-right">
                                     Contacts
                                 </th>
-                                <th
-                                    scope="col"
-                                    class="px-4 py-2.5 text-right font-medium"
-                                >
+                                <th scope="col" class="px-4 py-2.5 text-right">
                                     Updated
                                 </th>
                                 <th scope="col" class="px-4 py-2.5 text-right">

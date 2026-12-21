@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\EmailLogResource;
 use App\Models\EmailLog;
+use App\Rules\ValidCursor;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
@@ -26,8 +27,14 @@ class EmailLogController extends Controller
     #[QueryParameter('cursor', description: 'The cursor from `meta.next_cursor` or `meta.prev_cursor` of the previous response.', type: 'string')]
     public function index(Request $request): AnonymousResourceCollection
     {
+        $request->validate([
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'cursor' => ['sometimes', 'nullable', 'string', new ValidCursor('logged_at', 'id')],
+        ]);
+
         $query = EmailLog::query()
-            ->latest('logged_at');
+            ->latest('logged_at')
+            ->latest('id');
 
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
@@ -41,7 +48,7 @@ class EmailLogController extends Controller
             $query->where('recipient', 'like', '%'.$request->input('recipient').'%');
         }
 
-        $logs = $query->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+        $logs = $query->cursorPaginate($request->integer('per_page', 25));
 
         return EmailLogResource::collection($logs);
     }

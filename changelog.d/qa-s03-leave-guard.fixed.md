@@ -1,0 +1,1 @@
+- The newsletter wizard and the sequence step editor ask "Leave without saving?" before a sidebar link, a page link or the browser Back button removes unsaved changes. When a dialog is open, Back closes the dialog and keeps you on the page. A reload or a closed tab shows the browser prompt.

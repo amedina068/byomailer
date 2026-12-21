@@ -384,15 +384,21 @@ class NewsletterManagementTest extends TestCase
         $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $hasStatuses($page->component('Dashboard')));
     }
 
-    public function test_user_can_create_newsletter_which_auto_creates_draft_and_redirects(): void
+    public function test_user_can_create_newsletter_which_saves_the_draft_on_the_first_save(): void
     {
         $user = User::factory()->create();
 
-        $response = $this->actingAs($user)->get(route('newsletters.create'));
+        $this->actingAs($user)->get(route('newsletters.create'))->assertOk();
+        $this->assertNull(Newsletter::where('user_id', $user->id)->first());
 
-        $newsletter = Newsletter::where('user_id', $user->id)->first();
+        $response = $this->actingAs($user)->post(route('newsletters.store'), [
+            'title' => 'April Newsletter',
+            'subject' => 'Monthly Update',
+            'html_content' => '<h1>Hello world</h1>',
+        ]);
 
-        $this->assertNotNull($newsletter);
+        $newsletter = Newsletter::where('user_id', $user->id)->sole();
+
         $this->assertSame(NewsletterStatus::Draft, $newsletter->status);
         $this->assertNotNull($newsletter->message);
 

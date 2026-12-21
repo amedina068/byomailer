@@ -72,6 +72,21 @@ class ApiTokenTest extends TestCase
             ->assertRedirect(route('api-tokens.index'));
     }
 
+    public function test_the_name_error_uses_the_label_of_the_field(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this
+            ->actingAs($user)
+            ->from(route('api-tokens.index'))
+            ->post(route('api-tokens.store'), [
+                'name' => '',
+                'access' => 'read',
+            ]);
+
+        $response->assertSessionHasErrors(['name' => 'The token name field is required.']);
+    }
+
     public function test_user_can_delete_api_token(): void
     {
         $user = User::factory()->create();

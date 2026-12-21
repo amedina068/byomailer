@@ -6,6 +6,8 @@ import type {
     EngagementFilter,
     EngagementOperator,
     FilterCategory,
+    FilterConnector,
+    FilterMode,
     ListFilter,
     LocationFilter,
     NewsletterFilter,
@@ -60,6 +62,21 @@ export const CATEGORY_OPTIONS: { value: FilterCategory; label: string }[] = [
     { value: 'date', label: 'Contact created date' },
     { value: 'engagement', label: 'Engagement' },
     { value: 'location', label: 'Location' },
+];
+
+/**
+ * The labels of the connector and "Match mode" selects. FiltersForm and the
+ * condition dialog show the same words. A test in FiltersForm.test.ts locks it.
+ */
+export const CONNECTOR_OPTIONS: { value: FilterConnector; label: string }[] = [
+    { value: 'and', label: 'AND' },
+    { value: 'or', label: 'OR' },
+];
+
+export const MODE_OPTIONS: { value: FilterMode; label: string }[] = [
+    { value: 'all', label: 'Matches all' },
+    { value: 'any', label: 'Matches any' },
+    { value: 'none', label: "Doesn't match any" },
 ];
 
 /** Categories whose UI shows the all/any/none "Match mode" select. */

@@ -202,6 +202,8 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        422:
+          $ref: '#/components/responses/ValidationException'
         401:
           $ref: '#/components/responses/AuthenticationException'
         403:
@@ -660,6 +662,7 @@ paths:
           schema:
             type: integer
             minimum: 1.0
+            maximum: 100.0
         -
           name: cursor
           in: query
@@ -1357,6 +1360,7 @@ paths:
           schema:
             type: integer
             minimum: 1.0
+            maximum: 100.0
         -
           name: cursor
           in: query
@@ -1835,7 +1839,7 @@ paths:
         401:
           $ref: '#/components/responses/AuthenticationException'
         422:
-          description: 'The newsletter has no sender (`email_identity_id`), or SES did not accept the email (`send`).'
+          description: 'The newsletter has no sender (`email_identity_id`). The content did not render because of a Liquid error. SES did not accept the email (`send`).'
           content:
             application/json:
               schema:
@@ -2258,6 +2262,7 @@ paths:
           schema:
             type: integer
             minimum: 1.0
+            maximum: 100.0
         -
           name: cursor
           in: query
@@ -3024,6 +3029,7 @@ paths:
           schema:
             type: integer
             minimum: 1.0
+            maximum: 100.0
         -
           name: archived
           in: query
@@ -3346,6 +3352,8 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        422:
+          $ref: '#/components/responses/ValidationException'
         401:
           $ref: '#/components/responses/AuthenticationException'
         403:
@@ -3522,6 +3530,8 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        422:
+          $ref: '#/components/responses/ValidationException'
         401:
           $ref: '#/components/responses/AuthenticationException'
         403:
@@ -3591,6 +3601,7 @@ paths:
           schema:
             type: integer
             minimum: 1.0
+            maximum: 100.0
         -
           name: cursor
           in: query
@@ -4004,6 +4015,8 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        422:
+          $ref: '#/components/responses/ValidationException'
         401:
           $ref: '#/components/responses/AuthenticationException'
     post:
@@ -4352,6 +4365,8 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        422:
+          $ref: '#/components/responses/ValidationException'
         404:
           $ref: '#/components/responses/ModelNotFoundException'
         401:
@@ -5253,7 +5268,9 @@ components:
             html_content:
               type: string
             text_content:
-              type: string
+              type:
+                - string
+                - 'null'
             email_identity_id:
               type:
                 - integer

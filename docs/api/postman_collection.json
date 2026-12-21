@@ -427,6 +427,106 @@
                             "_postman_previewlanguage": "json"
                         },
                         {
+                            "name": "Validation error",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "contacts"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "Return only contacts on one of these list IDs.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "lists[]",
+                                            "value": "<integer>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "Return only contacts with one of these tag IDs.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "tags[]",
+                                            "value": "<integer>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "Return only contacts subscribed to one of these topic IDs.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "topics[]",
+                                            "value": "<integer>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "Return only contacts whose name or email contains this text.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "search",
+                                            "value": "<string>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "Also return unsubscribed contacts.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "include_unsubscribed",
+                                            "value": "false"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "The number of items on one page, from 1 to 100.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "per_page",
+                                            "value": "25"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "The cursor from `meta.next_cursor` or `meta.prev_cursor` of the previous response.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "cursor",
+                                            "value": "<string>"
+                                        }
+                                    ],
+                                    "variable": []
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "GET",
+                                "body": []
+                            },
+                            "status": "Unprocessable Entity (WebDAV) (RFC 4918)",
+                            "code": 422,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\",\n  \"errors\": {\n    \"key_0\": [\n      \"<string>\",\n      \"<string>\"\n    ]\n  }\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
                             "name": "Too many requests",
                             "originalRequest": {
                                 "url": {
@@ -10160,7 +10260,7 @@
                             "_postman_previewlanguage": "json"
                         },
                         {
-                            "name": "The newsletter has no sender (`email_identity_id`), or SES did not accept the email (`send`).",
+                            "name": "The newsletter has no sender (`email_identity_id`). The content did not render because of a Liquid error. SES did not accept the email (`send`).",
                             "originalRequest": {
                                 "url": {
                                     "path": [
@@ -13086,7 +13186,7 @@
                                     "value": "application/json"
                                 }
                             ],
-                            "body": "{\n  \"data\": {\n    \"id\": \"<integer>\",\n    \"name\": \"<string>\",\n    \"status\": \"draft\",\n    \"contacts_count\": \"<integer>\",\n    \"completed_count\": \"<integer>\",\n    \"active_count\": \"<integer>\",\n    \"steps_count\": \"<integer>\",\n    \"steps\": [\n      {\n        \"id\": \"<integer>\",\n        \"sequence_id\": \"<integer>\",\n        \"delay_days\": \"<integer>\",\n        \"delay_type\": \"days\",\n        \"status\": \"draft\",\n        \"message\": {\n          \"id\": \"<integer>\",\n          \"subject\": \"<string>\",\n          \"preview_text\": \"<string,null>\",\n          \"html_content\": \"<string>\",\n          \"text_content\": \"<string>\",\n          \"email_identity_id\": \"<integer,null>\",\n          \"email_template_id\": \"<integer,null>\",\n          \"template_slot_content\": \"<string,null>\"\n        },\n        \"created_at\": \"<string,null-date-time>\"\n      },\n      {\n        \"id\": \"<integer>\",\n        \"sequence_id\": \"<integer>\",\n        \"delay_days\": \"<integer>\",\n        \"delay_type\": \"days\",\n        \"status\": \"draft\",\n        \"message\": {\n          \"id\": \"<integer>\",\n          \"subject\": \"<string>\",\n          \"preview_text\": \"<string,null>\",\n          \"html_content\": \"<string>\",\n          \"text_content\": \"<string>\",\n          \"email_identity_id\": \"<integer,null>\",\n          \"email_template_id\": \"<integer,null>\",\n          \"template_slot_content\": \"<string,null>\"\n        },\n        \"created_at\": \"<string,null-date-time>\"\n      }\n    ],\n    \"segment_id\": \"<integer,null>\",\n    \"content_variables\": {\n      \"key_0\": \"<string>\"\n    },\n    \"created_at\": \"<string,null-date-time>\",\n    \"project_ids\": [\n      \"<integer>\",\n      \"<integer>\"\n    ]\n  }\n}",
+                            "body": "{\n  \"data\": {\n    \"id\": \"<integer>\",\n    \"name\": \"<string>\",\n    \"status\": \"draft\",\n    \"contacts_count\": \"<integer>\",\n    \"completed_count\": \"<integer>\",\n    \"active_count\": \"<integer>\",\n    \"steps_count\": \"<integer>\",\n    \"steps\": [\n      {\n        \"id\": \"<integer>\",\n        \"sequence_id\": \"<integer>\",\n        \"delay_days\": \"<integer>\",\n        \"delay_type\": \"days\",\n        \"status\": \"draft\",\n        \"message\": {\n          \"id\": \"<integer>\",\n          \"subject\": \"<string>\",\n          \"preview_text\": \"<string,null>\",\n          \"html_content\": \"<string>\",\n          \"text_content\": \"<string,null>\",\n          \"email_identity_id\": \"<integer,null>\",\n          \"email_template_id\": \"<integer,null>\",\n          \"template_slot_content\": \"<string,null>\"\n        },\n        \"created_at\": \"<string,null-date-time>\"\n      },\n      {\n        \"id\": \"<integer>\",\n        \"sequence_id\": \"<integer>\",\n        \"delay_days\": \"<integer>\",\n        \"delay_type\": \"days\",\n        \"status\": \"draft\",\n        \"message\": {\n          \"id\": \"<integer>\",\n          \"subject\": \"<string>\",\n          \"preview_text\": \"<string,null>\",\n          \"html_content\": \"<string>\",\n          \"text_content\": \"<string,null>\",\n          \"email_identity_id\": \"<integer,null>\",\n          \"email_template_id\": \"<integer,null>\",\n          \"template_slot_content\": \"<string,null>\"\n        },\n        \"created_at\": \"<string,null-date-time>\"\n      }\n    ],\n    \"segment_id\": \"<integer,null>\",\n    \"content_variables\": {\n      \"key_0\": \"<string>\"\n    },\n    \"created_at\": \"<string,null-date-time>\",\n    \"project_ids\": [\n      \"<integer>\",\n      \"<integer>\"\n    ]\n  }\n}",
                             "cookie": [],
                             "_postman_previewlanguage": "json"
                         },
@@ -14460,7 +14560,7 @@
                                     "value": "application/json"
                                 }
                             ],
-                            "body": "{\n  \"data\": {\n    \"id\": \"<integer>\",\n    \"sequence_id\": \"<integer>\",\n    \"delay_days\": \"<integer>\",\n    \"delay_type\": \"days\",\n    \"status\": \"draft\",\n    \"message\": {\n      \"id\": \"<integer>\",\n      \"subject\": \"<string>\",\n      \"preview_text\": \"<string,null>\",\n      \"html_content\": \"<string>\",\n      \"text_content\": \"<string>\",\n      \"email_identity_id\": \"<integer,null>\",\n      \"email_template_id\": \"<integer,null>\",\n      \"template_slot_content\": \"<string,null>\"\n    },\n    \"created_at\": \"<string,null-date-time>\"\n  }\n}",
+                            "body": "{\n  \"data\": {\n    \"id\": \"<integer>\",\n    \"sequence_id\": \"<integer>\",\n    \"delay_days\": \"<integer>\",\n    \"delay_type\": \"days\",\n    \"status\": \"draft\",\n    \"message\": {\n      \"id\": \"<integer>\",\n      \"subject\": \"<string>\",\n      \"preview_text\": \"<string,null>\",\n      \"html_content\": \"<string>\",\n      \"text_content\": \"<string,null>\",\n      \"email_identity_id\": \"<integer,null>\",\n      \"email_template_id\": \"<integer,null>\",\n      \"template_slot_content\": \"<string,null>\"\n    },\n    \"created_at\": \"<string,null-date-time>\"\n  }\n}",
                             "cookie": [],
                             "_postman_previewlanguage": "json"
                         },
@@ -15234,7 +15334,7 @@
                                     "value": "application/json"
                                 }
                             ],
-                            "body": "{\n  \"data\": {\n    \"id\": \"<integer>\",\n    \"sequence_id\": \"<integer>\",\n    \"delay_days\": \"<integer>\",\n    \"delay_type\": \"days\",\n    \"status\": \"draft\",\n    \"message\": {\n      \"id\": \"<integer>\",\n      \"subject\": \"<string>\",\n      \"preview_text\": \"<string,null>\",\n      \"html_content\": \"<string>\",\n      \"text_content\": \"<string>\",\n      \"email_identity_id\": \"<integer,null>\",\n      \"email_template_id\": \"<integer,null>\",\n      \"template_slot_content\": \"<string,null>\"\n    },\n    \"created_at\": \"<string,null-date-time>\"\n  }\n}",
+                            "body": "{\n  \"data\": {\n    \"id\": \"<integer>\",\n    \"sequence_id\": \"<integer>\",\n    \"delay_days\": \"<integer>\",\n    \"delay_type\": \"days\",\n    \"status\": \"draft\",\n    \"message\": {\n      \"id\": \"<integer>\",\n      \"subject\": \"<string>\",\n      \"preview_text\": \"<string,null>\",\n      \"html_content\": \"<string>\",\n      \"text_content\": \"<string,null>\",\n      \"email_identity_id\": \"<integer,null>\",\n      \"email_template_id\": \"<integer,null>\",\n      \"template_slot_content\": \"<string,null>\"\n    },\n    \"created_at\": \"<string,null-date-time>\"\n  }\n}",
                             "cookie": [],
                             "_postman_previewlanguage": "json"
                         },
@@ -18386,6 +18486,70 @@
                             "_postman_previewlanguage": "json"
                         },
                         {
+                            "name": "Validation error",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "email-identities"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "Return only identities with this verification status, for example `verified`.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "identity_status",
+                                            "value": "<string>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "The number of items on one page, from 1 to 100.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "per_page",
+                                            "value": "25"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "The cursor from `meta.next_cursor` or `meta.prev_cursor` of the previous response.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "cursor",
+                                            "value": "<string>"
+                                        }
+                                    ],
+                                    "variable": []
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "GET",
+                                "body": []
+                            },
+                            "status": "Unprocessable Entity (WebDAV) (RFC 4918)",
+                            "code": 422,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\",\n  \"errors\": {\n    \"key_0\": [\n      \"<string>\",\n      \"<string>\"\n    ]\n  }\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
                             "name": "Too many requests",
                             "originalRequest": {
                                 "url": {
@@ -19088,6 +19252,88 @@
                                 }
                             ],
                             "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Validation error",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "email-logs"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "Return only logs with this status.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "status",
+                                            "value": "<string>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "Return only logs of this operation.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "operation",
+                                            "value": "<string>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "Return only logs whose recipient contains this text.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "recipient",
+                                            "value": "<string>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "The number of items on one page, from 1 to 100.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "per_page",
+                                            "value": "25"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "The cursor from `meta.next_cursor` or `meta.prev_cursor` of the previous response.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "cursor",
+                                            "value": "<string>"
+                                        }
+                                    ],
+                                    "variable": []
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "GET",
+                                "body": []
+                            },
+                            "status": "Unprocessable Entity (WebDAV) (RFC 4918)",
+                            "code": 422,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\",\n  \"errors\": {\n    \"key_0\": [\n      \"<string>\",\n      \"<string>\"\n    ]\n  }\n}",
                             "cookie": [],
                             "_postman_previewlanguage": "json"
                         },
@@ -21379,6 +21625,61 @@
                             "_postman_previewlanguage": "json"
                         },
                         {
+                            "name": "Validation error",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "webhook-endpoints"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "The number of items on one page, from 1 to 100.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "per_page",
+                                            "value": "25"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "The cursor from `meta.next_cursor` or `meta.prev_cursor` of the previous response.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "cursor",
+                                            "value": "<string>"
+                                        }
+                                    ],
+                                    "variable": []
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "GET",
+                                "body": []
+                            },
+                            "status": "Unprocessable Entity (WebDAV) (RFC 4918)",
+                            "code": 422,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\",\n  \"errors\": {\n    \"key_0\": [\n      \"<string>\",\n      \"<string>\"\n    ]\n  }\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
                             "name": "Too many requests",
                             "originalRequest": {
                                 "url": {
@@ -23105,6 +23406,74 @@
                                 }
                             ],
                             "body": "{\n  \"message\": \"<string>\"\n}",
+                            "cookie": [],
+                            "_postman_previewlanguage": "json"
+                        },
+                        {
+                            "name": "Validation error",
+                            "originalRequest": {
+                                "url": {
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "webhook-endpoints",
+                                        ":webhookEndpointId",
+                                        "deliveries"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "The number of items on one page, from 1 to 100.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "per_page",
+                                            "value": "25"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "The cursor from `meta.next_cursor` or `meta.prev_cursor` of the previous response.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "cursor",
+                                            "value": "<string>"
+                                        }
+                                    ],
+                                    "variable": [
+                                        {
+                                            "disabled": false,
+                                            "description": {
+                                                "content": "(Required) ",
+                                                "type": "text/plain"
+                                            },
+                                            "type": "any",
+                                            "value": "<integer>",
+                                            "key": "webhookEndpointId"
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "method": "GET",
+                                "body": []
+                            },
+                            "status": "Unprocessable Entity (WebDAV) (RFC 4918)",
+                            "code": 422,
+                            "header": [
+                                {
+                                    "key": "Content-Type",
+                                    "value": "application/json"
+                                }
+                            ],
+                            "body": "{\n  \"message\": \"<string>\",\n  \"errors\": {\n    \"key_0\": [\n      \"<string>\",\n      \"<string>\"\n    ]\n  }\n}",
                             "cookie": [],
                             "_postman_previewlanguage": "json"
                         },

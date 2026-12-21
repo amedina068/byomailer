@@ -17,6 +17,8 @@ export interface NavItem {
     icon?: Component;
     isActive?: boolean;
     group?: string;
+    /** One plain help line. The menu shows it as a tooltip. */
+    description?: string;
 }
 
 export interface NavigationItem {
@@ -43,6 +45,8 @@ export interface OnboardingChecklist {
     steps: OnboardingChecklistStep[];
     completed: number;
     total: number;
+    /** The signed-in user hid the guide. Teammates keep their own choice. */
+    hidden: boolean;
 }
 
 export interface SesAccountStatus {

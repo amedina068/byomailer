@@ -34,11 +34,11 @@ class NewsletterTestMailController extends Controller
         }
 
         try {
-            $this->sender->handle($user, $newsletter, $identity);
+            $contactMail = $this->sender->handle($user, $newsletter, $identity);
         } catch (TestMailException $e) {
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', 'Test email sent to '.$user->email);
+        return back()->with('success', $this->sender->sentText($contactMail, $user->email));
     }
 }

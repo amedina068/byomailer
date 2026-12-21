@@ -11,6 +11,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useCloseOnBack } from '@/composables/useCloseOnBack';
 
 interface EmailTemplate {
     id: number;
@@ -34,6 +35,12 @@ const emit = defineEmits<{
     'update:isOpen': [value: boolean];
     select: [template: EmailTemplate];
 }>();
+
+// The browser Back button closes the dialog and keeps the page.
+useCloseOnBack(
+    () => props.isOpen,
+    () => emit('update:isOpen', false),
+);
 
 const userTemplates = ref<EmailTemplate[]>([]);
 const nextPageUrl = ref<string | null>(null);
@@ -180,10 +187,7 @@ const hasAnyTemplate = () => userTemplates.value.length > 0;
                 />
             </div>
 
-            <div
-                v-else-if="hasAnyTemplate()"
-                class="max-h-96 overflow-y-auto"
-            >
+            <div v-else-if="hasAnyTemplate()" class="max-h-96 overflow-y-auto">
                 <div class="grid grid-cols-2 gap-3">
                     <button
                         v-for="template in userTemplates"
@@ -226,7 +230,10 @@ const hasAnyTemplate = () => userTemplates.value.length > 0;
                 <div
                     class="flex h-12 w-12 items-center justify-center rounded-full bg-muted"
                 >
-                    <PhFileText class="h-6 w-6 text-muted-foreground" weight="regular" />
+                    <PhFileText
+                        class="h-6 w-6 text-muted-foreground"
+                        weight="regular"
+                    />
                 </div>
                 <div>
                     <p class="text-sm font-medium">No templates yet</p>

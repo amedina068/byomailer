@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import { PhArchive, PhArrowCounterClockwise } from '@phosphor-icons/vue';
 import { computed } from 'vue';
 
+import { useDateFormat } from '@/composables/useDateFormat';
 import { filterClause, type FilterSentenceContext } from '@/lib/filterSentence';
 import type { NewsletterFilter } from '@/types/newsletters';
 
@@ -50,57 +51,26 @@ const summary = computed((): string => {
         : `${first} +${filters.length - 1} more`;
 });
 
-const formatRelative = (value?: string | null): string => {
-    if (!value) {
-        return '—';
-    }
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-        return '—';
-    }
-    const diffMin = Math.round((date.getTime() - Date.now()) / 60_000);
-    const abs = Math.abs(diffMin);
-    if (abs < 1) {
-        return 'just now';
-    }
-    if (abs < 60) {
-        return `${abs}m ago`;
-    }
-    const hours = Math.round(abs / 60);
-    if (hours < 24) {
-        return `${hours}h ago`;
-    }
-    const days = Math.round(hours / 24);
-    if (days < 30) {
-        return `${days}d ago`;
-    }
-    return date.toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-    });
-};
+const { formatDateTime, formatRelative } = useDateFormat();
 
 const updatedLabel = computed(() =>
-    formatRelative(props.segment.updated_at ?? null),
+    formatRelative(props.segment.updated_at, { emptyLabel: '—' }),
 );
 
 const countLabel = computed((): string =>
     props.count === undefined ? '' : props.count.toLocaleString(),
 );
 
-const navigate = (): void => {
-    router.visit(props.viewUrl);
-};
-
-/** Opens the segment only when the key event starts on the row itself. */
-const navigateFromRow = (event: KeyboardEvent): void => {
-    if (event.target !== event.currentTarget) {
+/**
+ * A click anywhere on the row opens the segment, for the mouse. Keyboard
+ * users open it from the name link. A click on the link does its own visit.
+ */
+const navigateFromRow = (event: MouseEvent): void => {
+    if ((event.target as HTMLElement).closest('a')) {
         return;
     }
 
-    event.preventDefault();
-    navigate();
+    router.visit(props.viewUrl);
 };
 
 const onHover = (event: Event, on: boolean): void => {
@@ -124,24 +94,22 @@ const onArchiveAction = (event: Event): void => {
 
 <template>
     <tr
-        class="group cursor-pointer transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        class="group cursor-pointer transition-colors"
         style="border-bottom: 1px solid var(--bm-border)"
-        tabindex="0"
-        role="button"
-        @click="navigate"
-        @keydown.enter="navigateFromRow"
-        @keydown.space="navigateFromRow"
+        @click="navigateFromRow"
         @mouseenter="(e) => onHover(e, true)"
         @mouseleave="(e) => onHover(e, false)"
     >
         <td class="px-4 py-3">
-            <div class="flex flex-col gap-0.5">
-                <span
-                    class="truncate text-[13px] font-medium"
+            <div class="flex max-w-48 flex-col gap-0.5 sm:max-w-xs">
+                <Link
+                    :href="viewUrl"
+                    class="truncate rounded-[var(--bm-radius-sm)] text-[13px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     style="color: var(--bm-text-1)"
+                    :title="segment.name"
                 >
                     {{ segment.name }}
-                </span>
+                </Link>
                 <span
                     v-if="segment.description"
                     class="truncate text-xs"
@@ -171,13 +139,14 @@ const onArchiveAction = (event: Event): void => {
         <td
             class="px-4 py-3 text-right text-[11px] tabular-nums"
             style="font-family: var(--bm-font-mono); color: var(--bm-text-4)"
+            :title="formatDateTime(segment.updated_at)"
         >
             {{ updatedLabel }}
         </td>
         <td class="px-4 py-3 text-right">
             <button
                 type="button"
-                class="inline-flex items-center justify-center rounded p-1.5 transition-colors hover:bg-[var(--bm-surface-3)]"
+                class="inline-flex touch-target items-center justify-center rounded p-1.5 transition-colors hover:bg-[var(--bm-surface-3)]"
                 style="color: var(--bm-text-3)"
                 :aria-label="isArchived ? 'Restore segment' : 'Archive segment'"
                 @click="onArchiveAction"

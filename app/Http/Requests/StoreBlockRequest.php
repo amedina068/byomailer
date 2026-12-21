@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Rules\SafeHtml;
+use App\Rules\ContentFieldRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -27,7 +27,7 @@ class StoreBlockRequest extends FormRequest
                 Rule::unique('blocks', 'name')
                     ->where(fn ($query) => $query->where('client_id', $this->user()->client_id)),
             ],
-            'html_content' => ['required', 'string', new SafeHtml],
+            'html_content' => ['required', 'string', ...ContentFieldRules::blockBody()],
         ];
     }
 
