@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import { computed, inject } from 'vue';
 
 import { index as listsIndex, create as listsCreate } from '@/routes/lists';
+import { create as segmentsCreate } from '@/routes/segments';
 import { create as sequencesCreate } from '@/routes/sequences';
 import { index as tagsIndex } from '@/routes/tags';
 import { create as automationsCreate } from '@/routes/visual-automations';
@@ -19,6 +20,10 @@ const props = defineProps<{
     /** A trigger can match any list, tag or sequence. */
     allowAny?: boolean;
     optionLabel?: (option: SelectOption) => string;
+    /** The label of the field. The default is "Target". */
+    fieldLabel?: string;
+    /** The text of the empty option, when allowAny is set. */
+    anyLabel?: string;
 }>();
 
 const emit = defineEmits<{ change: [value: number | null] }>();
@@ -54,6 +59,11 @@ const KINDS: Record<
         action: 'Create an automation',
         href: () => automationsCreate().url,
     },
+    segment: {
+        plural: 'segments',
+        action: 'Create a segment',
+        href: () => segmentsCreate().url,
+    },
 };
 
 const catalogs = computed(() => ({
@@ -62,6 +72,7 @@ const catalogs = computed(() => ({
     topics: builder.topics ?? [],
     sequences: builder.sequences,
     automations: builder.automations ?? [],
+    segments: builder.segments ?? [],
 }));
 
 const options = computed(() => optionsFor(props.type, catalogs.value));
@@ -89,7 +100,7 @@ const onChange = (event: Event) => {
             :for="`target-${nodeId}`"
             class="text-xs font-medium text-muted-foreground"
         >
-            Target
+            {{ fieldLabel ?? 'Target' }}
         </label>
         <select
             v-if="options.length || allowAny"
@@ -99,7 +110,9 @@ const onChange = (event: Event) => {
             :value="selected"
             @change="onChange"
         >
-            <option v-if="allowAny" value="">Any {{ kind }}</option>
+            <option v-if="allowAny" value="">
+                {{ anyLabel ?? `Any ${kind}` }}
+            </option>
             <option
                 v-for="option in options"
                 :key="option.id"

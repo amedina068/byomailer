@@ -5,6 +5,10 @@
  * check and the errors of the server.
  */
 import { actionNeedsValue, actionSettingErrors } from './actionSettings';
+import {
+    conditionFieldErrors,
+    conditionValueIsOptional,
+} from './conditionRules';
 import type { Workflow } from './workflowGraph';
 
 export type DelayUnit = 'minutes' | 'hours' | 'days';
@@ -28,13 +32,16 @@ export function clampDelay(value: number, unit: string | undefined): number {
     return Math.min(delayLimit(unit), Math.max(1, Math.round(value)));
 }
 
-/** An action or a condition needs a tag, list, topic or sequence. */
+/**
+ * An action or a condition needs a tag, list, topic, sequence or segment.
+ * The engagement, attribute and random split conditions need none.
+ */
 export function needsValue(
     type: string,
     data: Record<string, unknown>,
 ): boolean {
     if (type === 'condition') {
-        return true;
+        return !conditionValueIsOptional(data.condition_type);
     }
 
     return type === 'action' && actionNeedsValue(data.action_type);
@@ -57,6 +64,14 @@ export function clientWorkflowErrors(
         if (node.type === 'action') {
             for (const [field, message] of Object.entries(
                 actionSettingErrors(data),
+            )) {
+                errors[`workflow.nodes.${index}.data.${field}`] = message;
+            }
+        }
+
+        if (node.type === 'condition') {
+            for (const [field, message] of Object.entries(
+                conditionFieldErrors(data),
             )) {
                 errors[`workflow.nodes.${index}.data.${field}`] = message;
             }
