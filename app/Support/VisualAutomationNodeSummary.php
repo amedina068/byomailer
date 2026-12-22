@@ -31,6 +31,7 @@ class VisualAutomationNodeSummary
         'contact_subscribed' => 'When a contact confirms a subscription for the first time',
         'contact_resubscribed' => 'When an unsubscribed contact subscribes again',
         'api' => 'When an API call starts the automation for a contact',
+        'link_clicked' => 'When a contact clicks the link with the name in "link_name"',
         'add_tag' => 'Add %s to the contact',
         'remove_tag' => 'Remove %s from the contact',
         'add_list' => 'Add the contact to %s',
@@ -232,6 +233,10 @@ class VisualAutomationNodeSummary
 
         if ($kind === null) {
             return 'No type selected';
+        }
+
+        if ($kind === VisualAutomationLinkTriggerRules::KIND) {
+            return 'When a contact clicks the link named "'.(VisualAutomationLinkTriggerRules::normalizedName($node) ?? '').'"';
         }
 
         return sprintf(self::phrase($kind, $record['type'] ?? null), $this->recordText($record, $type));

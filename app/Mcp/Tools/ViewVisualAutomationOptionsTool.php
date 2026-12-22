@@ -7,6 +7,7 @@ use App\Models\Segment;
 use App\Models\Sequence;
 use App\Models\Tag;
 use App\Models\Topic;
+use App\Support\LinkNameCatalog;
 use App\Support\VisualAutomationGoalRules;
 use App\Support\VisualAutomationNodeSummary;
 use App\Support\VisualAutomationWorkflowCatalog;
@@ -20,7 +21,7 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('Describe the building blocks of a visual automation workflow for the authenticated account: the node types, the trigger, action and condition kinds with the record that each "value" points to, every key of the node "data" object with its rules, the graph rules, the goals and exit conditions, an example workflow, and the tags, lists, topics, sequences and segments of the account with their ids. Call it before create-visual-automation and update-visual-automation.')]
+#[Description('Describe the building blocks of a visual automation workflow for the authenticated account: the node types, the trigger, action and condition kinds with the record that each "value" points to, every key of the node "data" object with its rules, the graph rules, the goals and exit conditions, an example workflow, and the tags, lists, topics, sequences and segments of the account with their ids, and the link names that its emails use. Call it before create-visual-automation and update-visual-automation.')]
 class ViewVisualAutomationOptionsTool extends Tool
 {
     protected string $name = 'view-visual-automation-options';
@@ -36,6 +37,7 @@ class ViewVisualAutomationOptionsTool extends Tool
         'Each action and condition points to a record with "value". A kind with no record has no value: the unsubscribe_contact, exit_automation, webhook and set_attribute actions, and the attribute and random_split conditions. For opened_email and clicked_email, the sequence is optional.',
         'Only the set_attribute action, the attribute condition and the attribute_changed trigger can have "attribute_key". set_attribute needs a value of 1 to 255 characters and cannot use "name" or "email". The attribute condition allows letters, numbers, spaces, dots, dashes and underscores in the name, and a value of at most 1000 characters.',
         'A trigger with no value starts for each record of its kind, for example each list.',
+        'A link_clicked trigger has no value. It needs "link_name": the name of a link, from 1 to 100 characters with a letter or a digit. It starts when a contact clicks a link with that name in an email. Name a link with data-bm-link="<name>" on its <a> tag. The trigger matches the name in lowercase with dashes, so "Black Friday" matches "black-friday". Only emails sent after the link got its name carry the name. Only this trigger can have "link_name".',
         'A delay waits "duration" times "unit". It can be at most 365 days, 8760 hours or 525600 minutes.',
         'A draft can be saved with draft sequences. To go live, each trigger needs a next step, and each "add_sequence" sequence must be live.',
         'A send_email action sends one email to the contact. Write the email with save-visual-automation-email and the node id of the step, then put the returned id in "value". The email must belong to the same automation and step. To go live, it needs a subject, content and a verified sender.',
@@ -133,7 +135,7 @@ class ViewVisualAutomationOptionsTool extends Tool
     }
 
     /**
-     * @return array<string, list<array<string, mixed>>>
+     * @return array<string, list<mixed>>
      */
     private function availableRecords(): array
     {
@@ -148,6 +150,7 @@ class ViewVisualAutomationOptionsTool extends Tool
                 ->map(fn (Sequence $sequence): array => ['id' => $sequence->id, 'name' => $sequence->name, 'status' => $sequence->status->value])->all(),
             'segments' => Segment::query()->orderBy('name')->get(['id', 'name', 'archived_at'])
                 ->map(fn (Segment $segment): array => ['id' => $segment->id, 'name' => $segment->name, 'archived' => $segment->archived_at !== null])->all(),
+            'link_names' => LinkNameCatalog::names(),
         ];
     }
 

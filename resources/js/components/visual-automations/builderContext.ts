@@ -32,6 +32,8 @@ export interface BuilderContext {
     readonly segments?: SelectOption[];
     /** The attribute names of the account, for the attribute condition and trigger. */
     readonly attributes?: string[];
+    /** The link names that the emails of the account use, for the link trigger. */
+    readonly linkNames?: string[];
     /** The number of triggers. A trigger can be deleted when there are two or more. */
     readonly triggerCount?: number;
     /** The URL of the API trigger endpoint, or null before the first save. */

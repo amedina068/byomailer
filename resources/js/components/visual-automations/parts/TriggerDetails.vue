@@ -1,18 +1,21 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue';
 
+import LinkNameInput from '@/components/links/LinkNameInput.vue';
+
 import { builderKey } from '../builderContext';
 import { TRIGGER_HELP, type TriggerType } from '../types';
 
 /**
  * The fields of the trigger types that have no tag, list or sequence: the
- * attribute key of the attribute trigger, and the help text of the
- * subscribe, resubscribe and API triggers.
+ * attribute key of the attribute trigger, the link name of the link trigger,
+ * and the help text of the subscribe, resubscribe and API triggers.
  */
 const props = defineProps<{
     nodeId: string;
     type: TriggerType;
     attributeKey: string | null;
+    linkName?: string | null;
 }>();
 
 const builder = inject(builderKey)!;
@@ -32,6 +35,9 @@ const setAttributeKey = (event: Event) => {
         attribute_key: raw === '' ? null : raw,
     });
 };
+
+const setLinkName = (value: string) =>
+    builder.updateNodeData(props.nodeId, { link_name: value });
 
 const help = computed(() => TRIGGER_HELP[props.type] ?? null);
 </script>
@@ -66,6 +72,27 @@ const help = computed(() => TRIGGER_HELP[props.type] ?? null);
             No contact has a custom attribute yet. The trigger starts when any
             attribute changes.
         </p>
+    </div>
+
+    <div
+        v-else-if="type === 'link_clicked'"
+        class="mt-3 grid min-w-0 gap-2 text-sm"
+    >
+        <label
+            :for="`trigger-link-name-${nodeId}`"
+            class="text-xs font-medium text-muted-foreground"
+        >
+            Link name
+        </label>
+        <LinkNameInput
+            :id="`trigger-link-name-${nodeId}`"
+            :model-value="linkName ?? ''"
+            :link-names="builder.linkNames ?? []"
+            :disabled="!builder.isEditable"
+            hint="Name a link in the link settings of the email editor."
+            class="nodrag w-full min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+            @update:model-value="setLinkName"
+        />
     </div>
 
     <div v-else-if="help" class="mt-3 grid min-w-0 gap-2 text-xs">

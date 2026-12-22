@@ -21,6 +21,7 @@ use App\Models\Topic;
 use App\Models\VisualAutomation;
 use App\Models\VisualAutomationContactStep;
 use App\Services\VisualAutomationEmailStats;
+use App\Support\LinkNameCatalog;
 use App\Support\VisualAutomationReentry;
 use App\Support\Webhooks\VisualAutomationWebhookSecret;
 use Illuminate\Http\RedirectResponse;
@@ -153,7 +154,8 @@ class VisualAutomationController extends Controller
      *     sequences: array<int, array{id: int, name: string, status: string}>,
      *     automations: array<int, array{id: int, name: string, status: string}>,
      *     segments: array<int, array{id: int, name: string, status: string}>,
-     *     attributes: list<string>
+     *     attributes: list<string>,
+     *     linkNames: list<string>
      * }
      */
     private function catalogOptions(Request $request, ?int $exceptAutomationId = null): array
@@ -191,12 +193,14 @@ class VisualAutomationController extends Controller
 
     /**
      * The segments and the attribute names for the segment and attribute
-     * conditions and the attribute trigger. An archived segment stays in the
-     * list, so a condition that uses it still shows its name.
+     * conditions and the attribute trigger, and the link names for the link
+     * trigger. An archived segment stays in the list, so a condition that
+     * uses it still shows its name.
      *
      * @return array{
      *     segments: array<int, array{id: int, name: string, status: string}>,
-     *     attributes: array<int, string>
+     *     attributes: array<int, string>,
+     *     linkNames: list<string>
      * }
      */
     private function conditionCatalogs(): array
@@ -212,6 +216,7 @@ class VisualAutomationController extends Controller
                 ])
                 ->all(),
             'attributes' => ContactAttribute::query()->orderBy('name')->pluck('name')->all(),
+            'linkNames' => LinkNameCatalog::names(),
         ];
     }
 }

@@ -16,6 +16,7 @@ const props = defineProps<
         trigger_type?: TriggerType;
         value?: number | null;
         attribute_key?: string | null;
+        link_name?: string | null;
         contactCount?: number;
         errors?: string[];
     }>
@@ -39,6 +40,7 @@ const setTriggerType = (event: Event) => {
     builder.updateNodeData(props.id, {
         trigger_type: value,
         attribute_key: null,
+        link_name: null,
         value: firstValueFor(value, {
             lists: builder.lists,
             tags: builder.tags,
@@ -102,6 +104,7 @@ const setTriggerValue = (value: number | null) =>
             :node-id="id"
             :type="triggerType"
             :attribute-key="data.attribute_key ?? null"
+            :link-name="data.link_name ?? null"
         />
     </NodeCard>
 </template>
