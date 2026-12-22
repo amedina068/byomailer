@@ -22,6 +22,8 @@ import {
     builderKey,
 } from '@/components/visual-automations/builderContext';
 import { emailNodeContext } from '@/components/visual-automations/emailNode';
+import { useGoalRules } from '@/components/visual-automations/goalRules';
+import GoalRulesPanel from '@/components/visual-automations/GoalRulesPanel.vue';
 import {
     calculatePlaceholders,
     layoutWorkflow,
@@ -138,6 +140,7 @@ const initial: Workflow = JSON.parse(
 const repaired = repairConditionHandles(initial);
 
 const workflowNodes = ref<WorkflowNode[]>(repaired.nodes);
+const goalRules = useGoalRules(props.automation?.workflow);
 const workflowEdges = ref<WorkflowEdge[]>(repaired.edges);
 
 const currentWorkflow = (): Workflow => ({
@@ -164,6 +167,7 @@ const showErrors = (
     sent: Workflow,
 ) => {
     const mapped = mapWorkflowErrors(errors, sent);
+    goalRules.showErrors(errors);
     nodeErrors.value = mapped.byNode;
     generalErrors.value = mapped.general;
 
@@ -174,7 +178,10 @@ const showErrors = (
 
 // Returns false and shows the errors when the browser finds a problem.
 const passesBrowserCheck = (): boolean => {
-    const errors = clientWorkflowErrors(currentWorkflow());
+    const errors = {
+        ...clientWorkflowErrors(currentWorkflow()),
+        ...goalRules.browserErrors(),
+    };
 
     if (!Object.keys(errors).length) {
         return true;
@@ -444,9 +451,10 @@ provide<BuilderContext>(builderKey, {
 
 // --- form submission ---
 
-const workflowFormData = (): { nodes: object[]; edges: object[] } => ({
+const workflowFormData = (): Record<string, object[]> => ({
     nodes: workflowNodes.value,
     edges: workflowEdges.value,
+    ...goalRules.data(),
 });
 
 const form = useForm({
@@ -465,7 +473,9 @@ const settingsState = () => ({
 const editedState = (): string =>
     JSON.stringify({ ...settingsState(), ...workflowFormData() });
 // The state as it came from the server, before the handle repair.
-const savedState = ref(JSON.stringify({ ...settingsState(), ...initial }));
+const savedState = ref(
+    JSON.stringify({ ...settingsState(), ...initial, ...goalRules.data() }),
+);
 
 const isDirty = (): boolean =>
     isEditable.value && editedState() !== savedState.value;
@@ -483,6 +493,7 @@ const onSaved = (message: string) => {
     savedState.value = editedState();
     nodeErrors.value = {};
     generalErrors.value = [];
+    goalRules.showErrors({});
     toast.success(message);
 };
 
@@ -664,6 +675,14 @@ const submit = () => {
                 v-model:wait-days="form.reentry_wait_days"
                 :disabled="!isEditable"
                 :errors="form.errors"
+            />
+
+            <GoalRulesPanel
+                v-model:goals="goalRules.state.goals"
+                v-model:exit-conditions="goalRules.state.exit_conditions"
+                :catalogs="catalogs()"
+                :errors="goalRules.state.errors"
+                :disabled="!isEditable"
             />
 
             <p

@@ -9,6 +9,7 @@ import {
     conditionFieldErrors,
     conditionValueIsOptional,
 } from './conditionRules';
+import { isGoalRuleKey } from './goalRules';
 import type { Workflow } from './workflowGraph';
 
 export type DelayUnit = 'minutes' | 'hours' | 'days';
@@ -154,7 +155,8 @@ export function mapWorkflowErrors(
     };
 
     for (const [key, raw] of Object.entries(errors)) {
-        if (!raw || !key.startsWith('workflow')) {
+        // The goals panel shows the errors of the goals and exit conditions.
+        if (!raw || !key.startsWith('workflow') || isGoalRuleKey(key)) {
             continue;
         }
 
