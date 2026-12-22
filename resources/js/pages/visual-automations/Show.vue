@@ -32,8 +32,10 @@ import ConditionNode from '@/components/visual-automations/nodes/ConditionNode.v
 import DelayNode from '@/components/visual-automations/nodes/DelayNode.vue';
 import InsertStepNode from '@/components/visual-automations/nodes/InsertStepNode.vue';
 import TriggerNode from '@/components/visual-automations/nodes/TriggerNode.vue';
+import ReentryPanel from '@/components/visual-automations/ReentryPanel.vue';
 import type {
     ActionType,
+    ReentryMode,
     SelectOption,
     WorkflowNodeType,
 } from '@/components/visual-automations/types';
@@ -76,6 +78,8 @@ interface Automation {
     status: string;
     workflow: { nodes: WorkflowNode[]; edges: WorkflowEdge[] };
     enrollments_count: number;
+    reentry?: ReentryMode;
+    reentry_wait_days?: number | null;
 }
 
 const props = defineProps<{
@@ -407,13 +411,21 @@ const workflowFormData = (): { nodes: object[]; edges: object[] } => ({
 
 const form = useForm({
     name: props.automation?.name ?? '',
+    reentry: props.automation?.reentry ?? ('never' as ReentryMode),
+    reentry_wait_days: props.automation?.reentry_wait_days ?? null,
     workflow: workflowFormData(),
 });
 
+const settingsState = () => ({
+    name: form.name,
+    reentry: form.reentry,
+    reentry_wait_days: form.reentry_wait_days,
+});
+
 const editedState = (): string =>
-    JSON.stringify({ name: form.name, ...workflowFormData() });
+    JSON.stringify({ ...settingsState(), ...workflowFormData() });
 // The state as it came from the server, before the handle repair.
-const savedState = ref(JSON.stringify({ name: form.name, ...initial }));
+const savedState = ref(JSON.stringify({ ...settingsState(), ...initial }));
 
 const isDirty = (): boolean =>
     isEditable.value && editedState() !== savedState.value;
@@ -606,6 +618,13 @@ const submit = () => {
                 />
                 <InputError :message="form.errors.name" />
             </div>
+
+            <ReentryPanel
+                v-model:reentry="form.reentry"
+                v-model:wait-days="form.reentry_wait_days"
+                :disabled="!isEditable"
+                :errors="form.errors"
+            />
 
             <p
                 v-if="!isEditable"

@@ -47,21 +47,18 @@ class VisualAutomationNodeContactController extends Controller
     }
 
     /**
+     * The counts of contacts, not of steps. A contact that entered the
+     * automation again has one step at the node for each enrollment. The
+     * counts use the queries of the list, so they match the list.
+     *
      * @return array{contacts: int, completed: int, active: int}
      */
     private function stats(VisualAutomation $automation, string $nodeId): array
     {
-        $base = VisualAutomationContactStep::query()
-            ->where('node_id', $nodeId)
-            ->whereHas('enrollment', fn ($q) => $q->where('visual_automation_id', $automation->id));
-
         return [
-            'contacts' => (clone $base)->count(),
-            'completed' => (clone $base)->where('status', VisualAutomationContactStep::STATUS_COMPLETED)->count(),
-            'active' => (clone $base)->whereIn('status', [
-                VisualAutomationContactStep::STATUS_PENDING,
-                VisualAutomationContactStep::STATUS_WAITING,
-            ])->count(),
+            'contacts' => $this->contactsQuery($automation, $nodeId, 'all')->reorder()->count(),
+            'completed' => $this->contactsQuery($automation, $nodeId, 'completed')->reorder()->count(),
+            'active' => $this->contactsQuery($automation, $nodeId, 'active')->reorder()->count(),
         ];
     }
 

@@ -238,6 +238,8 @@ CREATE TABLE IF NOT EXISTS "visual_automations"(
   "workflow" text not null,
   "created_at" datetime,
   "updated_at" datetime,
+  "reentry" varchar not null default 'never',
+  "reentry_wait_days" integer,
   foreign key("user_id") references "users"("id") on delete cascade,
   foreign key("client_id") references "clients"("id") on delete cascade
 );
@@ -250,15 +252,12 @@ CREATE TABLE IF NOT EXISTS "visual_automation_enrollments"(
   "completed_at" datetime,
   "created_at" datetime,
   "updated_at" datetime,
+  "active_contact_id" integer,
   foreign key("visual_automation_id") references "visual_automations"("id") on delete cascade,
   foreign key("contact_id") references "contacts"("id") on delete cascade
 );
 CREATE INDEX "visual_automation_enrollments_status_index" on "visual_automation_enrollments"(
   "status"
-);
-CREATE UNIQUE INDEX "va_enrollments_automation_contact_unique" on "visual_automation_enrollments"(
-  "visual_automation_id",
-  "contact_id"
 );
 CREATE TABLE IF NOT EXISTS "visual_automation_contact_steps"(
   "id" integer primary key autoincrement not null,
@@ -903,6 +902,14 @@ CREATE INDEX "va_contact_steps_status_next_check_at_index" on "visual_automation
   "status",
   "next_check_at"
 );
+CREATE UNIQUE INDEX "va_enrollments_automation_active_contact_unique" on "visual_automation_enrollments"(
+  "visual_automation_id",
+  "active_contact_id"
+);
+CREATE INDEX "va_enrollments_automation_contact_index" on "visual_automation_enrollments"(
+  "visual_automation_id",
+  "contact_id"
+);
 
 INSERT INTO migrations VALUES(1,'0001_01_01_000000_create_users_table',1);
 INSERT INTO migrations VALUES(2,'0001_01_01_000001_create_cache_table',1);
@@ -1018,4 +1025,5 @@ INSERT INTO migrations VALUES(112,'2026_11_17_000003_add_deactivated_at_to_users
 INSERT INTO migrations VALUES(113,'2026_11_18_000001_add_client_foreign_keys',1);
 INSERT INTO migrations VALUES(114,'2026_11_19_171019_add_last_dispatched_contact_id_to_newsletters_table',1);
 INSERT INTO migrations VALUES(115,'2026_12_17_000001_add_next_check_at_to_visual_automation_contact_steps_table',1);
+INSERT INTO migrations VALUES(116,'2026_12_17_100000_add_reentry_to_visual_automations',1);
 COMMIT;
