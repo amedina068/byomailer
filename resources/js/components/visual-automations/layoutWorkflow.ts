@@ -42,12 +42,10 @@ const GAP_Y = 80;
 const INSERT_BUTTON_SIZE = 28;
 
 /**
- * Build a tree structure from the flat graph, starting at the trigger node.
+ * Build one tree for each trigger node, in the order of the nodes. Each
+ * trigger is an entry point with its own path.
  */
-function buildTree(
-    nodes: WorkflowNode[],
-    edges: WorkflowEdge[],
-): TreeNode | null {
+function buildForest(nodes: WorkflowNode[], edges: WorkflowEdge[]): TreeNode[] {
     const nodeMap = new Map<string, WorkflowNode>();
     for (const node of nodes) {
         nodeMap.set(node.id, node);
@@ -61,11 +59,7 @@ function buildTree(
         outgoing.get(edge.source)!.push(edge);
     }
 
-    const triggerNode = nodes.find((n) => n.type === 'trigger');
-    if (!triggerNode) {
-        return null;
-    }
-
+    const triggers = nodes.filter((n) => n.type === 'trigger');
     const visited = new Set<string>();
 
     function buildSubtree(nodeId: string): TreeNode | null {
@@ -116,7 +110,9 @@ function buildTree(
         };
     }
 
-    return buildSubtree(triggerNode.id);
+    return triggers
+        .map((trigger) => buildSubtree(trigger.id))
+        .filter((tree): tree is TreeNode => tree !== null);
 }
 
 /**
@@ -210,21 +206,31 @@ function assignPositions(
 }
 
 /**
- * Main layout function. Takes workflow nodes and edges, returns positioned nodes.
+ * Main layout function. Takes workflow nodes and edges, returns positioned
+ * nodes. The tree of each trigger gets its own column, side by side, and
+ * the columns together are centered on x = 0.
  */
 export function layoutWorkflow(
     nodes: WorkflowNode[],
     edges: WorkflowEdge[],
 ): WorkflowNode[] {
-    const tree = buildTree(nodes, edges);
-    if (!tree) {
+    const forest = buildForest(nodes, edges);
+    if (!forest.length) {
         return nodes;
     }
 
-    calculateWidths(tree);
+    forest.forEach(calculateWidths);
 
+    const totalWidth =
+        forest.reduce((sum, tree) => sum + tree.subtreeWidth, 0) +
+        GAP_X * (forest.length - 1);
     const positions = new Map<string, { x: number; y: number }>();
-    assignPositions(tree, 0, 0, positions);
+    let left = -totalWidth / 2;
+
+    for (const tree of forest) {
+        assignPositions(tree, left + tree.subtreeWidth / 2, 0, positions);
+        left += tree.subtreeWidth + GAP_X;
+    }
 
     return nodes.map((node) => {
         const pos = positions.get(node.id);

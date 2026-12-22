@@ -100,14 +100,22 @@ class VisualAutomationEngine
     ) {}
 
     /**
-     * Enroll a contact into a visual automation and start at the trigger's first child node.
-     * The automation must be live, and the contact must be a subscribed contact of the same client.
-     * The re-entry setting of the automation decides if an earlier enrollment stops this one.
-     * The unique index on the active enrollments stops a second enroll that runs at the same time.
+     * Enroll a contact into a visual automation and start at the first steps
+     * after the trigger. A workflow can have more than one trigger. The
+     * contact starts only at the steps of the given trigger, or of the first
+     * trigger when none is given. The automation must be live, and the
+     * contact must be a subscribed contact of the same client. The re-entry
+     * setting of the automation decides if an earlier enrollment stops this
+     * one. The unique index on the active enrollments stops a second enroll
+     * that runs at the same time.
+     *
+     * @param  array<string, mixed>|null  $trigger
      */
-    public function enroll(VisualAutomation $automation, Contact $contact): ?VisualAutomationEnrollment
+    public function enroll(VisualAutomation $automation, Contact $contact, ?array $trigger = null): ?VisualAutomationEnrollment
     {
-        if (! $this->canEnroll($automation, $contact)) {
+        $trigger ??= $automation->triggerNode();
+
+        if (! $this->canEnroll($automation, $contact) || ($trigger['type'] ?? null) !== 'trigger') {
             return null;
         }
 
@@ -116,7 +124,7 @@ class VisualAutomationEngine
         }
 
         try {
-            return DB::transaction(fn (): VisualAutomationEnrollment => $this->createEnrollment($automation, $contact));
+            return DB::transaction(fn (): VisualAutomationEnrollment => $this->createEnrollment($automation, $contact, (string) $trigger['id']));
         } catch (UniqueConstraintViolationException) {
             return null;
         }
@@ -133,7 +141,7 @@ class VisualAutomationEngine
      * Create the enrollment and one pending step for each node after the trigger.
      * An enrollment with no first step is complete at once.
      */
-    private function createEnrollment(VisualAutomation $automation, Contact $contact): VisualAutomationEnrollment
+    private function createEnrollment(VisualAutomation $automation, Contact $contact, string $triggerId): VisualAutomationEnrollment
     {
         $enrollment = $automation->enrollments()->create([
             'contact_id' => $contact->id,
@@ -141,8 +149,7 @@ class VisualAutomationEngine
             'enrolled_at' => now(),
         ]);
 
-        $trigger = $automation->triggerNode();
-        $edges = $trigger ? $automation->outgoingEdges($trigger['id']) : [];
+        $edges = $automation->outgoingEdges($triggerId);
 
         if ($this->createPendingSteps($enrollment, $edges) === 0) {
             $this->checkEnrollmentCompletion($enrollment);

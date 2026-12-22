@@ -129,6 +129,8 @@ class AppServiceProvider extends ServiceProvider
             ->by((string) ($request->user()?->id ?: $request->ip())));
 
         RateLimiter::for('webhook-test-ping', fn (Request $request) => Limit::perMinute(10)->by(optional($request->user())->client_id ?: $request->ip()));
+
+        RateLimiter::for('visual-automation-trigger', fn (Request $request) => Limit::perMinute(60)->by(optional($request->user())->id ?: $request->ip()));
     }
 
     protected function configureDefaults(): void

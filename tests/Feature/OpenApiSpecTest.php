@@ -9,6 +9,7 @@ class OpenApiSpecTest extends TestCase
     private const TAGS = [
         'Contacts', 'Lists', 'Topics', 'Tags', 'Newsletters', 'Sequences', 'Blocks',
         'Email templates', 'Email identities', 'Email logs', 'Projects', 'Webhooks',
+        'Visual automations',
     ];
 
     public function test_openapi_spec_is_served(): void
@@ -245,7 +246,7 @@ class OpenApiSpecTest extends TestCase
             }
         }
 
-        $this->assertCount(64, $operations);
+        $this->assertCount(65, $operations);
 
         return $operations;
     }

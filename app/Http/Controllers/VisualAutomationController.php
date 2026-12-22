@@ -125,7 +125,9 @@ class VisualAutomationController extends Controller
      *     lists: array<int, array{id: int, name: string}>,
      *     tags: array<int, array{id: int, name: string}>,
      *     sequences: array<int, array{id: int, name: string, status: string}>,
-     *     automations: array<int, array{id: int, name: string, status: string}>
+     *     automations: array<int, array{id: int, name: string, status: string}>,
+     *     segments: array<int, array{id: int, name: string, status: string}>,
+     *     attributes: list<string>
      * }
      */
     private function catalogOptions(Request $request, ?int $exceptAutomationId = null): array
@@ -163,8 +165,8 @@ class VisualAutomationController extends Controller
 
     /**
      * The segments and the attribute names for the segment and attribute
-     * conditions. An archived segment stays in the list, so a condition
-     * that uses it still shows its name.
+     * conditions and the attribute trigger. An archived segment stays in the
+     * list, so a condition that uses it still shows its name.
      *
      * @return array{
      *     segments: array<int, array{id: int, name: string, status: string}>,

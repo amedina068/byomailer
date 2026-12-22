@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Support\VisualAutomationWorkflowValidator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -11,6 +12,8 @@ use Tests\TestCase;
  * The set_attribute action and the attribute condition use the same
  * `attribute_key` and `attribute_value` fields. Each node type keeps its own
  * limits: the rules of one type do not change the rules of the other type.
+ * The attribute_changed trigger uses `attribute_key` too. Other steps cannot
+ * have an attribute name.
  */
 class VisualAutomationAttributeRulesTest extends TestCase
 {
@@ -71,6 +74,52 @@ class VisualAutomationAttributeRulesTest extends TestCase
 
         $this->store('condition', ['attribute_key' => 'plan!', 'operator' => 'equals', 'attribute_value' => 'pro'])
             ->assertSessionHasErrors('workflow.nodes.1.data.attribute_key');
+    }
+
+    public function test_an_attribute_trigger_accepts_any_name_of_at_most_255_characters(): void
+    {
+        $this->storeTrigger(['trigger_type' => 'attribute_changed', 'attribute_key' => 'plan!'])
+            ->assertSessionHasNoErrors();
+
+        $this->storeTrigger(['trigger_type' => 'attribute_changed', 'attribute_key' => str_repeat('k', 255)])
+            ->assertSessionHasNoErrors();
+
+        $this->storeTrigger(['trigger_type' => 'attribute_changed', 'attribute_key' => str_repeat('k', 256)])
+            ->assertSessionHasErrors('workflow.nodes.0.data.attribute_key');
+    }
+
+    public function test_an_attribute_trigger_without_a_name_starts_for_each_attribute(): void
+    {
+        $this->storeTrigger(['trigger_type' => 'attribute_changed', 'attribute_key' => null])
+            ->assertSessionHasNoErrors();
+    }
+
+    public function test_only_the_attribute_steps_can_have_an_attribute_name(): void
+    {
+        $this->storeTrigger(['trigger_type' => 'tag_added', 'attribute_key' => 'plan'])
+            ->assertSessionHasErrors(['workflow.nodes.0.data.attribute_key' => VisualAutomationWorkflowValidator::ATTRIBUTE_KEY_OWNER_MESSAGE]);
+
+        $this->store('condition', ['attribute_key' => 'plan', 'operator' => 'equals', 'attribute_value' => 'pro'])
+            ->assertSessionHasNoErrors();
+
+        $this->store('action', ['attribute_key' => 'plan', 'attribute_value' => 'pro'])
+            ->assertSessionHasNoErrors();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function storeTrigger(array $data): TestResponse
+    {
+        return $this->actingAs(User::factory()->create())
+            ->from(route('visual-automations.create'))
+            ->post(route('visual-automations.store'), ['name' => 'Flow', 'workflow' => [
+                'nodes' => [
+                    ['id' => 'trigger-1', 'type' => 'trigger', 'position' => ['x' => 0, 'y' => 0], 'data' => $data],
+                    ['id' => 'step-1', 'type' => 'action', 'position' => ['x' => 0, 'y' => 200], 'data' => ['action_type' => 'unsubscribe_contact']],
+                ],
+                'edges' => [['id' => 'edge-1', 'source' => 'trigger-1', 'target' => 'step-1']],
+            ]]);
     }
 
     public function test_only_a_set_attribute_action_refuses_a_reserved_name(): void
