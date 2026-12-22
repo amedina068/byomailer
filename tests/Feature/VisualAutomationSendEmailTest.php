@@ -392,6 +392,21 @@ class VisualAutomationSendEmailTest extends TestCase
         $this->assertSame(2, ContactMail::query()->where('mailable_type', VisualAutomationContactStep::class)->where('status', 'sent')->count());
     }
 
+    public function test_a_named_link_in_the_email_of_a_send_email_step_reaches_ses_as_a_link_tag(): void
+    {
+        ['automation' => $automation, 'email' => $email, 'contact' => $contact] = $this->automationWithEmail();
+        $email->message->update(['html_content' => '<p><a href="https://example.com/sale" data-bm-link="Spring Sale">Buy</a></p>']);
+        $this->fakeEmailSends();
+
+        $enrollment = $this->engine()->enroll($automation, $contact);
+        $this->engine()->processAllPending();
+
+        $html = (new NewsletterMail($this->mailOf($enrollment)->fresh()))->render();
+
+        $this->assertStringContainsString('ses:tags="bm_link:spring-sale;"', $html);
+        $this->assertStringNotContainsString('data-bm-link', $html);
+    }
+
     private function engine(): VisualAutomationEngine
     {
         return app(VisualAutomationEngine::class);
