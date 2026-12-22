@@ -119,8 +119,12 @@ const deleteAutomation = () => {
             confirmingDelete.value = null;
             deletingAutomation.value = false;
         },
-        onError: () => {
+        onError: (errors) => {
             deletingAutomation.value = false;
+            confirmingDelete.value = null;
+            if (errors.automation) {
+                toast.error(errors.automation);
+            }
         },
     });
 };

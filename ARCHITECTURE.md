@@ -287,6 +287,7 @@ An action is a small class with one public method, for example `CreateMailList`,
 | `SequenceStepScheduler`, `SequenceStatusService` | Create the scheduled mails of sequence steps. Switch sequences and steps on and off. |
 | `AutomationRunner`, `AutomationStatusService` | Run the actions of an automation for one contact. Switch automations on and off. |
 | `VisualAutomationEngine` | Enrolls contacts and processes the nodes of a visual automation. |
+| `VisualAutomationActions` | Runs the `webhook`, `set_attribute` and `remove_from_sequence` actions of a visual automation for one contact. |
 | `VisualAutomationStatusService` | Switches visual automations on and off. Before activation, it checks the stored workflow again under a row lock. |
 | `ContactFilterService`, `FilterPreparationService` | Apply the stored audience filters to a contact query. An unknown filter value matches no contact. |
 | `EmailIdentityProvisioningService` | Creates the SES domain identity, the MAIL FROM domain, the configuration set and the tenant link. Refreshes the status and changes the tracking flags. |
@@ -308,7 +309,7 @@ An action is a small class with one public method, for example `CreateMailList`,
 | `automations` | `RunAutomationForContactJob`, `ProcessVisualAutomationEnrollmentJob` |
 | `ses-events` | `ProcessSesEventJob` |
 | `tracking-domains` | `VerifyTrackingDomainJob` |
-| `webhooks` | `DeliverWebhookJob` |
+| `webhooks` | `DeliverWebhookJob`, `SendVisualAutomationWebhookJob` |
 
 Other jobs are `ProcessContactImportBatchJob`, `BackfillTopicSubscribersJob` and `SyncContactToByomailerList`. The last job adds a new user to a list in another BYOMailer instance, only when `BYOMAILER_API_URL` and the related settings exist.
 
@@ -336,6 +337,7 @@ Laravel finds the listeners in `app/Listeners`. The listeners run the automation
 | `PreviousUrlSignature` | Accepts the signed URLs of a previous `APP_URL`. |
 | `SpreadsheetCell` | Makes a value safe for one cell of a CSV export. |
 | `Webhooks\WebhookSignature` | Signs the outgoing webhooks. |
+| `Webhooks\VisualAutomationWebhookSecret` | Makes the signing secret of the webhook actions of one visual automation from the app key. |
 | `OpenApi\DocumentsErrorResponses` | Adds the error responses that Scramble cannot read from the code. |
 | `TenantOrphans` | Finds the rows with no client, for `tenancy:orphans`. |
 
@@ -478,7 +480,16 @@ A **visual automation** stores a workflow graph in `workflow` (JSON). Its nodes 
 
 The engine enrolls a contact only in a live automation of the same client, and only when the contact is subscribed. One run processes the pending steps until a delay, a sequence wait, or the end of the workflow stops it. A delay step waits until `wait_until`. An `add_sequence` step waits until the contact finishes the sequence. The `ContactSequenceFinished` listener advances that step at once. As a safety net, the cron polls the step again after `next_check_at`, one hour later plus a random delay of up to 10 minutes. If the node names no sequence, the step advances. If the tag, list, or sequence of an action no longer exists, the engine skips the action and continues the workflow. The engine also limits a delay to one year, because an old workflow can hold a longer delay. Before a worker runs a pending step, it moves the step to `processing` in one UPDATE. Two workers on the same enrollment then cannot run the same step two times. If the step fails, it goes back to `pending`. If a worker dies while a step is in `processing`, the next cron run after 15 minutes sets the step back to `pending`.
 
-A visual automation workflow has one trigger and at most 200 nodes and 200 edges. Each node has at most one incoming edge, and the graph has no cycle, because the engine does not join two paths. An edge from a condition starts at its `yes` or `no` branch. Each action and condition points to a tag, a list, a topic or a sequence of the account. Only `unsubscribe_contact` has no value. A trigger with no value starts for each record. A delay is one year at most. A live visual automation cannot be saved. Pause it first. The activation checks the stored workflow again: the same rules, a first step after the trigger, and live target sequences. A tag, a list or a topic that an automation uses cannot be deleted.
+A visual automation workflow has one trigger and at most 200 nodes and 200 edges. Each node has at most one incoming edge, and the graph has no cycle, because the engine does not join two paths. An edge from a condition starts at its `yes` or `no` branch. Each action and condition points to a tag, a list, a topic, a sequence or another visual automation of the account. The `unsubscribe_contact`, `exit_automation`, `webhook` and `set_attribute` actions have no value. A trigger with no value starts for each record. A delay is one year at most. A live visual automation cannot be saved. Pause it first. The activation checks the stored workflow again: the same rules, a first step after the trigger, and live target sequences. A tag, a list or a topic that an automation uses cannot be deleted. A visual automation that another visual automation starts cannot be deleted.
+
+The actions of a visual automation:
+
+- `add_tag`, `remove_tag`, `add_list`, `remove_list`, `add_sequence` and `remove_from_sequence` take the id of a tag, a list or a sequence. `remove_from_sequence` calls `SequenceStepScheduler::exitSequence`. The pending mails of the sequence become `skipped` with the reason `removed_by_automation`, and the "sequence finished" automations run.
+- `set_attribute` sets the custom attribute `attribute_key` to the string `attribute_value` through `ContactMembership`, so `ContactAttributesChanged` fires. The name follows the rules of a custom attribute: 1 to 255 characters, and not `name` or `email`.
+- `webhook` posts a JSON body to `url`: the event `visual_automation.webhook`, the automation id and name, the node id, the contact (id, uuid, email, name and attributes) and `occurred_at`. The URL must be https and must resolve to a public IP. `SsrfGuard` checks it at the save, at the activation and before each attempt. `SendVisualAutomationWebhookJob` runs on the `webhooks` queue with 3 attempts. It signs the body like the endpoint webhooks, with the secret of `VisualAutomationWebhookSecret`. The builder can copy that secret. The step is complete when the job is queued, so a failed delivery does not stop the workflow. The job logs a failure with a fixed reason: `blocked_address`, `http_status`, `timeout`, `connection_failed` or `unexpected_error`.
+- `exit_automation` ends the enrollment at once. The open steps of the enrollment become `skipped`.
+- `start_automation` enrolls the contact in another visual automation of the same client (`value`). A step cannot start its own automation. If the target is not live, the engine skips the step and logs a warning. The re-entry setting of the target decides if an earlier enrollment stops the new one. If the contact entered the target in the last 10 minutes (`VisualAutomationEngine::START_AUTOMATION_GUARD_MINUTES`), the engine skips the step and logs a warning. Re-entry `after_exit` with no wait lets a contact enter again at once, so this guard stops two automations that start each other. A loop with waits of more than 10 minutes in total repeats at the speed of its waits.
+- `unsubscribe_contact` unsubscribes the contact and ends the enrollment.
 
 The re-entry setting of a visual automation controls if a contact can enter it again. `VisualAutomationReentry` holds the rules and the check. `reentry` is `never` (the default) or `after_exit`. With `never`, any earlier enrollment of the contact stops a new enrollment. With `after_exit`, only an active enrollment stops it. `reentry_wait_days` (0 to 365, or null for 0) is the minimum number of days since the newest `completed_at` of the contact. A save of `never` clears the wait.
 
