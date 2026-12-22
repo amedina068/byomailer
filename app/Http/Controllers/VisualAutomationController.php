@@ -6,9 +6,12 @@ use App\Actions\DeleteVisualAutomation;
 use App\Actions\UpdateVisualAutomation;
 use App\Http\Controllers\Concerns\SyncsProjectAssignments;
 use App\Http\Requests\StoreVisualAutomationRequest;
+use App\Http\Resources\EmailIdentityResource;
 use App\Http\Resources\TopicResource;
+use App\Http\Resources\VisualAutomationEmailResource;
 use App\Http\Resources\VisualAutomationResource;
 use App\Models\ContactAttribute;
+use App\Models\EmailIdentity;
 use App\Models\MailList;
 use App\Models\Project;
 use App\Models\Segment;
@@ -17,6 +20,7 @@ use App\Models\Tag;
 use App\Models\Topic;
 use App\Models\VisualAutomation;
 use App\Models\VisualAutomationContactStep;
+use App\Services\VisualAutomationEmailStats;
 use App\Support\VisualAutomationReentry;
 use App\Support\Webhooks\VisualAutomationWebhookSecret;
 use Illuminate\Http\RedirectResponse;
@@ -68,7 +72,7 @@ class VisualAutomationController extends Controller
         return to_route('visual-automations.show', $automation);
     }
 
-    public function show(Request $request, $visualAutomationId): Response
+    public function show(Request $request, $visualAutomationId, VisualAutomationEmailStats $emailStats): Response
     {
         $automation = VisualAutomation::query()
             ->withCount('enrollments')
@@ -92,8 +96,30 @@ class VisualAutomationController extends Controller
             'automation' => VisualAutomationResource::make($automation)->resolve($request),
             'nodeStepCounts' => $nodeStepCounts,
             'webhookSecret' => VisualAutomationWebhookSecret::for($automation->id),
+            ...$this->emailProps($request, $automation, $emailStats),
             ...$catalogs,
         ]);
+    }
+
+    /**
+     * The emails of the send_email nodes by node id, with their numbers, and
+     * the senders that the email editor offers.
+     *
+     * @return array{emails: array<string, array<string, mixed>>, emailIdentities: array<int, array<string, mixed>>}
+     */
+    private function emailProps(Request $request, VisualAutomation $automation, VisualAutomationEmailStats $emailStats): array
+    {
+        $stats = $emailStats->forAutomation($automation);
+
+        return [
+            'emails' => $automation->emails()
+                ->with(['message.emailIdentity', 'message.template'])
+                ->orderBy('id')
+                ->get()
+                ->mapWithKeys(fn ($email): array => [$email->node_id => VisualAutomationEmailResource::make($email)->withStats($stats)->resolve($request)])
+                ->all(),
+            'emailIdentities' => EmailIdentityResource::collection(EmailIdentity::query()->orderBy('email')->get())->resolve($request),
+        ];
     }
 
     public function update(StoreVisualAutomationRequest $request, $visualAutomationId, UpdateVisualAutomation $updateVisualAutomation): RedirectResponse

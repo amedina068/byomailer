@@ -8,6 +8,7 @@ use App\Models\Sequence;
 use App\Models\Tag;
 use App\Models\Topic;
 use App\Models\VisualAutomation;
+use App\Models\VisualAutomationEmail;
 use App\Services\SsrfGuard;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Database\Eloquent\Model;
@@ -58,6 +59,7 @@ class VisualAutomationWorkflowValidator
         'add_sequence', 'unsubscribe_contact',
         'webhook', 'set_attribute', 'remove_from_sequence',
         'exit_automation', 'start_automation',
+        'send_email',
     ];
 
     public const CONDITION_TYPES = [
@@ -90,6 +92,7 @@ class VisualAutomationWorkflowValidator
         'sequence' => ['add_sequence', 'in_sequence', 'not_in_sequence', 'added_to_sequence', 'sequence_finished', 'remove_from_sequence', 'opened_email', 'clicked_email'],
         'automation' => ['start_automation'],
         'segment' => ['in_segment', 'not_in_segment'],
+        'email' => ['send_email'],
     ];
 
     /**
@@ -102,6 +105,7 @@ class VisualAutomationWorkflowValidator
         'sequence' => Sequence::class,
         'automation' => VisualAutomation::class,
         'segment' => Segment::class,
+        'email' => VisualAutomationEmail::class,
     ];
 
     /**
@@ -251,6 +255,7 @@ class VisualAutomationWorkflowValidator
         $this->validateAttributeKeyOwners($validator, $nodes);
         VisualAutomationConditionRules::validate($validator, $nodes);
         $this->validateReferences($validator, $nodes, $clientId);
+        VisualAutomationEmailRules::validate($validator, $nodes, $clientId, $automationId);
     }
 
     /**
@@ -391,7 +396,7 @@ class VisualAutomationWorkflowValidator
             $type = $node['type'] ?? null;
             $record = $this->recordOf(self::kindOf($node));
 
-            if ($record !== null && $type !== 'trigger' && ! VisualAutomationConditionRules::valueIsOptional(self::kindOf($node)) && data_get($node, 'data.value') === null) {
+            if ($record !== null && $type !== 'trigger' && ! VisualAutomationConditionRules::valueIsOptional(self::kindOf($node)) && ! VisualAutomationEmailRules::handles(self::kindOf($node)) && data_get($node, 'data.value') === null) {
                 $article = $record === 'automation' ? 'an' : 'a';
                 $validator->errors()->add("workflow.nodes.{$index}.data.value", "A step has no {$record}. Select {$article} {$record} in each step, or create one first.");
             }
@@ -502,7 +507,7 @@ class VisualAutomationWorkflowValidator
             $record = $this->recordOf(self::kindOf($node));
             $value = data_get($node, 'data.value');
 
-            if ($record !== null && is_numeric($value)) {
+            if ($record !== null && ! VisualAutomationEmailRules::handles(self::kindOf($node)) && is_numeric($value)) {
                 $ids[$record][(int) $value] = true;
             }
         }

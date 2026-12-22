@@ -16,7 +16,7 @@ class ContactMailResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        $message = $this->mailable->message;
+        $message = $this->mailable->message ?? $this->message;
 
         return [
             'id' => $this->id,

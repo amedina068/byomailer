@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\EmailStepOutcome;
 use App\Enums\SequenceStatus;
 use App\Models\Contact;
 use App\Models\ContactMail;
@@ -55,6 +56,12 @@ class VisualAutomationEngine
     public const START_AUTOMATION_GUARD_MINUTES = 10;
 
     /**
+     * After a temporary SES problem, a send_email step waits this time and
+     * then runs again. The mail row stays pending, so the email is not lost.
+     */
+    public const EMAIL_RETRY_MINUTES = 1;
+
+    /**
      * The number of enrollment ids that the engine reads in one query.
      */
     private const ENROLLMENT_ID_CHUNK = 1000;
@@ -97,6 +104,7 @@ class VisualAutomationEngine
     public function __construct(
         private readonly VisualAutomationActions $actions,
         private readonly VisualAutomationConditionEvaluator $conditions,
+        private readonly VisualAutomationEmailSender $emailSender,
     ) {}
 
     /**
@@ -289,10 +297,27 @@ class VisualAutomationEngine
             ->get();
 
         foreach ($readyDelays as $step) {
+            if ($this->isEmailRetry($automation, $step)) {
+                $step->update(['status' => VisualAutomationContactStep::STATUS_PENDING, 'wait_until' => null]);
+
+                continue;
+            }
+
             $this->completeAndAdvance($step, $enrollment, $automation);
         }
 
         return $readyDelays->count();
+    }
+
+    /**
+     * A send_email step waits only after a temporary SES problem. When the
+     * wait ends, the step is pending again, and phase 3 sends the email.
+     */
+    private function isEmailRetry(VisualAutomation $automation, VisualAutomationContactStep $step): bool
+    {
+        $node = $automation->findNode($step->node_id);
+
+        return ($node['type'] ?? null) === 'action' && ($node['data']['action_type'] ?? null) === 'send_email';
     }
 
     /**
@@ -541,8 +566,8 @@ class VisualAutomationEngine
     }
 
     /**
-     * Run a start_automation, exit_automation, webhook, set_attribute or
-     * remove_from_sequence action. Returns true when this method finished
+     * Run a start_automation, exit_automation, send_email, webhook,
+     * set_attribute or remove_from_sequence action. Returns true when this method finished
      * the step, and false for the other action types.
      *
      * @param  array<string, mixed>  $node
@@ -564,6 +589,12 @@ class VisualAutomationEngine
 
         if ($actionType === 'exit_automation') {
             $this->completeStepAndEndEnrollment($step, $enrollment);
+
+            return true;
+        }
+
+        if ($actionType === 'send_email') {
+            $this->sendEmail($step, $enrollment, $automation, $contact, $node);
 
             return true;
         }
@@ -617,6 +648,33 @@ class VisualAutomationEngine
 
         $this->enroll($target, $contact);
         $this->completeAndAdvance($step, $enrollment, $automation);
+    }
+
+    /**
+     * Send the email of the node. A sent email continues the workflow. A
+     * failed email ends the enrollment, as a failed sequence mail stops the
+     * sequence for the contact. A node with no usable email is skipped, like
+     * an action with a deleted target. After a temporary problem, the step
+     * waits EMAIL_RETRY_MINUTES and runs again.
+     *
+     * @param  array<string, mixed>  $node
+     */
+    private function sendEmail(
+        VisualAutomationContactStep $step,
+        VisualAutomationEnrollment $enrollment,
+        VisualAutomation $automation,
+        Contact $contact,
+        array $node,
+    ): void {
+        match ($this->emailSender->send($step, $automation, $contact, $node)) {
+            EmailStepOutcome::Sent => $this->completeAndAdvance($step, $enrollment, $automation),
+            EmailStepOutcome::Failed => $this->cancelEnrollment($enrollment),
+            EmailStepOutcome::Missing => $this->skipActionWithWarning($step, $enrollment, $automation, $node, 'A visual automation skipped an email step that has no email.'),
+            EmailStepOutcome::Retry => $step->update([
+                'status' => VisualAutomationContactStep::STATUS_WAITING,
+                'wait_until' => now()->addMinutes(self::EMAIL_RETRY_MINUTES),
+            ]),
+        };
     }
 
     private function enteredRecently(VisualAutomation $target, Contact $contact): bool

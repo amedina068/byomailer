@@ -115,10 +115,25 @@ const newId = (prefix: string): string =>
 
 export const newEdgeId = (): string => newId('edge');
 
+/**
+ * A new node with the default data of its type. `data` replaces some of
+ * the defaults, for example `{ action_type: 'send_email', value: null }`.
+ */
 export function createNode(
     type: WorkflowNodeType,
     catalogs: Catalogs,
     id: string = newId(type),
+    data: Record<string, unknown> = {},
+): WorkflowNode {
+    const node = defaultNode(type, catalogs, id);
+
+    return { ...node, data: { ...node.data, ...data } };
+}
+
+function defaultNode(
+    type: WorkflowNodeType,
+    catalogs: Catalogs,
+    id: string,
 ): WorkflowNode {
     const position = { x: 0, y: 0 };
 
@@ -155,3 +170,43 @@ export function buildDefaultWorkflow(catalogs: Catalogs): Workflow {
         edges: [{ id: 'edge-1', source: 'trigger-1', target: 'action-1' }],
     };
 }
+
+export interface AddableStep {
+    key: string;
+    type: Exclude<WorkflowNodeType, 'trigger'>;
+    title: string;
+    description: string;
+    /** The data that replaces the defaults of the new node. */
+    data?: Record<string, unknown>;
+}
+
+/** The steps of the "Add next step" dialog of the builder. */
+export const ADDABLE_STEPS: AddableStep[] = [
+    {
+        key: 'action',
+        type: 'action',
+        title: 'Action',
+        description: 'Add, remove, or unsubscribe contacts automatically.',
+    },
+    {
+        key: 'send_email',
+        type: 'action',
+        title: 'Send email',
+        description:
+            'Send one email to the contact, with numbers for each step.',
+        data: { action_type: 'send_email', value: null },
+    },
+    {
+        key: 'delay',
+        type: 'delay',
+        title: 'Delay',
+        description: 'Pause the workflow for minutes, hours, or days.',
+    },
+    {
+        key: 'condition',
+        type: 'condition',
+        title: 'Condition',
+        description:
+            'Split contacts by membership, engagement, attributes, segments or a percent.',
+    },
+];

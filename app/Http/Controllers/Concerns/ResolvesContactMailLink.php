@@ -8,6 +8,7 @@ use App\Models\MailList;
 use App\Models\Newsletter;
 use App\Models\SequenceStep;
 use App\Models\TestMail;
+use App\Models\VisualAutomationContactStep;
 
 /**
  * Shared lookup and mutation for the contact-facing subscription endpoints:
@@ -45,6 +46,7 @@ trait ResolvesContactMailLink
         $mailableClientId = match ($contactMail->mailable_type) {
             Newsletter::class, MailList::class => $contactMail->mailable?->client_id,
             SequenceStep::class => $contactMail->mailable?->sequence?->client_id,
+            VisualAutomationContactStep::class => $contactMail->mailable instanceof VisualAutomationContactStep ? $contactMail->mailable->clientId() : null,
             default => null,
         };
 

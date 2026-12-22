@@ -131,6 +131,53 @@ const automationExample = {
     project_ids: [2],
 };
 
+const emailFields: Field[] = [
+    { name: 'id', type: 'integer', description: 'The id of the email.' },
+    {
+        name: 'node_id',
+        type: 'string',
+        description: 'The id of the send_email step.',
+    },
+    { name: 'subject', type: 'string|null', description: 'The subject line.' },
+    {
+        name: 'html_content',
+        type: 'string|null',
+        description: 'The body as HTML.',
+    },
+    {
+        name: 'sender',
+        type: 'object|null',
+        description: 'The email, the name and the verified flag of the sender.',
+    },
+    {
+        name: 'stats',
+        type: 'object',
+        description:
+            'The contacts that got each event: sent, delivered, opened, clicked, bounced, unsubscribed and failed.',
+    },
+];
+
+const emailExample = {
+    id: 7,
+    node_id: 'action-2',
+    subject: 'Welcome, {{ name }}',
+    preview_text: null,
+    html_content: '<p>Hello</p>',
+    template_slot_content: null,
+    email_identity_id: 3,
+    email_template_id: null,
+    sender: { email: 'hello@example.com', name: 'Example', verified: true },
+    stats: {
+        sent: 120,
+        delivered: 118,
+        opened: 64,
+        clicked: 21,
+        bounced: 2,
+        unsubscribed: 1,
+        failed: 3,
+    },
+};
+
 const endpoints: Endpoint[] = [
     {
         method: 'GET',
@@ -301,6 +348,67 @@ const endpoints: Endpoint[] = [
                 },
             },
         },
+    },
+    {
+        method: 'GET',
+        path: '/api/v1/visual-automations/{visualAutomationId}/emails',
+        description:
+            'Return the email of each send_email step, with its content, its sender and its numbers. Each number counts distinct contacts. A contact that entered the automation again counts one time.',
+        pathParams: idParam,
+        responseFields: emailFields,
+        response: { status: 200, body: { data: [emailExample] } },
+    },
+    {
+        method: 'PUT',
+        path: '/api/v1/visual-automations/{visualAutomationId}/emails/{nodeId}',
+        description:
+            'Create or change the email of the send_email step nodeId. The step does not have to be in the saved workflow yet. A field that you do not send keeps its value. Then put the returned id in the value of the step and save the workflow. The response is 201 for a new email and 200 for a changed email. A live automation returns 422.',
+        pathParams: [
+            ...idParam,
+            {
+                name: 'nodeId',
+                type: 'string',
+                required: true,
+                description:
+                    'The id of the send_email step, for example "action-2".',
+            },
+        ],
+        bodyFields: [
+            {
+                name: 'subject',
+                type: 'string',
+                description: 'The subject line.',
+            },
+            {
+                name: 'preview_text',
+                type: 'string',
+                description: 'The text that mail apps show after the subject.',
+            },
+            {
+                name: 'html_content',
+                type: 'string',
+                description:
+                    'The body as HTML. Send this or markdown_content. Put {{ unsubscribe_url }} in a link.',
+            },
+            {
+                name: 'markdown_content',
+                type: 'string',
+                description: 'The body as Markdown. Send this or html_content.',
+            },
+            {
+                name: 'email_identity_id',
+                type: 'integer',
+                description:
+                    'The sender. It must be verified before the automation goes live.',
+            },
+        ],
+        responseFields: emailFields,
+        requestExample: {
+            subject: 'Welcome, {{ name }}',
+            markdown_content: 'Hello\n\n[Unsubscribe]({{ unsubscribe_url }})',
+            email_identity_id: 3,
+        },
+        response: { status: 201, body: { data: emailExample } },
     },
 ];
 

@@ -21,7 +21,8 @@ export type ActionType =
     | 'set_attribute'
     | 'remove_from_sequence'
     | 'exit_automation'
-    | 'start_automation';
+    | 'start_automation'
+    | 'send_email';
 
 export type ConditionBranchType =
     | 'has_tag'
@@ -91,6 +92,7 @@ export const ACTION_LABELS: Record<ActionType, string> = {
     remove_from_sequence: 'Remove from sequence',
     exit_automation: 'Exit automation',
     start_automation: 'Start another automation',
+    send_email: 'Send email',
 };
 
 export const CONDITION_LABELS: Record<ConditionBranchType, string> = {
@@ -109,3 +111,42 @@ export const CONDITION_LABELS: Record<ConditionBranchType, string> = {
     not_in_segment: 'Not in segment',
     random_split: 'Random split',
 };
+
+/** The numbers of a send_email node. Each number counts distinct contacts. */
+export interface EmailStats {
+    sent: number;
+    delivered: number;
+    opened: number;
+    clicked: number;
+    bounced: number;
+    unsubscribed: number;
+    failed: number;
+}
+
+/** The email of a send_email node (VisualAutomationEmailResource). */
+export interface AutomationEmail {
+    id: number;
+    node_id: string;
+    subject: string | null;
+    preview_text: string | null;
+    html_content: string | null;
+    template_slot_content: string | null;
+    email_identity_id: number | null;
+    email_template_id: number | null;
+    email_template: {
+        id: number;
+        name: string;
+        html_content: string;
+        is_default: boolean;
+    } | null;
+    sender: { email: string; name: string | null; verified: boolean } | null;
+    stats: EmailStats;
+}
+
+/** A sender that the email editor offers. */
+export interface EmailIdentityOption {
+    id: number;
+    email: string;
+    name?: string | null;
+    identity_status?: string;
+}

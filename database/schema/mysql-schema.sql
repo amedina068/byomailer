@@ -926,6 +926,23 @@ CREATE TABLE `visual_automation_contact_steps` (
   CONSTRAINT `visual_automation_contact_steps_enrollment_id_foreign` FOREIGN KEY (`enrollment_id`) REFERENCES `visual_automation_enrollments` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `visual_automation_emails`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `visual_automation_emails` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `client_id` bigint unsigned NOT NULL,
+  `visual_automation_id` bigint unsigned NOT NULL,
+  `node_id` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `va_emails_automation_node_unique` (`visual_automation_id`,`node_id`),
+  KEY `visual_automation_emails_client_id_foreign` (`client_id`),
+  CONSTRAINT `visual_automation_emails_client_id_foreign` FOREIGN KEY (`client_id`) REFERENCES `clients` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `visual_automation_emails_visual_automation_id_foreign` FOREIGN KEY (`visual_automation_id`) REFERENCES `visual_automations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `visual_automation_enrollments`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -1145,3 +1162,4 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (113,'2026_11_18_00
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (114,'2026_11_19_171019_add_last_dispatched_contact_id_to_newsletters_table',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (115,'2026_12_17_000001_add_next_check_at_to_visual_automation_contact_steps_table',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (116,'2026_12_17_100000_add_reentry_to_visual_automations',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (117,'2026_12_17_200000_create_visual_automation_emails_table',1);
