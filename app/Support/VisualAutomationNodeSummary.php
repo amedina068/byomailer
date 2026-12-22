@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\VisualAutomation;
 use App\Models\VisualAutomationContactStep;
+use App\Services\VisualAutomationConditionEvaluator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -56,6 +57,18 @@ class VisualAutomationNodeSummary
         'in_segment' => 'Does the contact match %s?',
         'not_in_segment' => 'Does the contact not match %s?',
         'random_split' => 'Send a percent of the contacts to Yes at random',
+        'opened_email' => 'Did the contact open an email in the set number of days? If the condition names %s, only its emails count. With no sequence, any email counts',
+        'clicked_email' => 'Did the contact click a link in an email in the set number of days? If the condition names %s, only its emails count. With no sequence, any email counts',
+    ];
+
+    /**
+     * The verb of each engagement condition, for the sentence of a node.
+     *
+     * @var array<string, string>
+     */
+    private const ENGAGEMENT_VERBS = [
+        'opened_email' => 'open',
+        'clicked_email' => 'click a link in',
     ];
 
     /**
@@ -239,7 +252,31 @@ class VisualAutomationNodeSummary
             return 'When a contact clicks the link named "'.(VisualAutomationLinkTriggerRules::normalizedName($node) ?? '').'"';
         }
 
+        if (isset(self::ENGAGEMENT_VERBS[$kind])) {
+            return $this->engagementQuestion(self::ENGAGEMENT_VERBS[$kind], data_get($node, 'data.days'), $record);
+        }
+
         return sprintf(self::phrase($kind, $record['type'] ?? null), $this->recordText($record, $type));
+    }
+
+    /**
+     * The question of an opened_email or clicked_email condition. With no
+     * sequence, the engine counts each email that the account sent to the
+     * contact, for example a newsletter, a sequence email or an automation
+     * email. With no valid number of days, the engine always takes No.
+     *
+     * @param  array{type: string, id: int|null, name: string|null}|null  $record
+     */
+    private function engagementQuestion(string $verb, mixed $days, ?array $record): string
+    {
+        $emails = ($record['id'] ?? null) === null ? 'any email' : 'an email of '.$this->recordText($record, 'condition');
+        $days = filter_var($days, FILTER_VALIDATE_INT);
+
+        if (! is_int($days) || $days < 1 || $days > VisualAutomationConditionEvaluator::MAX_ENGAGEMENT_DAYS) {
+            return "Did the contact {$verb} {$emails}? No number of days is set, so the answer is always No";
+        }
+
+        return "Did the contact {$verb} {$emails} in the last {$days} ".($days === 1 ? 'day' : 'days').'?';
     }
 
     /**
