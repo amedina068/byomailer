@@ -108,9 +108,7 @@ const statCards = computed(() => [
 
 <template>
     <AppLayout :breadcrumbs="breadcrumbs">
-        <Head
-            :title="`${automation.name} · ${nodeLabel} · Contacts`"
-        />
+        <Head :title="`${automation.name} · ${nodeLabel} · Contacts`" />
 
         <PaginatedContactsTable
             :contacts="contacts"
