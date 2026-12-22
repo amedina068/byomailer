@@ -2265,7 +2265,7 @@ export const tools: McpTool[] = [
         id: 'tool-set-sequence-status',
         name: 'set-sequence-status',
         description:
-            'Activate or pause a sequence. The first call saves nothing and returns a preview with the enrolled contacts, the pending mails, the live steps and the live automations that add contacts to the sequence. Call it again with confirm_live set to true after the user confirms. Activation runs the same checks as the dashboard. A live step without a {{ unsubscribe_url }} link or a missing postal address never blocks the activation. The result lists them in warnings.',
+            'Activate or pause a sequence. The first call saves nothing and returns a preview with the enrolled contacts, the pending mails, the live steps, and the live automations and visual automations that add contacts to the sequence. Call it again with confirm_live set to true after the user confirms. Activation runs the same checks as the dashboard. A live step without a {{ unsubscribe_url }} link or a missing postal address never blocks the activation. The result lists them in warnings.',
         arguments: [
             {
                 name: 'sequence_id',

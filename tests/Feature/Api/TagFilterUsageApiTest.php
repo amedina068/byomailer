@@ -134,10 +134,11 @@ class TagFilterUsageApiTest extends TestCase
     public function test_a_delete_removes_the_tag_from_each_contact_with_an_event(): void
     {
         Event::fake([ContactTagsSynced::class]);
-        Automation::factory()->for($this->user)->create([
-            'condition' => ['type' => 'removed_tag', 'value' => $this->tag->id],
-        ]);
         $other = Tag::factory()->for($this->user)->create(['name' => 'Lead']);
+        Automation::factory()->for($this->user)->create([
+            'condition' => ['type' => 'removed_tag', 'value' => $other->id],
+            'actions' => [['type' => 'add_tag', 'value' => $other->id]],
+        ]);
         $contacts = Contact::factory()->for($this->user)->count(2)->create();
         $contacts->each(fn (Contact $contact) => $contact->tags()->attach([$this->tag->id, $other->id]));
 

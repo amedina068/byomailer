@@ -14,6 +14,12 @@ class ProcessVisualAutomationEnrollmentJob implements ShouldBeUnique, ShouldQueu
 {
     use Queueable;
 
+    /**
+     * The unique lock ends after 10 minutes. A lost job then cannot lock the
+     * enrollment forever, and the next cron tick dispatches it again.
+     */
+    public int $uniqueFor = 600;
+
     public function __construct(public int $enrollmentId) {}
 
     public function uniqueId(): string

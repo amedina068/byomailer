@@ -9,9 +9,9 @@ use App\Models\Newsletter;
 use App\Models\Segment;
 use App\Models\Sequence;
 use App\Models\SequenceStep;
+use App\Models\Tag;
 use App\Models\Topic;
 use App\Models\VisualAutomation;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
 /**
@@ -19,7 +19,7 @@ use Illuminate\Support\Collection;
  * newsletters, sequences, sequence steps and segments, and the triggers,
  * conditions and actions of automations. When the list or the topic goes
  * away, these items select a different audience or fail. Sent newsletters
- * do not count.
+ * do not count. For a tag, it finds only the automations (ofTag).
  *
  * @phpstan-type UsageItem array{id: int, name: string}
  * @phpstan-type Usage array{newsletters: list<UsageItem>, sequences: list<UsageItem>, segments: list<UsageItem>, automations: list<UsageItem>, visual_automations: list<UsageItem>}
@@ -28,13 +28,14 @@ class AudienceUsage
 {
     /**
      * The automation trigger, condition and action types that keep the id
-     * of a list or a topic, by filter category.
+     * of a list, a topic or a tag, by filter category.
      *
      * @var array<string, list<string>>
      */
     private const AUTOMATION_TYPES = [
         'lists' => ['contact_added_to_list', 'removed_from_list', 'add_list', 'remove_list', 'in_list', 'not_in_list'],
         'topics' => ['subscribed_to_topic', 'not_subscribed_to_topic'],
+        'tags' => ['tag_added', 'removed_tag', 'add_tag', 'remove_tag', 'has_tag', 'not_has_tag'],
     ];
 
     /**
@@ -59,6 +60,23 @@ class AudienceUsage
     public static function ofTopic(Topic $topic): array
     {
         return self::find(['topics' => [$topic->id]]);
+    }
+
+    /**
+     * Find the automations and the visual automations that use the tag. A
+     * saved filter keeps the name of a tag, not its id, so TagUsage checks
+     * the filters.
+     *
+     * @return Usage
+     */
+    public static function ofTag(Tag $tag): array
+    {
+        return [
+            'newsletters' => [],
+            'sequences' => [],
+            'segments' => [],
+            ...self::automationUsage(['tags' => [$tag->id]]),
+        ];
     }
 
     /**
@@ -127,6 +145,20 @@ class AudienceUsage
             ->filter(fn (Segment $segment): bool => $usesFilters($segment->filters))
             ->map(fn (Segment $segment): array => ['id' => $segment->id, 'name' => (string) $segment->name]);
 
+        return [
+            'newsletters' => self::items($newsletters),
+            'sequences' => self::items($sequences),
+            'segments' => self::items($segments),
+            ...self::automationUsage($idsByCategory),
+        ];
+    }
+
+    /**
+     * @param  array<string, list<int>>  $idsByCategory
+     * @return array{automations: list<UsageItem>, visual_automations: list<UsageItem>}
+     */
+    private static function automationUsage(array $idsByCategory): array
+    {
         $automations = Automation::query()
             ->orderBy('id')
             ->get(['id', 'name', 'condition', 'actions'])
@@ -137,15 +169,12 @@ class AudienceUsage
             ->orderBy('id')
             ->get(['id', 'name', 'workflow'])
             ->filter(fn (VisualAutomation $automation): bool => self::stepsUse(
-                Arr::pluck((array) data_get($automation->workflow, 'nodes', []), 'data'),
+                VisualAutomationWorkflowValidator::steps($automation->workflow),
                 $idsByCategory,
             ))
             ->map(fn (VisualAutomation $automation): array => ['id' => $automation->id, 'name' => (string) $automation->name]);
 
         return [
-            'newsletters' => self::items($newsletters),
-            'sequences' => self::items($sequences),
-            'segments' => self::items($segments),
             'automations' => self::items($automations),
             'visual_automations' => self::items($visualAutomations),
         ];
@@ -175,8 +204,8 @@ class AudienceUsage
 
     /**
      * Whether one of the automation steps keeps one of the ids. A step is
-     * the condition or an action of an automation, or the data of a node of
-     * a visual automation. Each step has a type and a value.
+     * the condition or an action of an automation, or a trigger, an action
+     * or a condition of a visual automation. Each step has a type and a value.
      *
      * @param  array<int, mixed>  $steps
      * @param  array<string, list<int>>  $idsByCategory
@@ -188,7 +217,7 @@ class AudienceUsage
                 continue;
             }
 
-            $type = $step['type'] ?? $step['action_type'] ?? $step['condition_type'] ?? $step['trigger_type'] ?? null;
+            $type = $step['type'] ?? null;
 
             foreach (self::AUTOMATION_TYPES as $category => $types) {
                 if (in_array($type, $types, true) && self::containsId([$step['value'] ?? null], $idsByCategory[$category] ?? [])) {

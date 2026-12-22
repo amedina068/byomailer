@@ -913,6 +913,7 @@ CREATE TABLE `visual_automation_contact_steps` (
   `node_id` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `status` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending',
   `wait_until` timestamp NULL DEFAULT NULL,
+  `next_check_at` timestamp NULL DEFAULT NULL,
   `processed_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -920,6 +921,8 @@ CREATE TABLE `visual_automation_contact_steps` (
   UNIQUE KEY `va_contact_steps_enrollment_node_unique` (`enrollment_id`,`node_id`),
   KEY `visual_automation_contact_steps_enrollment_id_status_index` (`enrollment_id`,`status`),
   KEY `visual_automation_contact_steps_node_id_index` (`node_id`),
+  KEY `va_contact_steps_status_wait_until_index` (`status`,`wait_until`),
+  KEY `va_contact_steps_status_next_check_at_index` (`status`,`next_check_at`),
   CONSTRAINT `visual_automation_contact_steps_enrollment_id_foreign` FOREIGN KEY (`enrollment_id`) REFERENCES `visual_automation_enrollments` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -1136,3 +1139,4 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (111,'2026_11_17_00
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (112,'2026_11_17_000003_add_deactivated_at_to_users_table',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (113,'2026_11_18_000001_add_client_foreign_keys',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (114,'2026_11_19_171019_add_last_dispatched_contact_id_to_newsletters_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (115,'2026_12_17_000001_add_next_check_at_to_visual_automation_contact_steps_table',1);

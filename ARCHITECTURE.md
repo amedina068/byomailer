@@ -184,7 +184,7 @@ The `mailable` of a contact mail is a `Newsletter`, a `SequenceStep`, a `MailLis
 automations: id, client_id (FK), user_id (FK), name, type, condition (JSON), actions (JSON), is_live
 visual_automations: id, client_id (FK), user_id (FK), name, status, workflow (JSON)
 visual_automation_enrollments: id, visual_automation_id (FK), contact_id (FK), status, enrolled_at, completed_at
-visual_automation_contact_steps: id, enrollment_id (FK), node_id, status, wait_until, processed_at
+visual_automation_contact_steps: id, enrollment_id (FK), node_id, status, wait_until, next_check_at, processed_at
 ```
 
 ### Integrations
@@ -287,6 +287,7 @@ An action is a small class with one public method, for example `CreateMailList`,
 | `SequenceStepScheduler`, `SequenceStatusService` | Create the scheduled mails of sequence steps. Switch sequences and steps on and off. |
 | `AutomationRunner`, `AutomationStatusService` | Run the actions of an automation for one contact. Switch automations on and off. |
 | `VisualAutomationEngine` | Enrolls contacts and processes the nodes of a visual automation. |
+| `VisualAutomationStatusService` | Switches visual automations on and off. Before activation, it checks the stored workflow again under a row lock. |
 | `ContactFilterService`, `FilterPreparationService` | Apply the stored audience filters to a contact query. An unknown filter value matches no contact. |
 | `EmailIdentityProvisioningService` | Creates the SES domain identity, the MAIL FROM domain, the configuration set and the tenant link. Refreshes the status and changes the tracking flags. |
 | `SesConfigurationSetService`, `SesDomainIdentityService`, `SesTenantService`, `SnsTopicService` | Wrap the SES and SNS API calls. |
@@ -326,6 +327,7 @@ Laravel finds the listeners in `app/Listeners`. The listeners run the automation
 | `Tenant` | The current tenant. Read [Multi-Tenancy](#multi-tenancy). |
 | `InstanceSetup`, `InstanceSettings`, `Registration` | The first-run state, the instance settings and the registration mode. |
 | `AutomationDefinition` | The validation of the automation conditions and actions. The dashboard and the MCP tools share it. |
+| `VisualAutomationWorkflowValidator` | The graph, value and record rules of a visual automation workflow. The save request and the activation share it. |
 | `ContentVariables`, `DetectsTemplateVariables`, `ReplacesTemplateVariables`, `ReplacesBlockVariables` | The `{{ variable }}` placeholders and the blocks in email content. |
 | `ContentSlot`, `DefaultTemplateContent` | The `{{ content }}` slot of an email template, and the default template. |
 | `HtmlToText`, `Preheader`, `QueryStringJoiner` | The plain-text part, the preview text and the links that follow a placeholder. |
@@ -473,6 +475,10 @@ An **automation** has one condition and a list of actions (`App\Support\Automati
 The `RunAutomationsFor*` listeners dispatch `RunAutomationForContactJob` for the automations that match the event. A new automation is paused. An automation can go live only when its target sequences are live.
 
 A **visual automation** stores a workflow graph in `workflow` (JSON). Its nodes are triggers, actions, delays and conditions. The `EnrollVisualAutomationsFor*` listeners enroll contacts. `visual-automations:process` runs each minute and dispatches `ProcessVisualAutomationEnrollmentJob` for each enrollment with due steps. `VisualAutomationEngine` processes each step.
+
+The engine enrolls a contact only in a live automation of the same client, and only when the contact is subscribed. One run processes the pending steps until a delay, a sequence wait, or the end of the workflow stops it. A delay step waits until `wait_until`. An `add_sequence` step waits until the contact finishes the sequence. The `ContactSequenceFinished` listener advances that step at once. As a safety net, the cron polls the step again after `next_check_at`, one hour later plus a random delay of up to 10 minutes. If the node names no sequence, the step advances. If the tag, list, or sequence of an action no longer exists, the engine skips the action and continues the workflow. The engine also limits a delay to one year, because an old workflow can hold a longer delay. Before a worker runs a pending step, it moves the step to `processing` in one UPDATE. Two workers on the same enrollment then cannot run the same step two times. If the step fails, it goes back to `pending`. If a worker dies while a step is in `processing`, the next cron run after 15 minutes sets the step back to `pending`.
+
+A visual automation workflow has one trigger and at most 200 nodes and 200 edges. Each node has at most one incoming edge, and the graph has no cycle, because the engine does not join two paths. An edge from a condition starts at its `yes` or `no` branch. Each action and condition points to a tag, a list, a topic or a sequence of the account. Only `unsubscribe_contact` has no value. A trigger with no value starts for each record. A delay is one year at most. A live visual automation cannot be saved. Pause it first. The activation checks the stored workflow again: the same rules, a first step after the trigger, and live target sequences. A tag, a list or a topic that an automation uses cannot be deleted.
 
 ---
 

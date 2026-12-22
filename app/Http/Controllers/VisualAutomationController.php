@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\UpdateVisualAutomation;
 use App\Http\Controllers\Concerns\SyncsProjectAssignments;
 use App\Http\Requests\StoreVisualAutomationRequest;
 use App\Http\Resources\TopicResource;
@@ -86,14 +87,14 @@ class VisualAutomationController extends Controller
         ]);
     }
 
-    public function update(StoreVisualAutomationRequest $request, $visualAutomationId): RedirectResponse
+    public function update(StoreVisualAutomationRequest $request, $visualAutomationId, UpdateVisualAutomation $updateVisualAutomation): RedirectResponse
     {
         $automation = VisualAutomation::query()
             ->findOrFail($visualAutomationId);
 
         $data = $request->validated();
 
-        $automation->update(Arr::except($data, ['project_ids']));
+        $updateVisualAutomation->handle($automation, Arr::only($data, ['name', 'workflow']));
 
         $this->syncProjectsWhenPresent($automation, $data);
 
