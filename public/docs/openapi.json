@@ -9667,6 +9667,7 @@
                                                         "contact_subscribed",
                                                         "contact_resubscribed",
                                                         "api",
+                                                        "link_clicked",
                                                         null
                                                     ]
                                                 },
@@ -9782,6 +9783,13 @@
                                                         "null"
                                                     ],
                                                     "maxLength": 50
+                                                },
+                                                "link_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "maxLength": 100
                                                 }
                                             }
                                         }
@@ -10326,6 +10334,7 @@
                                                         "contact_subscribed",
                                                         "contact_resubscribed",
                                                         "api",
+                                                        "link_clicked",
                                                         null
                                                     ]
                                                 },
@@ -10441,6 +10450,13 @@
                                                         "null"
                                                     ],
                                                     "maxLength": 50
+                                                },
+                                                "link_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "maxLength": 100
                                                 }
                                             }
                                         }

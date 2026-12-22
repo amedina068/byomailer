@@ -337,6 +337,8 @@ Laravel finds the listeners in `app/Listeners`. The listeners run the automation
 | `AutomationDefinition` | The validation of the automation conditions and actions. The dashboard and the MCP tools share it. |
 | `VisualAutomationWorkflowValidator` | The graph, value and record rules of a visual automation workflow. The save request and the activation share it. |
 | `VisualAutomationConditionRules` | The field rules of the engagement, attribute and random split conditions. `conditionRules.ts` copies them for the browser check. |
+| `VisualAutomationLinkTriggerRules` | The save rules of the `link_clicked` trigger and its `link_name`. `linkTrigger.ts` copies them for the browser check. |
+| `LinkNameCatalog` | The link names in the email content of the client, for the automation forms and the MCP tools. |
 | `VisualAutomationEmailRules` | The save and activation rules of the `send_email` node. `emailNode.ts` copies the activation rules for a hint on the node card. |
 | `VisualAutomationGoalRules` | The save rules of the goals and the exit conditions of a visual automation. `goalRules.ts` copies them for the browser check. |
 | `ContentVariables`, `DetectsTemplateVariables`, `ReplacesTemplateVariables`, `ReplacesBlockVariables` | The `{{ variable }}` placeholders and the blocks in email content. |
@@ -469,6 +471,15 @@ The report reads the clicks through a join on `contact_mails` with the `client_i
 
 Only emails that are sent after a link gets a name carry the name. Link scanners (for example Microsoft Safe Links) also click, and no bot filter exists yet.
 
+#### The "Link clicked" trigger
+
+A new click on a named link calls `Contact::clickedLink()`. A duplicate SQS message adds no click row, so it starts nothing. The method dispatches `ContactClickedLink` only when the client has a live `link_clicked` automation or a live visual automation. The event waits for the commit of the SES event job. Two queued listeners set the tenant of the contact themselves:
+
+- `RunAutomationsForClickedLink` runs the live simple automations whose condition value is the link name.
+- `EnrollVisualAutomationsForClickedLink` enrolls the contact through the first `link_clicked` trigger, in node order, whose `link_name` matches. The re-entry setting decides if a second click enrolls the contact again.
+
+The visual trigger keeps the name in `data.link_name`, because `data.value` holds a record id for the other node kinds. `VisualAutomationLinkTriggerRules` holds the save rules: the trigger needs a name with a letter or a digit (100 characters at most), and no other node kind can have a `link_name`. The match compares the normalized names, so "Black Friday" matches `black-friday`. A link name is not a record, so no delete guard applies. `LinkNameCatalog` lists the link names in the email content of the client for the forms and the MCP tools. It reads `messages` with `ClientScope` and keeps the result for 60 seconds.
+
 ---
 
 ## Tracking and Custom Domains
@@ -498,14 +509,14 @@ If you add a route that a contact opens from an email, add its path to `Restrict
 
 An **automation** has one condition and a list of actions (`App\Support\AutomationDefinition`):
 
-- Conditions: `contact_added_to_list`, `removed_from_list`, `tag_added`, `removed_tag`, `added_to_sequence`, `sequence_finished`, `attribute_changed`.
+- Conditions: `contact_added_to_list`, `removed_from_list`, `tag_added`, `removed_tag`, `added_to_sequence`, `sequence_finished`, `attribute_changed`, `link_clicked`. A `link_clicked` condition stores the link name in its normalized form in `value`.
 - Actions: `add_tag`, `add_list`, `remove_tag`, `remove_list`, `add_sequence`.
 
 The `RunAutomationsFor*` listeners dispatch `RunAutomationForContactJob` for the automations that match the event. A new automation is paused. An automation can go live only when its target sequences are live.
 
 A **visual automation** stores a workflow graph in `workflow` (JSON). Its nodes are triggers, actions, delays and conditions. The `EnrollVisualAutomationsFor*` listeners enroll contacts. `visual-automations:process` runs each minute and dispatches `ProcessVisualAutomationEnrollmentJob` for each enrollment with due steps. `VisualAutomationEngine` processes each step.
 
-A trigger starts on a list, tag or sequence event. Four more trigger types exist: `attribute_changed` (a custom attribute changed, with an optional `attribute_key`), `contact_subscribed` (a new subscriber), `contact_resubscribed` (an unsubscribed contact subscribed again) and `api` (an API call). A workflow has 1 to 5 triggers. Each trigger is an entry point with its own path. `VisualAutomation::matchingTrigger()` returns the first trigger, in node order, that matches the event. The contact starts only at the steps after that trigger. A contact has at most one active enrollment in each automation, so a second matching trigger does not enroll it again while it is in the automation. The re-entry setting decides if the contact can enter again after it leaves. A `start_automation` action enrolls the contact through the first trigger of the target. `POST /api/v1/visual-automations/{id}/trigger` enrolls one contact, by `contact_id` or exact `email`, through the first `api` trigger of a live automation. If the contact is in the automation, or the re-entry setting stops a new enrollment, the response is 200 with `enrolled: false` and the newest enrollment of the contact.
+A trigger starts on a list, tag or sequence event. Five more trigger types exist: `attribute_changed` (a custom attribute changed, with an optional `attribute_key`), `contact_subscribed` (a new subscriber), `contact_resubscribed` (an unsubscribed contact subscribed again), `api` (an API call) and `link_clicked` (a click on a named link, with a required `link_name`). A workflow has 1 to 5 triggers. Each trigger is an entry point with its own path. `VisualAutomation::matchingTrigger()` returns the first trigger, in node order, that matches the event. The contact starts only at the steps after that trigger. A contact has at most one active enrollment in each automation, so a second matching trigger does not enroll it again while it is in the automation. The re-entry setting decides if the contact can enter again after it leaves. A `start_automation` action enrolls the contact through the first trigger of the target. `POST /api/v1/visual-automations/{id}/trigger` enrolls one contact, by `contact_id` or exact `email`, through the first `api` trigger of a live automation. If the contact is in the automation, or the re-entry setting stops a new enrollment, the response is 200 with `enrolled: false` and the newest enrollment of the contact.
 
 The engine enrolls a contact only in a live automation of the same client, and only when the contact is subscribed. One run processes the pending steps until a delay, a sequence wait, or the end of the workflow stops it. A delay step waits until `wait_until`. An `add_sequence` step waits until the contact finishes the sequence. The `ContactSequenceFinished` listener advances that step at once. As a safety net, the cron polls the step again after `next_check_at`, one hour later plus a random delay of up to 10 minutes. If the node names no sequence, the step advances. If the tag, list, or sequence of an action no longer exists, the engine skips the action and continues the workflow. The engine also limits a delay to one year, because an old workflow can hold a longer delay. Before a worker runs a pending step, it moves the step to `processing` in one UPDATE. Two workers on the same enrollment then cannot run the same step two times. If the step fails, it goes back to `pending`. If a worker dies while a step is in `processing`, the next cron run after 15 minutes sets the step back to `pending`.
 

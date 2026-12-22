@@ -1,0 +1,1 @@
+- A "Link clicked" trigger for simple and visual automations. It starts when a contact clicks a link with a name in an email, for example a link named `black-friday`. In a visual automation, the trigger is one of the 1 to 5 entry points and follows the re-entry setting.

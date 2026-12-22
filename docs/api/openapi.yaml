@@ -6707,6 +6707,7 @@ components:
                           - contact_subscribed
                           - contact_resubscribed
                           - api
+                          - link_clicked
                           - null
                       action_type:
                         type:
@@ -6796,6 +6797,11 @@ components:
                           - string
                           - 'null'
                         maxLength: 50.0
+                      link_name:
+                        type:
+                          - string
+                          - 'null'
+                        maxLength: 100.0
                 required:
                   - id
                   - type
@@ -7188,6 +7194,7 @@ components:
                           - contact_subscribed
                           - contact_resubscribed
                           - api
+                          - link_clicked
                           - null
                       action_type:
                         type:
@@ -7277,6 +7284,11 @@ components:
                           - string
                           - 'null'
                         maxLength: 50.0
+                      link_name:
+                        type:
+                          - string
+                          - 'null'
+                        maxLength: 100.0
                 required:
                   - id
                   - type
