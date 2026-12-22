@@ -1,8 +1,9 @@
 import Image from '@tiptap/extension-image';
-import Link from '@tiptap/extension-link';
 import TextAlign from '@tiptap/extension-text-align';
 import Underline from '@tiptap/extension-underline';
 import StarterKit from '@tiptap/starter-kit';
+
+import { TrackedLink } from '@/components/tiptap/TrackedLink';
 
 /**
  * Email clients ignore classes because a sent email has no stylesheet.
@@ -23,10 +24,11 @@ export const EMAIL_CONTENT_EXTENSIONS = [
         heading: {
             levels: [1, 2, 3],
         },
+        link: false,
     }),
     Underline,
     EmailImage,
-    Link.configure({
+    TrackedLink.configure({
         openOnClick: false,
         HTMLAttributes: {
             style: 'color: #2563eb; text-decoration: underline',

@@ -3,8 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Contact;
+use App\Models\EmailIdentity;
+use App\Models\Newsletter;
 use App\Models\Tag;
 use App\Models\User;
+use App\Services\LinkClickReport;
+use App\Support\Tenant;
 use Database\Seeders\E2eSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -33,6 +37,25 @@ class E2eSeederTest extends TestCase
             ->where('client_id', $user->client_id)
             ->where('email', E2eSeeder::CONTACT_EMAIL)
             ->count());
+    }
+
+    public function test_it_seeds_a_sent_newsletter_with_a_named_link_click_and_a_plain_link_click(): void
+    {
+        $this->seed(E2eSeeder::class);
+
+        $user = User::query()->where('email', E2eSeeder::EMAIL)->sole();
+
+        $links = Tenant::run($user->client_id, function (): array {
+            $newsletter = Newsletter::query()->where('title', E2eSeeder::SENT_NEWSLETTER_TITLE)->sole();
+
+            return app(LinkClickReport::class)->summary($newsletter)['links'];
+        });
+
+        $this->assertEqualsCanonicalizing(
+            ['name:black-friday', 'url:https://example.com/blog'],
+            array_column($links, 'key'),
+        );
+        $this->assertSame(0, EmailIdentity::withoutGlobalScopes()->where('client_id', $user->client_id)->count());
     }
 
     public function test_it_refuses_to_run_in_production(): void

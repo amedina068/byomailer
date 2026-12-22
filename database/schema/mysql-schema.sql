@@ -176,6 +176,9 @@ CREATE TABLE `contact_mail_clicks` (
   `clicked_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `link_name` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `user_agent` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `ip_address` varchar(45) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `contact_mail_clicks_contact_mail_id_foreign` (`contact_mail_id`),
   KEY `contact_mail_clicks_contact_id_foreign` (`contact_id`),
@@ -1163,3 +1166,4 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (114,'2026_11_19_17
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (115,'2026_12_17_000001_add_next_check_at_to_visual_automation_contact_steps_table',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (116,'2026_12_17_100000_add_reentry_to_visual_automations',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (117,'2026_12_17_200000_create_visual_automation_emails_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (118,'2026_12_21_100000_add_link_name_and_client_details_to_contact_mail_clicks_table',1);

@@ -46,7 +46,7 @@ For the visual rules of the dashboard, read [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)
 | **EmailTemplate** | An HTML shell with a `{{ content }}` slot. A message can use a template. |
 | **Block** | A reusable HTML block that a message can insert. |
 | **ContactMail** | One email to one contact. It records the status and the SES event times: sent, delivered, opened, clicked, bounced, complained and unsubscribed. |
-| **ContactMailClick** | One link click in a contact mail. |
+| **ContactMailClick** | One link click in a contact mail. It stores the URL, the link name (when the link has one), the user agent and the IP address. |
 | **TestMail** | A test send of a newsletter or a step to the inbox of a user. |
 | **Automation** | A rule: when a condition occurs, do one or more actions. |
 | **VisualAutomation** | A workflow graph with trigger, action, delay and condition nodes. Each contact in it has a **VisualAutomationEnrollment** and one **VisualAutomationContactStep** for each node. |
@@ -171,7 +171,7 @@ contact_mails
 ├── bounced_at, rejected_at, complained_at, unsubscribed_at
 └── open_ip_address, open_user_agent, open_timezone, open_country, open_city
 
-contact_mail_clicks: id, contact_mail_id (FK), contact_id (FK), link, clicked_at
+contact_mail_clicks: id, contact_mail_id (FK), contact_id (FK), link, link_name, user_agent, ip_address, clicked_at
 test_mails: id, uuid, client_id (FK), user_id (FK), mailable_type, mailable_id, sent_at
 email_logs: id, client_id (FK), provider, operation, recipient, message_id, status, error,
             request_payload, response_payload, sns_payload, logged_at
@@ -291,6 +291,7 @@ An action is a small class with one public method, for example `CreateMailList`,
 | `VisualAutomationEngine` | Enrolls contacts and processes the nodes of a visual automation. |
 | `VisualAutomationActions` | Runs the `webhook`, `set_attribute` and `remove_from_sequence` actions of a visual automation for one contact. |
 | `VisualAutomationEmailSender` | Sends the email of a `send_email` node to one contact, with the sequence send rules and a fixed failure reason. |
+| `LinkClickReport` | Groups the clicks of one newsletter or one sequence step by link. Read [Named links and the link report](#named-links-and-the-link-report). |
 | `VisualAutomationEmailStats` | Counts the sent, delivered, opened, clicked, bounced, unsubscribed and failed contacts of each `send_email` node. |
 | `VisualAutomationConditionEvaluator` | Evaluates the engagement, attribute, segment and random split conditions of a visual automation. |
 | `VisualAutomationStatusService` | Switches visual automations on and off. Before activation, it checks the stored workflow again under a row lock. |
@@ -338,6 +339,7 @@ Laravel finds the listeners in `app/Listeners`. The listeners run the automation
 | `VisualAutomationEmailRules` | The save and activation rules of the `send_email` node. `emailNode.ts` copies the activation rules for a hint on the node card. |
 | `ContentVariables`, `DetectsTemplateVariables`, `ReplacesTemplateVariables`, `ReplacesBlockVariables` | The `{{ variable }}` placeholders and the blocks in email content. |
 | `ContentSlot`, `DefaultTemplateContent` | The `{{ content }}` slot of an email template, and the default template. |
+| `NamedLink` | Reads the `data-bm-link` name of a link, and changes it to an SES link tag at send time. |
 | `HtmlToText`, `Preheader`, `QueryStringJoiner` | The plain-text part, the preview text and the links that follow a placeholder. |
 | `Filters\FilterSchema` | The operators of each audience filter category. |
 | `AudienceUsage`, `TagUsage`, `EmailIdentityUsage` | Find the campaigns and automations that use a list, a topic, a tag or an identity. |
@@ -442,12 +444,28 @@ The job also does these steps:
 
 - A hard bounce or a complaint unsubscribes the contact and adds a `BlacklistedEmail` row.
 - Three soft bounces in a row (`SOFT_BOUNCE_LIMIT`) suppress the contact. A delivery resets the count.
-- A click adds a `ContactMailClick` row and moves `last_engaged_at` forward. An open is not engagement, because Apple Mail Privacy Protection fakes opens.
+- A click adds a `ContactMailClick` row and moves `last_engaged_at` forward. The row keeps the link name from `click.linkTags`, the user agent and the IP address. An open is not engagement, because Apple Mail Privacy Protection fakes opens.
 - An open stores the IP address, the user agent and the location from `GeoIpService`.
 
 The poll command needs `PLATFORM_AWS_ACCESS_KEY_ID`, `PLATFORM_AWS_SECRET_ACCESS_KEY`, `PLATFORM_AWS_REGION` and `SES_EVENTS_SQS_QUEUE_URL` (`config/services.php`, key `sqs_ses_events`).
 
 An older HTTP path also exists. SNS can post to `POST /webhooks/ses` (`SesWebhookController`). The controller accepts a message only one time. AWS must sign the message, it must come from a known topic, and it must be less than 24 hours old. `ses-events:migrate-to-sqs` moves old HTTP subscriptions to SQS.
+
+### Named links and the link report
+
+A link can have a name in the `data-bm-link` attribute, for example `<a href="..." data-bm-link="black-friday">`. The **Link name** field of the editor link dialog sets it. `NamedLink::normalize()` keeps lowercase letters, digits and dashes, and 100 characters at most.
+
+At send time, `NamedLink::toSesTags()` changes the attribute to `ses:tags="bm_link:<name>;"`. It changes only `<a>` tags. Both send paths call it after the UTM pass and after `EmailHtmlCleaner`: `NewsletterMail` (sequence steps, `send_email` steps of visual automations and test emails) and the bulk template of `SesBulkEmailService` (newsletters). SES returns the tag in `click.linkTags` of the Click event, and `ProcessSesEventJob` stores it in `contact_mail_clicks.link_name`.
+
+`LinkClickReport` groups the clicks of one newsletter or one sequence step:
+
+- A named link groups by its name. So a change of the URL or of the UTM parameters does not split the clicks.
+- Any other link groups by its URL without the `utm_*` parameters and without the fragment.
+- Each contact has its own unsubscribe, preferences and opt-in URL. The clicks on one of these pages are in one row.
+
+The report reads the clicks through a join on `contact_mails` with the `client_id`, the `mailable_type` and the `mailable_id`, so `contact_mails_client_mailable_index` bounds the read. It groups the rows in PHP, because MySQL groups a `TEXT` column by a prefix only. The newsletter page and the step contacts page show the report as a deferred prop. A select on a link filters the recipients. The API (`/links` and `/links/contacts` of a newsletter and of a step) and the MCP `link-clicks-tool` give the same data.
+
+Only emails that are sent after a link gets a name carry the name. Link scanners (for example Microsoft Safe Links) also click, and no bot filter exists yet.
 
 ---
 
@@ -559,7 +577,7 @@ The dashboard pages are Inertia pages in `resources/js/pages`. Wayfinder makes t
 
 ### REST API (`routes/api.php`, under `/api/v1`)
 
-Each route takes a Sanctum token (`auth:sanctum`), `EnforceAccessLevel` and the `api` rate limiter (`API_RATE_LIMIT` requests each minute, default 300). The resources are contacts, tags, lists, list contacts, topics, blocks, email identities (read only), email templates (read only), newsletters, email logs, projects, sequences (read, stats, variables, step filters), webhook endpoints and visual automations (create, read, update, delete, status, and the emails of the `send_email` steps).
+Each route takes a Sanctum token (`auth:sanctum`), `EnforceAccessLevel` and the `api` rate limiter (`API_RATE_LIMIT` requests each minute, default 300). The resources are contacts, tags, lists, list contacts, topics, blocks, email identities (read only), email templates (read only), newsletters (with the link report), email logs, projects, sequences (read, stats, variables, step filters, step link report), webhook endpoints and visual automations (create, read, update, delete, status, and the emails of the `send_email` steps).
 
 A request to `/api/<path>` without `v1` gets a 308 redirect to `/api/v1/<path>`. The API and the MCP server always answer errors with JSON. A missing record gets a 404 that names the record, for example "No list with ID 5 exists in this account."
 
