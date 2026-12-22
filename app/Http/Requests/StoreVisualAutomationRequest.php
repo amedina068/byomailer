@@ -56,6 +56,8 @@ class StoreVisualAutomationRequest extends FormRequest
     /**
      * The workflow checks run after the field rules. On an update, the route
      * holds the id of the automation, so a step cannot start its own automation.
+     * The dashboard route names it `visualAutomation`, and the API route
+     * names it `visualAutomationId`.
      *
      * @return list<Closure(Validator): void>
      */
@@ -63,7 +65,7 @@ class StoreVisualAutomationRequest extends FormRequest
     {
         return [function (Validator $validator) use ($workflowValidator): void {
             $user = $this->user();
-            $automationId = $this->route('visualAutomation');
+            $automationId = $this->route('visualAutomation') ?? $this->route('visualAutomationId');
 
             if ($user !== null) {
                 $workflowValidator->validate(

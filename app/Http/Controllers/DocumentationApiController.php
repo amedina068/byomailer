@@ -76,4 +76,9 @@ class DocumentationApiController extends Controller
     {
         return Inertia::render('documentation/api/Webhooks');
     }
+
+    public function visualAutomations(): Response
+    {
+        return Inertia::render('documentation/api/VisualAutomations');
+    }
 }

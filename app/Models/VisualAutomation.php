@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class VisualAutomation extends Model
 {
@@ -47,6 +48,22 @@ class VisualAutomation extends Model
     public function scopeLive(Builder $query): void
     {
         $query->where('status', self::STATUS_LIVE);
+    }
+
+    /**
+     * Add `enrollments_count` (all contacts that entered the automation),
+     * `active_enrollments_count` (the contacts in it now) and the project ids.
+     * With re-entry, a contact can have many enrollments, so the first count
+     * counts distinct contacts.
+     *
+     * @param  Builder<VisualAutomation>  $query
+     */
+    public function scopeWithEnrollmentCounts(Builder $query): void
+    {
+        $query->withCount([
+            'enrollments' => fn (Builder $enrollments) => $enrollments->select(DB::raw('count(distinct contact_id)')),
+            'enrollments as active_enrollments_count' => fn (Builder $enrollments) => $enrollments->where('status', 'active'),
+        ])->with('projects:projects.id');
     }
 
     /**

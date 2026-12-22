@@ -8,6 +8,7 @@ import { listTools } from './listTools';
 import { projectTools } from './projectTools';
 import { segmentTools } from './segmentTools';
 import { tagTools } from './tagTools';
+import { visualAutomationTools } from './visualAutomationTools';
 
 /** Every tool entry on the MCP server documentation page, in page order. */
 const metricsFields: Field[] = [
@@ -2473,6 +2474,7 @@ export const tools: McpTool[] = [
             message: 'Automation #12 activated.',
         },
     },
+    ...visualAutomationTools,
     ...identityTools,
     ...accountProfileTools,
 ];
