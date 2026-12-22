@@ -17,7 +17,8 @@ use Illuminate\Support\Collection;
 /**
  * Finds the items that select contacts by a list or a topic: the filters of
  * newsletters, sequences, sequence steps and segments, and the triggers,
- * conditions and actions of automations. When the list or the topic goes
+ * conditions and actions of automations, and the goals and exit conditions
+ * of visual automations. When the list or the topic goes
  * away, these items select a different audience or fail. Sent newsletters
  * do not count. For a tag, it finds only the automations (ofTag). For a
  * segment, it finds the items that target or read the segment (ofSegment).
@@ -260,8 +261,9 @@ class AudienceUsage
 
     /**
      * Whether one of the automation steps keeps one of the ids. A step is
-     * the condition or an action of an automation, or a trigger, an action
-     * or a condition of a visual automation. Each step has a type and a value.
+     * the condition or an action of an automation, or a trigger, an action,
+     * a condition, a goal or an exit condition of a visual automation. Each
+     * step has a type and a value.
      *
      * @param  array<int, mixed>  $steps
      * @param  array<string, list<int>>  $idsByCategory

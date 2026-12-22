@@ -111,7 +111,7 @@ class DocumentationPostmanController extends Controller
                     'Update Visual Automation',
                     'PATCH',
                     'api/v1/visual-automations/:visualAutomationId',
-                    'Change the name, the workflow, the re-entry setting or the projects of a draft. A field that you do not send keeps its value. A sent workflow replaces the whole stored workflow. A live automation returns 422. Only project_ids can change on a live automation.',
+                    'Change the name, the workflow, the re-entry setting or the projects of a draft. A field that you do not send keeps its value. A sent workflow replaces the whole stored workflow, with its goals and exit conditions. A live automation returns 422. Only project_ids can change on a live automation.',
                     [
                         'name' => 'Welcome flow v2',
                     ]
@@ -188,6 +188,8 @@ class DocumentationPostmanController extends Controller
                 ['id' => 'edge-1', 'source' => 'trigger-1', 'target' => 'delay-1'],
                 ['id' => 'edge-2', 'source' => 'delay-1', 'target' => 'action-1'],
             ],
+            'goals' => [['type' => 'has_tag', 'value' => 2]],
+            'exit_conditions' => [['type' => 'in_list', 'value' => 2]],
         ];
     }
 

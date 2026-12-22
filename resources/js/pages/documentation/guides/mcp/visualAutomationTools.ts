@@ -45,7 +45,7 @@ const definitionArguments: Field[] = [
         name: 'workflow',
         type: 'object',
         description:
-            'The whole workflow graph: "nodes" (id, type, position, data) and "edges" (id, source, target, and sourceHandle "yes" or "no" from a condition). It replaces the stored workflow. view-visual-automation-options lists the node types and their settings.',
+            'The whole workflow graph: "nodes" (id, type, position, data) and "edges" (id, source, target, and sourceHandle "yes" or "no" from a condition). The optional "goals" and "exit_conditions" lists each hold up to 10 rules ({type, value}, with has_tag, in_list, subscribed_to_topic or in_sequence). A contact that meets a rule leaves the automation, and a goal wins over an exit condition. It replaces the stored workflow. view-visual-automation-options lists the node types, the rule types and their settings.',
     },
     {
         name: 'reentry',
@@ -77,6 +77,7 @@ const workflowExample = {
         },
     ],
     edges: [{ id: 'edge-1', source: 'trigger-1', target: 'action-1' }],
+    goals: [{ type: 'has_tag', value: 15 }],
 };
 
 const summaryExample = {
@@ -193,7 +194,7 @@ export const visualAutomationTools: McpTool[] = [
         id: 'tool-view-visual-automation-options',
         name: 'view-visual-automation-options',
         description:
-            'Describe the node types, the trigger, action and condition kinds, the keys of the node "data" object, the graph rules, an example workflow, and the tags, lists, topics, sequences and segments of the account with their ids.',
+            'Describe the node types, the trigger, action and condition kinds, the keys of the node "data" object, the graph rules, the goals and exit conditions, an example workflow, and the tags, lists, topics, sequences and segments of the account with their ids.',
         arguments: [],
         returns: [
             {
@@ -207,6 +208,12 @@ export const visualAutomationTools: McpTool[] = [
                 type: 'object',
                 description:
                     'Each key of the node "data" object with its rules.',
+            },
+            {
+                name: 'goals_and_exit_conditions',
+                type: 'object',
+                description:
+                    'The workflow keys "goals" and "exit_conditions", the limit of rules for each, and each rule type with the record that its value points to.',
             },
             {
                 name: 'graph_rules',

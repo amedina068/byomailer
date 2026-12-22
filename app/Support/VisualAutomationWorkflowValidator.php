@@ -172,6 +172,7 @@ class VisualAutomationWorkflowValidator
             'workflow.edges.*.sourceHandle' => ['nullable', 'string', Rule::in(['yes', 'no'])],
             'workflow.edges.*.targetHandle' => ['nullable', 'string', 'max:255'],
             ...VisualAutomationConditionRules::rules(),
+            ...VisualAutomationGoalRules::rules(),
         ];
     }
 
@@ -186,6 +187,7 @@ class VisualAutomationWorkflowValidator
             'workflow.nodes.*.id.distinct' => 'Each step must have a different id.',
             'workflow.edges.*.id.distinct' => 'Each connection must have a different id.',
             ...VisualAutomationConditionRules::messages(),
+            ...VisualAutomationGoalRules::messages(),
         ];
 
         foreach (self::TYPE_KEYS as $nodeType => $key) {
@@ -214,8 +216,8 @@ class VisualAutomationWorkflowValidator
     }
 
     /**
-     * The kind and the value of each trigger, action and condition, for code
-     * that looks for the records that a workflow uses.
+     * The kind and the value of each trigger, action, condition, goal and
+     * exit condition, for code that looks for the records that a workflow uses.
      *
      * @return list<array{type: string, value: mixed}>
      */
@@ -231,7 +233,7 @@ class VisualAutomationWorkflowValidator
             }
         }
 
-        return $steps;
+        return [...$steps, ...VisualAutomationGoalRules::steps($workflow)];
     }
 
     /**
@@ -256,6 +258,7 @@ class VisualAutomationWorkflowValidator
         VisualAutomationConditionRules::validate($validator, $nodes);
         $this->validateReferences($validator, $nodes, $clientId);
         VisualAutomationEmailRules::validate($validator, $nodes, $clientId, $automationId);
+        VisualAutomationGoalRules::validate($validator, $workflow, $clientId);
     }
 
     /**

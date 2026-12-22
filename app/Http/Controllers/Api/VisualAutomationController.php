@@ -21,7 +21,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-#[Group('Visual automations', 'A visual automation is a workflow graph: 1 to 5 triggers, then actions, delays and yes or no conditions. The re-entry setting decides if a contact can enter it again. A new automation is a draft. A live automation cannot be changed. Pause it first with the status endpoint.', weight: 13)]
+#[Group('Visual automations', 'A visual automation is a workflow graph: 1 to 5 triggers, then actions, delays and yes or no conditions. The optional goals and exit conditions of the workflow end the run of a contact that meets one of them. The re-entry setting decides if a contact can enter it again. A new automation is a draft. A live automation cannot be changed. Pause it first with the status endpoint.', weight: 13)]
 class VisualAutomationController extends Controller
 {
     /**
@@ -82,7 +82,7 @@ class VisualAutomationController extends Controller
      * Update a visual automation.
      *
      * Changes the fields that you send. A sent `workflow` replaces the whole
-     * stored workflow. A sent `reentry` of `never` clears `reentry_wait_days`. A live automation cannot be changed: the response is
+     * stored workflow, with its `goals` and `exit_conditions`. A sent `reentry` of `never` clears `reentry_wait_days`. A live automation cannot be changed: the response is
      * 422. Pause it with the status endpoint first. Only `project_ids` can
      * change on a live automation.
      */

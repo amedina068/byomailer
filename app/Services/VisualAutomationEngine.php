@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\EmailStepOutcome;
+use App\Enums\EnrollmentExitReason;
 use App\Enums\SequenceStatus;
 use App\Models\Contact;
 use App\Models\ContactMail;
@@ -105,6 +106,7 @@ class VisualAutomationEngine
         private readonly VisualAutomationActions $actions,
         private readonly VisualAutomationConditionEvaluator $conditions,
         private readonly VisualAutomationEmailSender $emailSender,
+        private readonly VisualAutomationGoalChecker $goals,
     ) {}
 
     /**
@@ -203,8 +205,10 @@ class VisualAutomationEngine
     }
 
     /**
-     * Get IDs of enrollments that have steps ready to process. The ids come
-     * in chunks, so a large backlog does not fill the memory.
+     * Get IDs of enrollments that have steps ready to process, then the IDs
+     * of the enrollments whose contact meets a goal or an exit condition. An
+     * id can come two times. The ids come in chunks, so a large backlog does
+     * not fill the memory.
      *
      * @return LazyCollection<int, int>
      */
@@ -212,7 +216,8 @@ class VisualAutomationEngine
     {
         return $this->processableEnrollmentIdsQuery()
             ->lazyById(self::ENROLLMENT_ID_CHUNK, 'steps.enrollment_id', 'enrollment_id')
-            ->map(fn (object $row): int => (int) $row->enrollment_id);
+            ->map(fn (object $row): int => (int) $row->enrollment_id)
+            ->concat($this->goals->enrollmentIdsToEnd());
     }
 
     /**
@@ -271,19 +276,35 @@ class VisualAutomationEngine
         $automation = $enrollment->visualAutomation;
         $contact = $enrollment->contact;
 
-        if (! $automation || ! $contact) {
-            return 0;
-        }
-
-        if ($contact->unsubscribed_at) {
-            $this->cancelEnrollment($enrollment);
-
+        if (! $automation || ! $contact || $this->endsNow($enrollment, $automation, $contact)) {
             return 0;
         }
 
         return $this->resumeFinishedDelays($enrollment, $automation)
             + $this->pollSequenceWaits($enrollment, $automation, $contact)
-            + $this->processPendingSteps($enrollment, $contact);
+            + $this->processPendingSteps($enrollment, $automation, $contact);
+    }
+
+    /**
+     * End the enrollment when the contact unsubscribed, met a goal or met an
+     * exit condition. The engine checks before each run and before each
+     * pending step, so an action that reaches a goal stops the next step.
+     */
+    private function endsNow(VisualAutomationEnrollment $enrollment, VisualAutomation $automation, Contact $contact): bool
+    {
+        if ($contact->unsubscribed_at) {
+            $this->cancelEnrollment($enrollment);
+
+            return true;
+        }
+
+        $reason = $this->goals->exitReason($automation, $contact);
+
+        if ($reason !== null) {
+            $this->cancelEnrollment($enrollment, $reason);
+        }
+
+        return $reason !== null;
     }
 
     /**
@@ -353,7 +374,7 @@ class VisualAutomationEngine
      * steps, so repeat until no pending step is left. Each node runs once per
      * enrollment, so MAX_PENDING_PASSES is only a safety limit.
      */
-    private function processPendingSteps(VisualAutomationEnrollment $enrollment, Contact $contact): int
+    private function processPendingSteps(VisualAutomationEnrollment $enrollment, VisualAutomation $automation, Contact $contact): int
     {
         $processed = 0;
 
@@ -368,9 +389,7 @@ class VisualAutomationEngine
 
             foreach ($pendingSteps as $step) {
                 $contact->refresh();
-                if ($contact->unsubscribed_at) {
-                    $this->cancelEnrollment($enrollment);
-
+                if ($this->endsNow($enrollment, $automation, $contact)) {
                     return $processed;
                 }
 
@@ -999,10 +1018,30 @@ class VisualAutomationEngine
     }
 
     /**
-     * Cancel all remaining steps and complete the enrollment.
+     * Complete the enrollment and skip all remaining steps. One UPDATE ends
+     * the enrollment only while it is active, so when two workers end it at
+     * the same time, only the first one sets the end time and the reason.
      */
-    private function cancelEnrollment(VisualAutomationEnrollment $enrollment): void
+    private function cancelEnrollment(VisualAutomationEnrollment $enrollment, ?EnrollmentExitReason $reason = null): void
     {
+        $attributes = [
+            'status' => 'completed',
+            'completed_at' => now(),
+            'active_contact_id' => null,
+            'exit_reason' => $reason,
+        ];
+
+        $ended = VisualAutomationEnrollment::query()
+            ->whereKey($enrollment->id)
+            ->where('status', 'active')
+            ->update([...$attributes, 'exit_reason' => $reason?->value]);
+
+        if ($ended === 0) {
+            $enrollment->setAttribute('status', 'completed')->syncOriginalAttribute('status');
+
+            return;
+        }
+
         $enrollment->steps()
             ->whereIn('status', self::OPEN_STEP_STATUSES)
             ->update([
@@ -1010,9 +1049,6 @@ class VisualAutomationEngine
                 'processed_at' => now(),
             ]);
 
-        $enrollment->update([
-            'status' => 'completed',
-            'completed_at' => now(),
-        ]);
+        $enrollment->forceFill($attributes)->syncOriginal();
     }
 }

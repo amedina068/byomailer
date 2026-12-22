@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\EnrollmentExitReason;
 use App\Http\Controllers\Concerns\ResolvesContactFilter;
 use App\Http\Resources\ContactResource;
 use App\Models\Contact;
@@ -17,13 +18,24 @@ class VisualAutomationContactController extends Controller
 {
     use ResolvesContactFilter;
 
+    /**
+     * The filters and stats of the contacts that left at a goal or at an
+     * exit condition.
+     *
+     * @var array<string, EnrollmentExitReason>
+     */
+    private const EXIT_FILTERS = [
+        'converted' => EnrollmentExitReason::Goal,
+        'exited' => EnrollmentExitReason::ExitCondition,
+    ];
+
     public function index(Request $request, int $visualAutomationId, VisualAutomationEmailStats $emailStats): Response
     {
         $automation = VisualAutomation::query()
             ->withCount('enrollments')
             ->findOrFail($visualAutomationId);
 
-        $filter = $this->resolveFilter($request, ['completed', 'active']);
+        $filter = $this->resolveFilter($request, ['completed', 'active', ...array_keys(self::EXIT_FILTERS)]);
 
         $contacts = $this->contactsQuery($automation, $filter)
             ->addSelect(['enrollment_status' => $this->latestEnrollmentStatus($automation)])
@@ -67,9 +79,10 @@ class VisualAutomationContactController extends Controller
     /**
      * The counts of contacts, not of enrollments. A contact that entered the
      * automation again has several enrollments. Only the newest one can be
-     * active, so a contact with no active enrollment is completed.
+     * active, so a contact with no active enrollment is completed. A
+     * contact that converted in two enrollments counts one time.
      *
-     * @return array{contacts: int, completed: int, active: int}
+     * @return array{contacts: int, completed: int, active: int, converted: int, exited: int}
      */
     private function stats(VisualAutomation $automation): array
     {
@@ -81,6 +94,8 @@ class VisualAutomationContactController extends Controller
             'contacts' => $contacts,
             'completed' => $contacts - $active,
             'active' => $active,
+            'converted' => (clone $enrollments)->where('exit_reason', EnrollmentExitReason::Goal)->distinct()->count('contact_id'),
+            'exited' => (clone $enrollments)->where('exit_reason', EnrollmentExitReason::ExitCondition)->distinct()->count('contact_id'),
         ];
     }
 
@@ -101,6 +116,12 @@ class VisualAutomationContactController extends Controller
                 ->whereDoesntHave('visualAutomationEnrollments', function ($q) use ($scope): void {
                     $scope($q)->where('status', 'active');
                 });
+        }
+
+        if (isset(self::EXIT_FILTERS[$filter])) {
+            return $query->whereHas('visualAutomationEnrollments', function ($q) use ($scope, $filter): void {
+                $scope($q)->where('exit_reason', self::EXIT_FILTERS[$filter]);
+            });
         }
 
         if ($filter === 'active') {
