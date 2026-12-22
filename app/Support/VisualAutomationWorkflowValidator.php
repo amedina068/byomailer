@@ -46,6 +46,7 @@ class VisualAutomationWorkflowValidator
         'tag_added', 'removed_tag',
         'added_to_sequence', 'sequence_finished',
         'attribute_changed', 'contact_subscribed', 'contact_resubscribed', 'api',
+        VisualAutomationLinkTriggerRules::KIND,
     ];
 
     /**
@@ -173,6 +174,7 @@ class VisualAutomationWorkflowValidator
             'workflow.edges.*.targetHandle' => ['nullable', 'string', 'max:255'],
             ...VisualAutomationConditionRules::rules(),
             ...VisualAutomationGoalRules::rules(),
+            ...VisualAutomationLinkTriggerRules::rules(),
         ];
     }
 
@@ -188,6 +190,7 @@ class VisualAutomationWorkflowValidator
             'workflow.edges.*.id.distinct' => 'Each connection must have a different id.',
             ...VisualAutomationConditionRules::messages(),
             ...VisualAutomationGoalRules::messages(),
+            ...VisualAutomationLinkTriggerRules::messages(),
         ];
 
         foreach (self::TYPE_KEYS as $nodeType => $key) {
@@ -256,6 +259,7 @@ class VisualAutomationWorkflowValidator
         $this->validateActionSettings($validator, $nodes, $automationId);
         $this->validateAttributeKeyOwners($validator, $nodes);
         VisualAutomationConditionRules::validate($validator, $nodes);
+        VisualAutomationLinkTriggerRules::validate($validator, $nodes);
         $this->validateReferences($validator, $nodes, $clientId);
         VisualAutomationEmailRules::validate($validator, $nodes, $clientId, $automationId);
         VisualAutomationGoalRules::validate($validator, $workflow, $clientId);

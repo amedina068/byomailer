@@ -8,7 +8,8 @@ export type TriggerType =
     | 'attribute_changed'
     | 'contact_subscribed'
     | 'contact_resubscribed'
-    | 'api';
+    | 'api'
+    | 'link_clicked';
 
 export type ActionType =
     | 'add_tag'
@@ -69,6 +70,7 @@ export const TRIGGER_LABELS: Record<TriggerType, string> = {
     contact_subscribed: 'Contact subscribed',
     contact_resubscribed: 'Contact resubscribed',
     api: 'API call',
+    link_clicked: 'Link clicked',
 };
 
 /** The help text of the trigger types that have no tag, list or sequence. */

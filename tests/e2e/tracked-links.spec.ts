@@ -89,4 +89,78 @@ test.describe('tracked links', () => {
                 .locator('.ProseMirror a[data-bm-link="black-friday"]'),
         ).toHaveText('Shop the sale');
     });
+
+    test('a visual automation starts when a contact clicks a named link', async ({
+        page,
+    }) => {
+        await page.goto('/visual-automations/create');
+        await page
+            .getByLabel('Automation name')
+            .fill(unique('e2e-link-trigger'));
+
+        const trigger = page.locator('.vue-flow__node-trigger');
+        await trigger
+            .getByLabel('When')
+            .selectOption({ label: 'Link clicked' });
+        await expect(trigger.getByText('Enter a link name.')).toBeVisible();
+
+        await page.getByRole('button', { name: 'Save automation' }).click();
+        await expect(
+            trigger.getByText('Enter a link name with a letter or a digit.'),
+        ).toBeVisible();
+        await expect(page).toHaveURL(/\/visual-automations\/create$/);
+
+        // The seeded newsletter names its link "black-friday".
+        const input = trigger.getByLabel('Link name');
+        await expect(
+            trigger.locator('datalist option[value="black-friday"]'),
+        ).toHaveCount(1);
+        await input.fill('Black Friday');
+        await expect(
+            trigger.getByText('Matches links named black-friday'),
+        ).toBeVisible();
+
+        await page.getByRole('button', { name: 'Save automation' }).click();
+        await expect(page).toHaveURL(/\/visual-automations\/\d+$/);
+        await page.reload();
+
+        const saved = await page.evaluate(() => {
+            const script = document.querySelector('script[data-page]');
+            const nodes: Array<{
+                type: string;
+                data: Record<string, unknown>;
+            }> = JSON.parse(script!.textContent!).props.automation.workflow
+                .nodes;
+
+            return nodes.find((node) => node.type === 'trigger')!.data;
+        });
+        expect(saved).toMatchObject({
+            trigger_type: 'link_clicked',
+            link_name: 'Black Friday',
+        });
+        await expect(
+            page.locator('.vue-flow__node-trigger').getByLabel('Link name'),
+        ).toHaveValue('Black Friday');
+    });
+
+    test('a simple automation runs when a contact clicks a named link', async ({
+        page,
+    }) => {
+        const name = unique('e2e-link-automation');
+
+        await page.goto('/automations/create');
+        await page.getByLabel('Name').fill(name);
+        await page
+            .getByLabel('Condition', { exact: true })
+            .selectOption({ label: 'Link clicked' });
+        await page.getByLabel('Link name').fill('Black Friday');
+        await expect(
+            page.getByText('Matches links named black-friday'),
+        ).toBeVisible();
+        await page.getByRole('button', { name: 'Save automation' }).click();
+
+        await expect(page).toHaveURL(/\/automations$/);
+        await expect(page.getByText(name)).toBeVisible();
+        await expect(page.getByText(/black-friday/).first()).toBeVisible();
+    });
 });

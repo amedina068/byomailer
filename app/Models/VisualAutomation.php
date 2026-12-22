@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToClient;
 use App\Models\Concerns\HasProjects;
+use App\Support\VisualAutomationLinkTriggerRules;
 use Database\Factories\VisualAutomationFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -82,9 +83,10 @@ class VisualAutomation extends Model
      * this event. A contact enters the workflow through this trigger.
      *
      * The values are the ids of the tags, lists or sequences of the event,
-     * or the keys of the changed attributes. A trigger with no value or no
-     * attribute key matches each one. The subscribe, resubscribe and API
-     * triggers have no value.
+     * the keys of the changed attributes, or the name of the clicked link. A
+     * trigger with no value or no attribute key matches each one. A link
+     * trigger matches only its own link name. The subscribe, resubscribe and
+     * API triggers have no value.
      *
      * @param  array<int, int|string>  $values
      * @return array<string, mixed>|null
@@ -112,6 +114,12 @@ class VisualAutomation extends Model
 
         if (in_array($triggerType, self::TRIGGERS_WITHOUT_VALUE, true)) {
             return true;
+        }
+
+        if ($triggerType === VisualAutomationLinkTriggerRules::KIND) {
+            $name = VisualAutomationLinkTriggerRules::normalizedName(['data' => $data]);
+
+            return $name !== null && in_array($name, $values, true);
         }
 
         if ($triggerType === 'attribute_changed') {

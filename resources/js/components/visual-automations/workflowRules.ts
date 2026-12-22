@@ -10,6 +10,7 @@ import {
     conditionValueIsOptional,
 } from './conditionRules';
 import { isGoalRuleKey } from './goalRules';
+import { linkTriggerErrors } from './linkTrigger';
 import type { Workflow } from './workflowGraph';
 
 export type DelayUnit = 'minutes' | 'hours' | 'days';
@@ -70,6 +71,14 @@ export function clientWorkflowErrors(
         if (needsValue(node.type, data) && data.value == null) {
             errors[`workflow.nodes.${index}.data.value`] =
                 'Select a target for this step.';
+        }
+
+        if (node.type === 'trigger') {
+            for (const [field, message] of Object.entries(
+                linkTriggerErrors(data),
+            )) {
+                errors[`workflow.nodes.${index}.data.${field}`] = message;
+            }
         }
 
         if (node.type === 'action') {
