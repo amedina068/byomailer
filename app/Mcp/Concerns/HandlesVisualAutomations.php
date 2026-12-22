@@ -5,12 +5,14 @@ namespace App\Mcp\Concerns;
 use App\Models\User;
 use App\Models\VisualAutomation;
 use App\Services\VisualAutomationStatusService;
+use App\Support\VisualAutomationGoalRules;
 use App\Support\VisualAutomationReentry;
 use App\Support\VisualAutomationWorkflowCatalog;
 use App\Support\VisualAutomationWorkflowValidator;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\JsonSchema\Types\ArrayType;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -136,6 +138,17 @@ trait HandlesVisualAutomations
     }
 
     /**
+     * A list of goals or exit conditions. Each rule is a membership check.
+     */
+    private function visualAutomationRuleSchema(JsonSchema $schema): ArrayType
+    {
+        return $schema->array()->max(VisualAutomationGoalRules::MAX_RULES)->items($schema->object([
+            'type' => $schema->string()->enum(VisualAutomationWorkflowCatalog::ruleTypes())->required(),
+            'value' => $schema->integer()->description('The id of the tag, list, topic or sequence.')->required(),
+        ]));
+    }
+
+    /**
      * @return array<string, mixed>
      */
     protected function visualAutomationDefinitionSchema(JsonSchema $schema): array
@@ -165,6 +178,10 @@ trait HandlesVisualAutomations
                             ->description('Only for a connection that starts at a condition: the "yes" or the "no" branch.'),
                     ]))
                     ->description('The connections between the steps. Send an empty array for a workflow with only a trigger.'),
+                'goals' => $this->visualAutomationRuleSchema($schema)
+                    ->description('Optional, up to '.VisualAutomationGoalRules::MAX_RULES.'. A contact that meets one goal leaves the automation as converted, also from a delay or a sequence wait.'),
+                'exit_conditions' => $this->visualAutomationRuleSchema($schema)
+                    ->description('Optional, up to '.VisualAutomationGoalRules::MAX_RULES.'. A contact that meets one exit condition leaves the automation. If a contact meets a goal and an exit condition, the goal wins.'),
             ])->description('The whole workflow graph. It replaces the stored workflow. Call view-visual-automation-options for the node types, their settings and the record ids.'),
             'reentry' => $schema->string()->enum(VisualAutomationReentry::MODES)
                 ->description('Can a contact enter the automation again? "never" (the default): one time only. "after_exit": again after the earlier run ends. If you do not send it, the stored setting stays.'),

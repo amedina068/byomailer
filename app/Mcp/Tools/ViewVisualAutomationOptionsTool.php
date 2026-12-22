@@ -7,6 +7,7 @@ use App\Models\Segment;
 use App\Models\Sequence;
 use App\Models\Tag;
 use App\Models\Topic;
+use App\Support\VisualAutomationGoalRules;
 use App\Support\VisualAutomationNodeSummary;
 use App\Support\VisualAutomationWorkflowCatalog;
 use App\Support\VisualAutomationWorkflowValidator;
@@ -19,7 +20,7 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('Describe the building blocks of a visual automation workflow for the authenticated account: the node types, the trigger, action and condition kinds with the record that each "value" points to, every key of the node "data" object with its rules, the graph rules, an example workflow, and the tags, lists, topics, sequences and segments of the account with their ids. Call it before create-visual-automation and update-visual-automation.')]
+#[Description('Describe the building blocks of a visual automation workflow for the authenticated account: the node types, the trigger, action and condition kinds with the record that each "value" points to, every key of the node "data" object with its rules, the graph rules, the goals and exit conditions, an example workflow, and the tags, lists, topics, sequences and segments of the account with their ids. Call it before create-visual-automation and update-visual-automation.')]
 class ViewVisualAutomationOptionsTool extends Tool
 {
     protected string $name = 'view-visual-automation-options';
@@ -39,6 +40,7 @@ class ViewVisualAutomationOptionsTool extends Tool
         'A draft can be saved with draft sequences. To go live, each trigger needs a next step, and each "add_sequence" sequence must be live.',
         'A send_email action sends one email to the contact. Write the email with save-visual-automation-email and the node id of the step, then put the returned id in "value". The email must belong to the same automation and step. To go live, it needs a subject, content and a verified sender.',
         'The "reentry" setting of the automation (not of a step) decides if a contact can enter again: "never" (the default) or "after_exit", with "reentry_wait_days" from 0 to 365.',
+        'The optional "goals" and "exit_conditions" lists of the workflow (not of a step) end the run of a contact. The engine checks them before each step and each minute, also during a delay. A contact that meets a goal leaves as converted. A goal wins over an exit condition. Re-entry then applies as after any other end.',
     ];
 
     public function handle(Request $request): Response|ResponseFactory
@@ -52,6 +54,7 @@ class ViewVisualAutomationOptionsTool extends Tool
                 'max_delay' => VisualAutomationWorkflowValidator::MAX_DELAY,
             ],
             'graph_rules' => self::GRAPH_RULES,
+            'goals_and_exit_conditions' => $this->goalOptions(),
             'example_workflow' => $this->exampleWorkflow(),
             'available' => $this->availableRecords(),
         ]);
@@ -82,6 +85,28 @@ class ViewVisualAutomationOptionsTool extends Tool
             'type' => $type,
             'kind_field' => VisualAutomationWorkflowCatalog::kindKey($type),
             'kinds' => $kinds,
+        ];
+    }
+
+    /**
+     * The keys, the limit and the rule types of the goals and the exit conditions.
+     *
+     * @return array{keys: list<string>, max_rules: int, types: list<array{type: string, description: string, value: string}>, example: array<string, list<array{type: string, value: int}>>}
+     */
+    private function goalOptions(): array
+    {
+        return [
+            'keys' => VisualAutomationGoalRules::KEYS,
+            'max_rules' => VisualAutomationGoalRules::MAX_RULES,
+            'types' => array_map(fn (string $type): array => [
+                'type' => $type,
+                'description' => VisualAutomationNodeSummary::kindDescription($type),
+                'value' => 'Required '.VisualAutomationWorkflowCatalog::recordOf($type).' id.',
+            ], VisualAutomationWorkflowCatalog::ruleTypes()),
+            'example' => [
+                'goals' => [['type' => 'has_tag', 'value' => 12]],
+                'exit_conditions' => [['type' => 'in_list', 'value' => 3]],
+            ],
         ];
     }
 

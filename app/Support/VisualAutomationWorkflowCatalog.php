@@ -69,6 +69,16 @@ class VisualAutomationWorkflowCatalog
     }
 
     /**
+     * The types of a goal or an exit condition, for example "has_tag".
+     *
+     * @return list<string>
+     */
+    public static function ruleTypes(): array
+    {
+        return self::allowedValues(VisualAutomationWorkflowValidator::rules()['workflow.goals.*.type'] ?? []) ?? [];
+    }
+
+    /**
      * Each key of the node `data` object, with its save rules and the values
      * that it accepts when the rules limit them.
      *
