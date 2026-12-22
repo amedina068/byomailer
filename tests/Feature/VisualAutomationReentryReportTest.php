@@ -75,6 +75,35 @@ class VisualAutomationReentryReportTest extends TestCase
                 ->where('stats.completed', 1));
     }
 
+    public function test_the_dashboard_pages_count_contacts_not_enrollments(): void
+    {
+        $this->actingAs($this->user)->get(route('visual-automations.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('automations', 1)
+                ->where('automations.0.enrollments_count', 2));
+        $this->actingAs($this->user)->get(route('visual-automations.show', $this->automation))
+            ->assertInertia(fn (Assert $page) => $page->where('automation.enrollments_count', 2));
+        $this->actingAs($this->user)->get(route('visual-automations.contacts.index', $this->automation))
+            ->assertInertia(fn (Assert $page) => $page->where('automation.enrollments_count', 2));
+    }
+
+    public function test_the_dashboard_count_reads_only_the_automations_of_the_client(): void
+    {
+        $stranger = User::factory()->create();
+        $foreign = VisualAutomation::factory()->for($stranger)->create();
+        VisualAutomationEnrollment::factory()->for($foreign)->count(3)->create();
+
+        $this->actingAs($this->user)->get(route('visual-automations.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('automations', 1)
+                ->where('automations.0.id', $this->automation->id)
+                ->where('automations.0.enrollments_count', 2));
+        $this->actingAs($stranger)->get(route('visual-automations.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('automations', 1)
+                ->where('automations.0.enrollments_count', 3));
+    }
+
     public function test_the_completed_filter_uses_the_newest_enrollment(): void
     {
         $this->actingAs($this->user)->get(route('visual-automations.contacts.index', [$this->automation, 'filter' => 'completed']))
