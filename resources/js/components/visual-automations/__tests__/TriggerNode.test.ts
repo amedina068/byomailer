@@ -2,6 +2,10 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { defineComponent } from 'vue';
 
+vi.mock('@inertiajs/vue3', () => ({
+    usePage: () => ({ props: { linkNames: ['black-friday', 'hero-cta'] } }),
+}));
+
 vi.mock('@vue-flow/core', () => ({
     Handle: defineComponent({ name: 'Handle', template: '<span />' }),
     Position: { Bottom: 'bottom' },
@@ -18,7 +22,6 @@ const mountNode = (data: Record<string, unknown>) => {
         lists: [{ id: 1, name: 'Newsletter' }],
         tags: [],
         sequences: [],
-        linkNames: ['black-friday', 'hero-cta'],
         isEditable: true,
         nodeContactsUrl: null,
         updateNodeData,

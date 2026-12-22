@@ -4,6 +4,7 @@ import { computed, inject } from 'vue';
 import LinkNameInput from '@/components/links/LinkNameInput.vue';
 
 import { builderKey } from '../builderContext';
+import { useLinkNames } from '../linkTrigger';
 import { TRIGGER_HELP, type TriggerType } from '../types';
 
 /**
@@ -35,6 +36,8 @@ const setAttributeKey = (event: Event) => {
         attribute_key: raw === '' ? null : raw,
     });
 };
+
+const linkNames = useLinkNames();
 
 const setLinkName = (value: string) =>
     builder.updateNodeData(props.nodeId, { link_name: value });
@@ -87,7 +90,7 @@ const help = computed(() => TRIGGER_HELP[props.type] ?? null);
         <LinkNameInput
             :id="`trigger-link-name-${nodeId}`"
             :model-value="linkName ?? ''"
-            :link-names="builder.linkNames ?? []"
+            :link-names="linkNames"
             :disabled="!builder.isEditable"
             hint="Name a link in the link settings of the email editor."
             class="nodrag w-full min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-sm"

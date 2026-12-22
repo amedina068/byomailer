@@ -105,7 +105,6 @@ const props = defineProps<{
     webhookSecret?: string | null;
     segments?: SelectOption[];
     attributes?: string[];
-    linkNames?: string[];
     nodeStepCounts?: Record<string, number>;
     emails?: Record<string, AutomationEmail>;
     emailIdentities?: EmailIdentityOption[];
@@ -426,9 +425,6 @@ provide<BuilderContext>(builderKey, {
     },
     get attributes() {
         return props.attributes ?? [];
-    },
-    get linkNames() {
-        return props.linkNames ?? [];
     },
     get triggerCount() {
         return entryPointCount.value;
