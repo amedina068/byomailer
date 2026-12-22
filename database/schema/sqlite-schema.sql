@@ -257,6 +257,7 @@ CREATE TABLE IF NOT EXISTS "visual_automation_enrollments"(
   "updated_at" datetime,
   "active_contact_id" integer,
   "exit_reason" varchar,
+  "start_depth" integer not null default '0',
   foreign key("visual_automation_id") references "visual_automations"("id") on delete cascade,
   foreign key("contact_id") references "contacts"("id") on delete cascade
 );
@@ -1047,4 +1048,5 @@ INSERT INTO migrations VALUES(116,'2026_12_17_100000_add_reentry_to_visual_autom
 INSERT INTO migrations VALUES(117,'2026_12_17_200000_create_visual_automation_emails_table',1);
 INSERT INTO migrations VALUES(118,'2026_12_21_100000_add_link_name_and_client_details_to_contact_mail_clicks_table',1);
 INSERT INTO migrations VALUES(119,'2026_12_22_042959_add_exit_reason_to_visual_automation_enrollments_table',1);
+INSERT INTO migrations VALUES(120,'2026_12_22_120000_add_start_depth_to_visual_automation_enrollments_table',1);
 COMMIT;
