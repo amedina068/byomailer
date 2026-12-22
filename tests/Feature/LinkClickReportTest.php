@@ -107,6 +107,33 @@ class LinkClickReportTest extends TestCase
         $this->assertSame([$ben->id], $byName->pluck('id')->all());
     }
 
+    public function test_summary_puts_the_clicks_on_the_unsubscribe_links_of_all_contacts_in_one_row(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $newsletter = Newsletter::factory()->for($user)->create();
+        $ana = $this->mailFor($user, $newsletter);
+        $ben = $this->mailFor($user, $newsletter);
+        $this->click($ana, 'https://links.example.com/unsubscribe/'.$ana->uuid);
+        $this->click($ben, 'https://links.example.com/unsubscribe/'.$ben->uuid);
+        $this->click($ben, 'https://app.example.com/preferences/'.$ben->uuid.'?expires=1&signature=abc');
+
+        $report = app(LinkClickReport::class);
+        $links = collect($report->summary($newsletter)['links'])->keyBy('key');
+
+        $this->assertSame(['url:https://links.example.com/unsubscribe', 'url:https://app.example.com/preferences'], $links->keys()->all());
+        $this->assertSame(2, $links['url:https://links.example.com/unsubscribe']['unique_contacts']);
+
+        $clickers = $report->clickers($newsletter, 'url:https://links.example.com/unsubscribe')->get();
+        $this->assertSame([$ana->id, $ben->id], $clickers->pluck('id')->all());
+    }
+
+    public function test_normalize_url_keeps_a_page_of_the_same_name_with_no_uuid(): void
+    {
+        $this->assertSame('https://example.com/unsubscribe/newsletter', LinkClickReport::normalizeUrl('https://example.com/unsubscribe/newsletter'));
+        $this->assertSame('https://example.com/opt-in', LinkClickReport::normalizeUrl('https://example.com/opt-in/0b5f9e1c-6a8f-4f53-9a43-3c1f3d9a2b11'));
+    }
+
     public function test_is_valid_key_accepts_only_name_and_url_keys(): void
     {
         $this->assertTrue(LinkClickReport::isValidKey('name:sale'));

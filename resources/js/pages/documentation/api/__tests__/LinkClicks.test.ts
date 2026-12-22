@@ -15,7 +15,9 @@ import LinkClicks from '../LinkClicks.vue';
 
 describe('Link clicks API reference', () => {
     const text = (): string =>
-        mount(LinkClicks, { global: { stubs: { CodeBlock: true } } }).text();
+        mount(LinkClicks, {
+            global: { stubs: { CodeBlock: true, TabbedCodeBlock: true } },
+        }).text();
 
     it('renders the link report endpoints of newsletters and steps', () => {
         expect(text()).toContain('/api/v1/newsletters/{newsletterId}/links');

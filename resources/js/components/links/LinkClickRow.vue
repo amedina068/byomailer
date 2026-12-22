@@ -17,7 +17,12 @@ const primaryLabel = computed(
     () => props.item.name ?? props.item.url ?? 'Unknown link',
 );
 
-const secondaryUrl = computed(() => (props.item.name ? props.item.url : null));
+/** Only a web URL becomes a link. Any other scheme stays out of the href. */
+const secondaryUrl = computed(() =>
+    props.item.name && /^https?:\/\//i.test(props.item.url ?? '')
+        ? props.item.url
+        : null,
+);
 
 const formatRate = (rate: number | null): string =>
     rate === null ? '—' : `${rate}%`;

@@ -91,6 +91,24 @@ describe('LinkClicksPanel', () => {
         expect(unnamed[3].text()).toBe('—');
     });
 
+    it('does not make a link of a URL that is not a web URL', () => {
+        const wrapper = mountPanel({
+            delivered: 1,
+            links: [
+                {
+                    key: 'name:odd',
+                    name: 'odd',
+                    url: 'javascript:alert(1)',
+                    unique_contacts: 1,
+                    total_clicks: 1,
+                    click_rate: 100,
+                },
+            ],
+        });
+
+        expect(wrapper.find('tbody a').exists()).toBe(false);
+    });
+
     it('emits the link key when a row is selected', async () => {
         const wrapper = mountPanel(summary);
 

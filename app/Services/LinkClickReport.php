@@ -17,8 +17,8 @@ use Illuminate\Database\Eloquent\Builder;
  * not split one destination into many rows. Each group has a key:
  * `name:<link name>` or `url:<normalized url>`.
  *
- * The clicks table has no `client_id`. Each query reads clicks through the
- * contact mails of the mailable, and `ClientScope` bounds those to the client.
+ * The clicks table has no `client_id`. Each query reads clicks through a join
+ * on the contact mails of the mailable, with the `client_id` of the mailable.
  */
 class LinkClickReport
 {
@@ -27,15 +27,20 @@ class LinkClickReport
     private const URL_PREFIX = 'url:';
 
     /**
+     * The contact pages of `ContactMail`: one path segment, then the uuid of
+     * the contact mail. `RestrictHostToLinkRoutes` serves the same pages.
+     */
+    private const CONTACT_PAGE_PATH = '#^/(unsubscribe|one-click-unsubscribe|resubscribe|preferences|opt-in)/[0-9a-f-]{36}/?$#i';
+
+    /**
      * @return array{delivered: int, links: list<array{key: string, name: ?string, url: ?string, unique_contacts: int, total_clicks: int, click_rate: ?float}>}
      */
     public function summary(Newsletter|SequenceStep $mailable): array
     {
         $groups = [];
 
-        $clicks = ContactMailClick::query()
-            ->whereIn('contact_mail_id', $mailable->contactMails()->select('id'))
-            ->select(['link_name', 'link', 'contact_id'])
+        $clicks = $this->clicksOf($mailable)
+            ->select(['contact_mail_clicks.link_name', 'contact_mail_clicks.link', 'contact_mail_clicks.contact_id'])
             ->toBase()
             ->cursor();
 
@@ -122,16 +127,33 @@ class LinkClickReport
 
         $url = substr($key, strlen(self::URL_PREFIX));
 
-        $links = ContactMailClick::query()
-            ->whereIn('contact_mail_id', $mailable->contactMails()->select('id'))
-            ->whereNull('link_name')
-            ->pluck('link')
-            ->unique()
+        $links = $this->clicksOf($mailable)
+            ->whereNull('contact_mail_clicks.link_name')
+            ->distinct()
+            ->pluck('contact_mail_clicks.link')
             ->filter(fn (?string $link): bool => self::normalizeUrl($link) === $url)
             ->values()
             ->all();
 
         return fn (Builder $clicks) => $clicks->whereNull('link_name')->whereIn('link', $links);
+    }
+
+    /**
+     * The clicks of the contact mails of one mailable. The join filters on
+     * `client_id`, `mailable_type` and `mailable_id` of `contact_mails`, so
+     * the `contact_mails_client_mailable_index` bounds the read to one
+     * mailable of one client, also with no tenant set. A step has no
+     * `client_id`, so a step uses the client of its sequence.
+     *
+     * @return Builder<ContactMailClick>
+     */
+    private function clicksOf(Newsletter|SequenceStep $mailable): Builder
+    {
+        return ContactMailClick::query()
+            ->join('contact_mails', 'contact_mails.id', '=', 'contact_mail_clicks.contact_mail_id')
+            ->where('contact_mails.client_id', $mailable instanceof SequenceStep ? $mailable->sequence?->client_id : $mailable->client_id)
+            ->where('contact_mails.mailable_type', $mailable->getMorphClass())
+            ->where('contact_mails.mailable_id', $mailable->getKey());
     }
 
     public static function isValidKey(mixed $key): bool
@@ -145,6 +167,9 @@ class LinkClickReport
     /**
      * Remove the `utm_*` parameters and the fragment, and lowercase the scheme
      * and the host. The other query parameters keep their order.
+     *
+     * Each contact gets its own unsubscribe, preferences and opt-in URL. These
+     * links keep only the page path, so all their clicks are in one row.
      */
     public static function normalizeUrl(?string $url): ?string
     {
@@ -158,13 +183,19 @@ class LinkClickReport
             return trim($url);
         }
 
+        $base = strtolower($parts['scheme'] ?? 'https').'://'
+            .strtolower($parts['host'])
+            .(isset($parts['port']) ? ':'.$parts['port'] : '');
+
+        if (preg_match(self::CONTACT_PAGE_PATH, $parts['path'] ?? '', $page) === 1) {
+            return $base.'/'.strtolower($page[1]);
+        }
+
         $query = collect(explode('&', $parts['query'] ?? ''))
             ->filter(fn (string $pair): bool => $pair !== '' && ! str_starts_with(strtolower($pair), 'utm_'))
             ->implode('&');
 
-        return strtolower($parts['scheme'] ?? 'https').'://'
-            .strtolower($parts['host'])
-            .(isset($parts['port']) ? ':'.$parts['port'] : '')
+        return $base
             .($parts['path'] ?? '')
             .($query !== '' ? '?'.$query : '');
     }
