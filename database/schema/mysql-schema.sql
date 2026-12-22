@@ -959,6 +959,7 @@ CREATE TABLE `visual_automation_enrollments` (
   `completed_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `exit_reason` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `va_enrollments_automation_active_contact_unique` (`visual_automation_id`,`active_contact_id`),
   KEY `visual_automation_enrollments_contact_id_foreign` (`contact_id`),
@@ -1167,3 +1168,4 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (115,'2026_12_17_00
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (116,'2026_12_17_100000_add_reentry_to_visual_automations',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (117,'2026_12_17_200000_create_visual_automation_emails_table',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (118,'2026_12_21_100000_add_link_name_and_client_details_to_contact_mail_clicks_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (119,'2026_12_22_042959_add_exit_reason_to_visual_automation_enrollments_table',1);

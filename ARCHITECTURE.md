@@ -184,7 +184,7 @@ The `mailable` of a contact mail is a `Newsletter`, a `SequenceStep`, a `MailLis
 ```
 automations: id, client_id (FK), user_id (FK), name, type, condition (JSON), actions (JSON), is_live
 visual_automations: id, client_id (FK), user_id (FK), name, status, workflow (JSON), reentry, reentry_wait_days
-visual_automation_enrollments: id, visual_automation_id (FK), contact_id (FK), active_contact_id, status, enrolled_at, completed_at
+visual_automation_enrollments: id, visual_automation_id (FK), contact_id (FK), active_contact_id, status, enrolled_at, completed_at, exit_reason
 visual_automation_contact_steps: id, enrollment_id (FK), node_id, status, wait_until, next_check_at, processed_at
 visual_automation_emails: id, client_id (FK), visual_automation_id (FK), node_id (unique for each automation)
 ```
@@ -294,6 +294,7 @@ An action is a small class with one public method, for example `CreateMailList`,
 | `LinkClickReport` | Groups the clicks of one newsletter or one sequence step by link. Read [Named links and the link report](#named-links-and-the-link-report). |
 | `VisualAutomationEmailStats` | Counts the sent, delivered, opened, clicked, bounced, unsubscribed and failed contacts of each `send_email` node. |
 | `VisualAutomationConditionEvaluator` | Evaluates the engagement, attribute, segment and random split conditions of a visual automation. |
+| `VisualAutomationGoalChecker` | Checks the goals and the exit conditions of a visual automation for one contact, and finds the active enrollments whose contact meets one. |
 | `VisualAutomationStatusService` | Switches visual automations on and off. Before activation, it checks the stored workflow again under a row lock. |
 | `ContactFilterService`, `FilterPreparationService` | Apply the stored audience filters to a contact query. An unknown filter value matches no contact. |
 | `EmailIdentityProvisioningService` | Creates the SES domain identity, the MAIL FROM domain, the configuration set and the tenant link. Refreshes the status and changes the tracking flags. |
@@ -337,6 +338,7 @@ Laravel finds the listeners in `app/Listeners`. The listeners run the automation
 | `VisualAutomationWorkflowValidator` | The graph, value and record rules of a visual automation workflow. The save request and the activation share it. |
 | `VisualAutomationConditionRules` | The field rules of the engagement, attribute and random split conditions. `conditionRules.ts` copies them for the browser check. |
 | `VisualAutomationEmailRules` | The save and activation rules of the `send_email` node. `emailNode.ts` copies the activation rules for a hint on the node card. |
+| `VisualAutomationGoalRules` | The save rules of the goals and the exit conditions of a visual automation. `goalRules.ts` copies them for the browser check. |
 | `ContentVariables`, `DetectsTemplateVariables`, `ReplacesTemplateVariables`, `ReplacesBlockVariables` | The `{{ variable }}` placeholders and the blocks in email content. |
 | `ContentSlot`, `DefaultTemplateContent` | The `{{ content }}` slot of an email template, and the default template. |
 | `NamedLink` | Reads the `data-bm-link` name of a link, and changes it to an SES link tag at send time. |
@@ -547,7 +549,11 @@ A condition sends each contact to its `yes` or its `no` branch. The membership c
 
 The re-entry setting of a visual automation controls if a contact can enter it again. `VisualAutomationReentry` holds the rules and the check. `reentry` is `never` (the default) or `after_exit`. With `never`, any earlier enrollment of the contact stops a new enrollment. With `after_exit`, only an active enrollment stops it. `reentry_wait_days` (0 to 365, or null for 0) is the minimum number of days since the newest `completed_at` of the contact. A save of `never` clears the wait.
 
-A contact has at most one active enrollment in an automation. `active_contact_id` holds the contact id while the enrollment is active, and is NULL after it ends. The unique index on `(visual_automation_id, active_contact_id)` refuses a second active enrollment, also when two workers enroll at the same time. A `saving` hook on `VisualAutomationEnrollment` sets the column from `status`, so each end path clears it: completion, cancel and the unsubscribe action. Ended enrollments stay as history, and each enrollment has its own steps. The contacts page shows each contact one time with the status of its newest enrollment, and its counts are counts of contacts.
+A contact has at most one active enrollment in an automation. `active_contact_id` holds the contact id while the enrollment is active, and is NULL after it ends. The unique index on `(visual_automation_id, active_contact_id)` refuses a second active enrollment, also when two workers enroll at the same time. A `saving` hook on `VisualAutomationEnrollment` sets the column from `status`, so each end path clears it: completion, cancel and the unsubscribe action. The cancel path ends the enrollment with one conditional UPDATE (`status = 'active'`) that also clears the column. When two workers end the same enrollment, only the first one sets `completed_at` and `exit_reason`. Ended enrollments stay as history, and each enrollment has its own steps. The contacts page shows each contact one time with the status of its newest enrollment, and its counts are counts of contacts.
+
+A visual automation can have goals and exit conditions in `workflow.goals` and `workflow.exit_conditions`. Each list holds up to 10 rules. A rule has a `type` (`has_tag`, `in_list`, `subscribed_to_topic` or `in_sequence`) and a `value` (the record id). `VisualAutomationGoalRules` holds the save rules, and the validator adds them to the workflow rules. So the dashboard, the REST API, the MCP tools and the activation check use the same rules. Each record must belong to the client. `VisualAutomationWorkflowValidator::steps()` returns the rules with the nodes, so `AudienceUsage` refuses the delete of a tag, a list or a topic that a rule uses.
+
+`VisualAutomationGoalChecker` runs the check. Each rule is an EXISTS lookup on the pivot table of the contact (`contact_tag`, `contact_list`, `contact_topic` with no `unsubscribed_at`, or `contact_sequence`). The engine checks the rules before each run of an enrollment and before each pending step, after the unsubscribe check. So an action that reaches a goal stops the next step, and a contact that already meets a rule when it enters leaves before the first step. A contact in a delay or in a sequence wait has no due step. So `findProcessableEnrollmentIds()` also returns the active enrollments of live automations whose contact meets a rule, and the cron dispatches them. A goal wins over an exit condition. The engine ends the enrollment like an unsubscribe: it skips the open steps (pending, processing and waiting) and sets `exit_reason` to `goal` or `exit_condition`. Other ends leave `exit_reason` NULL. The re-entry setting then applies as after any other end. A rule with an unknown type or no id never matches. The contacts page counts and filters the contacts that converted (a goal) and that exited (an exit condition). Each count is a count of contacts.
 
 ---
 

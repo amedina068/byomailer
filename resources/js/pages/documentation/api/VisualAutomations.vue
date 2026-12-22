@@ -38,7 +38,8 @@ const automationFields: Field[] = [
     {
         name: 'workflow',
         type: 'object',
-        description: 'The workflow graph: "nodes" and "edges".',
+        description:
+            'The workflow graph: "nodes" and "edges", and the optional "goals" and "exit_conditions".',
     },
     ...reentryFields,
     {
@@ -87,6 +88,18 @@ const workflowField: Field = {
             description:
                 'The connections. Each connection has an "id", a "source" and a "target" node id. A connection from a condition has "sourceHandle" set to "yes" or "no". Each step has at most one step before it, and the graph has no loop.',
         },
+        {
+            name: 'goals',
+            type: 'array',
+            description:
+                'Optional, up to 10 rules. Each rule has a "type" (has_tag, in_list, subscribed_to_topic or in_sequence) and a "value" (the record id). A contact that meets a goal leaves the automation as converted. The engine checks the rules before each step and each minute, also during a delay.',
+        },
+        {
+            name: 'exit_conditions',
+            type: 'array',
+            description:
+                'Optional, up to 10 rules with the same shape as "goals". A contact that meets an exit condition leaves the automation. If a contact meets a goal and an exit condition, the goal wins.',
+        },
     ],
 };
 
@@ -115,6 +128,8 @@ const workflowExample = {
         { id: 'edge-1', source: 'trigger-1', target: 'delay-1' },
         { id: 'edge-2', source: 'delay-1', target: 'action-1' },
     ],
+    goals: [{ type: 'has_tag', value: 5 }],
+    exit_conditions: [{ type: 'in_list', value: 9 }],
 };
 
 const automationExample = {

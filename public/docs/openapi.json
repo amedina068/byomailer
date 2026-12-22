@@ -7727,7 +7727,7 @@
             },
             "patch": {
                 "operationId": "v1.visual-automations.update",
-                "description": "Changes the fields that you send. A sent `workflow` replaces the whole\nstored workflow. A sent `reentry` of `never` clears `reentry_wait_days`. A live automation cannot be changed: the response is\n422. Pause it with the status endpoint first. Only `project_ids` can\nchange on a live automation.",
+                "description": "Changes the fields that you send. A sent `workflow` replaces the whole\nstored workflow, with its `goals` and `exit_conditions`. A sent `reentry` of `never` clears `reentry_wait_days`. A live automation cannot be changed: the response is\n422. Pause it with the status endpoint first. Only `project_ids` can\nchange on a live automation.",
                 "summary": "Update a visual automation",
                 "tags": [
                     "Visual automations"
@@ -9840,6 +9840,64 @@
                                 },
                                 "maxItems": 200,
                                 "uniqueItems": true
+                            },
+                            "goals": {
+                                "type": [
+                                    "array",
+                                    "null"
+                                ],
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "type": {
+                                            "type": "string",
+                                            "enum": [
+                                                "has_tag",
+                                                "in_list",
+                                                "subscribed_to_topic",
+                                                "in_sequence"
+                                            ]
+                                        },
+                                        "value": {
+                                            "type": "integer",
+                                            "minimum": 1
+                                        }
+                                    },
+                                    "required": [
+                                        "type",
+                                        "value"
+                                    ]
+                                },
+                                "maxItems": 10
+                            },
+                            "exit_conditions": {
+                                "type": [
+                                    "array",
+                                    "null"
+                                ],
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "type": {
+                                            "type": "string",
+                                            "enum": [
+                                                "has_tag",
+                                                "in_list",
+                                                "subscribed_to_topic",
+                                                "in_sequence"
+                                            ]
+                                        },
+                                        "value": {
+                                            "type": "integer",
+                                            "minimum": 1
+                                        }
+                                    },
+                                    "required": [
+                                        "type",
+                                        "value"
+                                    ]
+                                },
+                                "maxItems": 10
                             }
                         },
                         "required": [
@@ -10441,6 +10499,64 @@
                                 },
                                 "maxItems": 200,
                                 "uniqueItems": true
+                            },
+                            "goals": {
+                                "type": [
+                                    "array",
+                                    "null"
+                                ],
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "type": {
+                                            "type": "string",
+                                            "enum": [
+                                                "has_tag",
+                                                "in_list",
+                                                "subscribed_to_topic",
+                                                "in_sequence"
+                                            ]
+                                        },
+                                        "value": {
+                                            "type": "integer",
+                                            "minimum": 1
+                                        }
+                                    },
+                                    "required": [
+                                        "type",
+                                        "value"
+                                    ]
+                                },
+                                "maxItems": 10
+                            },
+                            "exit_conditions": {
+                                "type": [
+                                    "array",
+                                    "null"
+                                ],
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "type": {
+                                            "type": "string",
+                                            "enum": [
+                                                "has_tag",
+                                                "in_list",
+                                                "subscribed_to_topic",
+                                                "in_sequence"
+                                            ]
+                                        },
+                                        "value": {
+                                            "type": "integer",
+                                            "minimum": 1
+                                        }
+                                    },
+                                    "required": [
+                                        "type",
+                                        "value"
+                                    ]
+                                },
+                                "maxItems": 10
                             }
                         },
                         "required": [
@@ -10688,6 +10804,60 @@
                                 "items": {
                                     "type": "object",
                                     "additionalProperties": {}
+                                }
+                            },
+                            "goals": {
+                                "type": [
+                                    "array",
+                                    "null"
+                                ],
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "type": {
+                                            "type": "string",
+                                            "enum": [
+                                                "has_tag",
+                                                "in_list",
+                                                "subscribed_to_topic",
+                                                "in_sequence"
+                                            ]
+                                        },
+                                        "value": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "required": [
+                                        "type",
+                                        "value"
+                                    ]
+                                }
+                            },
+                            "exit_conditions": {
+                                "type": [
+                                    "array",
+                                    "null"
+                                ],
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "type": {
+                                            "type": "string",
+                                            "enum": [
+                                                "has_tag",
+                                                "in_list",
+                                                "subscribed_to_topic",
+                                                "in_sequence"
+                                            ]
+                                        },
+                                        "value": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "required": [
+                                        "type",
+                                        "value"
+                                    ]
                                 }
                             }
                         },

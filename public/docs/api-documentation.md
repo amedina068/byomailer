@@ -2457,7 +2457,7 @@ Response `201`:
 
 A visual automation is a workflow graph. It has 1 to 5 triggers, then actions, delays and yes or no conditions. The dashboard shows it on a canvas. A new automation is a draft. A draft enrolls no contact. A live automation cannot be changed: pause it with the status endpoint, change it, then switch it on again.
 
-The `workflow` object has two lists:
+The `workflow` object has two lists of steps, and two optional lists of rules:
 
 - `nodes`: each step has an `id`, a `type` (`trigger`, `action`, `condition` or `delay`), a `position` (`x`, `y` on the canvas) and `data`.
   - A trigger has `trigger_type` and an optional `value` (the list, tag or sequence id). With no value, each record starts the automation. The `attribute_changed` trigger has an optional `attribute_key`. The `contact_subscribed`, `contact_resubscribed` and `api` triggers have no value.
@@ -2466,6 +2466,10 @@ The `workflow` object has two lists:
   - A condition has `condition_type` and a `value` (the tag, list, topic, sequence or segment id). `opened_email` and `clicked_email` need `days`, and their sequence is optional. `attribute` needs `attribute_key`, `operator` and, for most operators, `attribute_value`. `random_split` needs `percent` and has no value.
   - A delay has `duration` and `unit` (`minutes`, `hours` or `days`). The maximum is one year.
 - `edges`: each connection has an `id`, a `source` and a `target` node id. A connection from a condition has `sourceHandle` set to `yes` or `no`.
+- `goals`: optional, up to 10 rules. A contact that meets one goal leaves the automation as converted.
+- `exit_conditions`: optional, up to 10 rules. A contact that meets one exit condition leaves the automation.
+
+Each goal and exit condition has a `type` (`has_tag`, `in_list`, `subscribed_to_topic` or `in_sequence`) and a `value` (the tag, list, topic or sequence id). The engine checks the rules before each step and each minute, also while a contact waits in a delay or for a sequence. A contact that already meets a rule when it enters leaves before the first step. If a contact meets a goal and an exit condition, the goal wins. The re-entry setting then applies as after any other end.
 
 A workflow has 1 to 5 triggers and at most 200 nodes and 200 edges. Each trigger is an entry point with its own path. Each step has at most one step before it, and the graph has no loop. The save gets the same checks as the dashboard. Each record id must belong to your account.
 
@@ -2548,7 +2552,9 @@ Create a draft visual automation. `reentry`, `reentry_wait_days` and `project_id
       { "id": "edge-2", "source": "delay-1", "target": "condition-1" },
       { "id": "edge-3", "source": "condition-1", "target": "action-1", "sourceHandle": "yes" },
       { "id": "edge-4", "source": "condition-1", "target": "action-2", "sourceHandle": "no" }
-    ]
+    ],
+    "goals": [{ "type": "has_tag", "value": 5 }],
+    "exit_conditions": [{ "type": "in_list", "value": 9 }]
   },
   "reentry": "after_exit",
   "reentry_wait_days": 30,
@@ -2576,7 +2582,7 @@ Each error key is the path of the field with the problem.
 
 ### PATCH `/api/v1/visual-automations/{visualAutomationId}`
 
-Change the fields that you send: `name`, `workflow`, `reentry`, `reentry_wait_days` or `project_ids`. A field that you do not send keeps its value. A sent `workflow` replaces the whole stored workflow. Only `project_ids` can change on a live automation.
+Change the fields that you send: `name`, `workflow`, `reentry`, `reentry_wait_days` or `project_ids`. A field that you do not send keeps its value. A sent `workflow` replaces the whole stored workflow, with its `goals` and `exit_conditions`. Only `project_ids` can change on a live automation.
 
 **Body**
 

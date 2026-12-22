@@ -1,0 +1,1 @@
+- Visual automations have goals and exit conditions. Each one is a tag, a list, a subscribed topic or a sequence. A contact that meets one leaves the automation, also from a delay. The contacts page counts and filters the converted and the exited contacts. The REST API and the MCP tools read and write them in `workflow.goals` and `workflow.exit_conditions`.
