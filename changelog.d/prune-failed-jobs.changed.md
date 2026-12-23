@@ -1,0 +1,1 @@
+- The scheduler now deletes the failed queue jobs that are older than 30 days, each day at 05:00 UTC. The first run after the upgrade deletes all the old failed jobs permanently. If you want to inspect or retry them, do so before you upgrade.

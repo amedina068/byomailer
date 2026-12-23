@@ -48,6 +48,10 @@ Schedule::command(DownloadGeoIpDatabaseCommand::class)
     ->when(fn (): bool => filled(config('services.maxmind.license_key')));
 Schedule::command(ApplyContactSunsetCommand::class)->dailyAt('04:00')->withoutOverlapping();
 Schedule::command('model:prune', ['--model' => [WebhookDelivery::class]])->daily();
+// The `null` and `dynamodb` drivers cannot prune, and the command fails with them.
+Schedule::command('queue:prune-failed --hours=720')
+    ->dailyAt('05:00')
+    ->when(fn (): bool => ! in_array(config('queue.failed.driver'), [null, 'null', 'dynamodb'], true));
 Schedule::command(SendWeeklySummaryMail::class)
     ->hourly()
     ->days([
