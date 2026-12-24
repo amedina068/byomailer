@@ -955,6 +955,7 @@ CREATE TABLE `visual_automation_enrollments` (
   `contact_id` bigint unsigned NOT NULL,
   `active_contact_id` bigint unsigned DEFAULT NULL,
   `status` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'active',
+  `start_depth` tinyint unsigned NOT NULL DEFAULT '0',
   `enrolled_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `completed_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
@@ -1169,3 +1170,4 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (116,'2026_12_17_10
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (117,'2026_12_17_200000_create_visual_automation_emails_table',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (118,'2026_12_21_100000_add_link_name_and_client_details_to_contact_mail_clicks_table',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (119,'2026_12_22_042959_add_exit_reason_to_visual_automation_enrollments_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (120,'2026_12_22_120000_add_start_depth_to_visual_automation_enrollments_table',1);

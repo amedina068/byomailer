@@ -1,0 +1,1 @@
+- A chain of automations that start each other now stops after 5 starts, also when its waits are longer than 10 minutes.
