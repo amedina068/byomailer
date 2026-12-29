@@ -490,8 +490,9 @@ class SequenceManagementTest extends TestCase
         $this->actingAs($user)->get(route('sequences.show', $sequence->id))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('sequences/Show')
-                ->where('statusImpact.enrolled_contacts', 3)
-                ->where('statusImpact.pending_mails_due_now', 2)
+                ->loadDeferredProps(fn (Assert $page) => $page
+                    ->where('statusImpact.enrolled_contacts', 3)
+                    ->where('statusImpact.pending_mails_due_now', 2))
             );
 
         $this->actingAs($user)->get(route('sequences.steps.show', [
