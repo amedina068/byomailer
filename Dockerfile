@@ -3,7 +3,7 @@
 # One image runs all of BYOMailer. s6-overlay keeps these processes running:
 #   - NGINX and PHP-FPM (the web server), from serversideup/php
 #   - the queue worker (queue:work, or Horizon when QUEUE_CONNECTION=redis)
-#   - the scheduler (schedule:work)
+#   - the scheduler (schedule:run each minute)
 #   - the SES events poller, only when the SQS settings are set
 #   - Caddy with automatic HTTPS, only when APP_DOMAIN is set
 #
