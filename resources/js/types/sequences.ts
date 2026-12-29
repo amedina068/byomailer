@@ -11,3 +11,36 @@ export function sequenceStatusLabel(
 ): string {
     return statuses.find((option) => option.value === status)?.label ?? status;
 }
+
+export interface StepTotals {
+    contacts: number;
+    unsubscribed: number;
+    clicked: number;
+}
+
+export interface SequenceTotals extends StepTotals {
+    completed: number;
+}
+
+export interface MailMetrics {
+    total: number;
+    sent: number;
+    delivered: number;
+    pending: number;
+    skipped: number;
+    opened: number;
+    bounced: number;
+    unsubscribed: number;
+    complained: number;
+    delivery_rate: number | null;
+    open_rate: number | null;
+    unsubscribe_rate: number | null;
+}
+
+/** The deferred `stats` prop of the sequence page. The step records use the step id as the key. */
+export interface SequencePageStats {
+    sequence: SequenceTotals;
+    steps: Record<number, StepTotals>;
+    sequenceMails: MailMetrics;
+    stepMails: Record<number, MailMetrics>;
+}

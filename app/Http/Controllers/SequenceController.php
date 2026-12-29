@@ -88,11 +88,6 @@ class SequenceController extends Controller
 
         $user = $request->user();
         $emailIdentities = EmailIdentity::query()->orderBy('email')->get();
-        $sequenceStats = $this->sequenceAnalytics->sequenceStats($sequence);
-        $stepStats = $this->sequenceAnalytics->stepStats($sequence->steps);
-        $sequenceMailMetrics = $this->sequenceAnalytics->mailMetricsForSequence($sequence);
-        $stepMailMetrics = $this->sequenceAnalytics->mailMetricsForSteps($sequence->steps);
-
         $detectedVariables = $sequence->detectedTemplateVariables();
 
         $globalDefaults = ContactAttribute::defaultsForNames($detectedVariables);
@@ -113,17 +108,14 @@ class SequenceController extends Controller
             )->resolve($request),
             ...$this->filterFormProps($request, $this->filterPreparationService),
             'emailIdentities' => EmailIdentityResource::collection($emailIdentities)->resolve($request),
-            'sequenceStats' => $sequenceStats,
-            'stepStats' => $stepStats,
-            'sequenceMailMetrics' => $sequenceMailMetrics,
-            'stepMailMetrics' => $stepMailMetrics,
+            'stats' => Inertia::defer(fn (): array => $this->sequenceAnalytics->pageStats($sequence)),
             'detectedVariables' => $detectedVariables,
             'variableDefaults' => $variableDefaults,
             'globalVariableDefaults' => $globalDefaults,
-            'statusImpact' => Arr::only(
+            'statusImpact' => Inertia::defer(fn (): array => Arr::only(
                 $this->sequenceStatusService->sequenceImpact($sequence),
                 ['enrolled_contacts', 'pending_mails_due_now'],
-            ),
+            )),
         ]);
     }
 

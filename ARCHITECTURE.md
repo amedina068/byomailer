@@ -291,6 +291,7 @@ An action is a small class with one public method, for example `CreateMailList`,
 | `VisualAutomationEngine` | Enrolls contacts and processes the nodes of a visual automation. |
 | `VisualAutomationActions` | Runs the `webhook`, `set_attribute` and `remove_from_sequence` actions of a visual automation for one contact. |
 | `VisualAutomationEmailSender` | Sends the email of a `send_email` node to one contact, with the sequence send rules and a fixed failure reason. |
+| `SequenceAnalyticsService` | Counts the contacts and the mails of a sequence and its steps. Read [Sequence statistics](#sequence-statistics). |
 | `LinkClickReport` | Groups the clicks of one newsletter or one sequence step by link. Read [Named links and the link report](#named-links-and-the-link-report). |
 | `VisualAutomationEmailStats` | Counts the sent, delivered, opened, clicked, bounced, unsubscribed and failed contacts of each `send_email` node. |
 | `VisualAutomationConditionEvaluator` | Evaluates the engagement, attribute, segment and random split conditions of a visual automation. |
@@ -444,6 +445,15 @@ The newsletter list (`GET /newsletters`) gets one `NewsletterSummaryResource` fo
 When a contact joins a sequence, `ScheduleFirstSequenceStep` creates the first contact mail with a `scheduled_at` time. `contact-mails:send-due-sequence-steps` runs each minute and claims the due rows. `SendSequenceContactMailJob` sends them. When SES reports the delivery, `ProcessSesEventJob` asks `SequenceStepScheduler` to schedule the next step.
 
 A sequence sends only through its live steps. A contact who does not match the step filters skips that step. A contact who no longer matches the sequence filters leaves the sequence.
+
+#### Sequence statistics
+
+`SequenceAnalyticsService::pageStats()` gives all the numbers of the sequence page. It reads `contact_mails` two times, for any number of steps:
+
+- One query groups the mails by step. A contact has one mail for each step (`contact_mailable_unique`), so the count of mails is also the count of contacts of that step.
+- One query groups the mails by contact and finds the last step that each contact reached. The sequence totals need it, because one contact gets the mails of many steps.
+
+The page loads `stats` and `statusImpact` with `Inertia::defer`. The first response does not read `contact_mails`, so a prefetch from a sequence card does not start these queries.
 
 ### Opt-in
 

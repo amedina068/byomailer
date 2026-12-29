@@ -1,0 +1,1 @@
+- The sequence page opens before its statistics are ready. The numbers show a placeholder until they load. The statistics also need fewer database queries and less memory on large sequences. The numbers do not change.
