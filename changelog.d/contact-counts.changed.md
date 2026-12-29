@@ -1,0 +1,1 @@
+- The pages, the API and the MCP tools that show the number of contacts of a tag, a list, a topic or a sequence load faster on accounts with many contacts. The numbers do not change. On SQLite, the upgrade adds an index to three tables.

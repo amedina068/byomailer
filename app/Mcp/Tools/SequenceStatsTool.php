@@ -24,7 +24,7 @@ class SequenceStatsTool extends Tool
 
         $sequence = Sequence::query()
             ->with('steps')
-            ->withCount('contacts')
+            ->withPivotContactsCount()
             ->find($validated['sequence_id']);
 
         if (! $sequence) {

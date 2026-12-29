@@ -28,7 +28,7 @@ class DeleteTagTool extends Tool
             ...$this->confirmLiveValidationRules(),
         ]);
 
-        $tag = Tag::query()->withCount('contacts')->find($validated['tag_id']);
+        $tag = Tag::query()->withPivotContactsCount()->find($validated['tag_id']);
 
         if ($tag === null) {
             return Response::error("No tag found with id {$validated['tag_id']}.");

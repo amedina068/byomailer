@@ -8,6 +8,7 @@ use App\Mcp\Concerns\FormatsMailLists;
 use App\Models\Topic;
 use App\Support\AudienceUsage;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -66,8 +67,8 @@ class DeleteTopicTool extends Tool
      */
     private function deletePreview(Topic $topic): array
     {
-        $subscribed = $topic->contacts()->wherePivotNull('unsubscribed_at')->count();
-        $unsubscribed = $topic->contacts()->wherePivotNotNull('unsubscribed_at')->count();
+        $subscribed = $topic->pivotContactsCount(fn (Builder $pivot): Builder => $pivot->whereNull('unsubscribed_at'));
+        $unsubscribed = $topic->pivotContactsCount(fn (Builder $pivot): Builder => $pivot->whereNotNull('unsubscribed_at'));
 
         return [
             ...$this->formatTopic($topic),

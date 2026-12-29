@@ -13,6 +13,7 @@ use App\Http\Resources\MailListResource;
 use App\Http\Resources\TopicResource;
 use App\Models\EmailIdentity;
 use App\Models\MailList;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -23,7 +24,7 @@ class MailListController extends Controller
     public function index(Request $request): Response
     {
         $lists = MailList::query()
-            ->withCount('contacts')
+            ->withPivotContactsCount()
             ->latest('id')
             ->get();
 
@@ -60,7 +61,8 @@ class MailListController extends Controller
     public function show(Request $request, int $listId): Response
     {
         $list = MailList::query()
-            ->withCount(['contacts', 'topics'])
+            ->withCount('topics')
+            ->withPivotContactsCount()
             ->findOrFail($listId);
 
         $imports = $list->contactImports()
@@ -68,7 +70,7 @@ class MailListController extends Controller
             ->get();
 
         $topics = $list->topics()
-            ->withCount(['contacts as subscribed_count' => fn ($q) => $q->whereNull('contact_topic.unsubscribed_at')])
+            ->withPivotContactsCount('subscribed_count', fn (Builder $pivot): Builder => $pivot->whereNull('unsubscribed_at'))
             ->latest('id')
             ->get();
 

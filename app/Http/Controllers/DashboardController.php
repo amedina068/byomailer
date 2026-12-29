@@ -11,7 +11,6 @@ use App\Models\EmailIdentity;
 use App\Models\Newsletter;
 use App\Services\SesPermissionChecker;
 use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
@@ -186,12 +185,8 @@ class DashboardController extends Controller
             ->where('status', SequenceStatus::Live)
             ->latest('id')
             ->limit(5)
-            ->withCount([
-                'steps',
-                'contacts',
-                'contacts as completed_count' => fn (Builder $query): Builder => $query
-                    ->whereNotNull('contact_sequence.completed_at'),
-            ])
+            ->withCount('steps')
+            ->withContactCounts()
             ->get(['id', 'name', 'status', 'created_at'])
             ->map(function ($sequence) {
                 $contacts = (int) ($sequence->contacts_count ?? 0);

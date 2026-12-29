@@ -20,7 +20,7 @@ class ListTagsTool extends Tool
     public function handle(Request $request): Response|ResponseFactory
     {
         $tags = Tag::query()
-            ->withCount('contacts')
+            ->withPivotContactsCount()
             ->latest('id')
             ->get()
             ->map(fn (Tag $tag): array => [

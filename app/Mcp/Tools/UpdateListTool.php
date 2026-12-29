@@ -10,6 +10,7 @@ use App\Models\MailList;
 use App\Models\User;
 use App\Support\AudienceUsage;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Mcp\Request;
@@ -106,8 +107,8 @@ class UpdateListTool extends Tool
      */
     private function optInPreview(MailList $list, bool $enable): array
     {
-        $contacts = $list->contacts()->count();
-        $unconfirmed = $list->contacts()->wherePivotNull('opted_in_at')->count();
+        $contacts = $list->pivotContactsCount();
+        $unconfirmed = $list->pivotContactsCount(fn (Builder $pivot): Builder => $pivot->whereNull('opted_in_at'));
         $usage = AudienceUsage::ofList($list);
 
         $effects = $enable ? [

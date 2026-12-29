@@ -341,6 +341,20 @@ class ConventionsTest extends TestCase
             .'its own controller method or invokable controller: '.implode(', ', $offenders));
     }
 
+    public function test_contact_counts_do_not_join_the_contacts_table(): void
+    {
+        $offenders = array_values(array_filter(
+            $this->phpFilesIn('app'),
+            fn (string $path): bool => preg_match(
+                '/->(with|load)Count\(\s*(\[[^\]]*)?[\'"]contacts( as \w+)?[\'"]/',
+                file_get_contents($this->app->basePath($path)),
+            ) === 1,
+        ));
+
+        $this->assertSame([], $offenders, 'Use `withPivotContactsCount()` or `pivotContactsCount()` of `CountsPivotContacts`. '
+            .'`withCount(\'contacts\')` reads one contact row for each pivot row: '.implode(', ', $offenders));
+    }
+
     /**
      * Fail on each offender that is not in the allowlist, and on each allowlist entry that no longer offends.
      *
