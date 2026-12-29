@@ -1,1 +1,2 @@
 - The Docker image uses less memory. The PHP commands no longer use OPcache, because each command filled its own copy. The web server continues to use OPcache. To turn it on again for the commands, set `PHP_OPCACHE_ENABLE_CLI=1`.
+- The two Docker Compose files start MySQL with `--performance-schema=OFF --mysqlx=OFF`. The next `docker compose up -d` creates the MySQL container again and keeps the data. To use `performance_schema` or the `sys` schema, remove the first option from the compose file.

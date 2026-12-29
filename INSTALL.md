@@ -64,7 +64,18 @@ You can run the installer again. It replaces the container and keeps the volume.
 
 ### MySQL mode (only if the human asks for it)
 
-The default database is SQLite, and the default queue is the database queue. Use MySQL 8.4, Redis and Horizon only if the human asks for them. Do these steps instead of the installer:
+The default database is SQLite, and the default queue is the database queue. Use MySQL 8.4, Redis and Horizon only if the human asks for them.
+
+The MySQL mode needs much more memory than the SQLite mode. Tell the human before you start. These are the measured values with an empty database, no traffic and no SES events worker:
+
+| Mode | Memory at idle |
+|---|---|
+| SQLite (the default) | approximately 95 MB |
+| MySQL, Redis and Horizon | approximately 510 MB (web container with Horizon 307 MB, MySQL 201 MB, Redis 3 MB) |
+
+The values do not include the operating system and Docker. BYOMailer uses more memory when it sends email. If the server has little free memory, use the SQLite mode.
+
+Do these steps instead of the installer:
 
 ```bash
 git clone https://github.com/amedina068/byomailer.git
