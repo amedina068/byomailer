@@ -8,6 +8,7 @@ use App\Models\EmailCredential;
 use App\Models\EmailIdentity;
 use App\Models\User;
 use App\Services\SesConfigurationSetService;
+use App\Services\SsrfGuard;
 use App\Services\TrackingDomainVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -234,6 +235,10 @@ class CustomTrackingDomainTest extends TestCase
 
     public function test_check_status_returns_not_verified_when_dns_missing(): void
     {
+        $guard = new SsrfGuard;
+        $guard->setDnsResolver(fn (): bool => false);
+        $this->app->instance(SsrfGuard::class, $guard);
+
         $user = User::factory()->create();
         EmailCredential::factory()->for($user)->create([
             'region' => 'us-east-1',
@@ -277,7 +282,7 @@ class CustomTrackingDomainTest extends TestCase
             ->andReturn(['success' => true]);
         $this->app->instance(SesConfigurationSetService::class, $mockService);
 
-        $verifier = new TrackingDomainVerifier($mockService);
+        $verifier = $this->app->make(TrackingDomainVerifier::class);
         $verifier->setDnsResolver(fn () => [
             ['ip' => '203.0.113.10'],
         ]);
@@ -312,7 +317,7 @@ class CustomTrackingDomainTest extends TestCase
         $mockService->shouldNotReceive('putTrackingOptions');
         $this->app->instance(SesConfigurationSetService::class, $mockService);
 
-        $verifier = new TrackingDomainVerifier($mockService);
+        $verifier = $this->app->make(TrackingDomainVerifier::class);
         $verifier->setDnsResolver(fn () => [
             ['ip' => '203.0.113.10'],
         ]);
@@ -351,7 +356,7 @@ class CustomTrackingDomainTest extends TestCase
         $mockService->shouldNotReceive('putTrackingOptions');
         $this->app->instance(SesConfigurationSetService::class, $mockService);
 
-        $verifier = new TrackingDomainVerifier($mockService);
+        $verifier = $this->app->make(TrackingDomainVerifier::class);
         $verifier->setDnsResolver(fn () => [
             ['ip' => '203.0.113.10'],
         ]);
@@ -388,7 +393,7 @@ class CustomTrackingDomainTest extends TestCase
             ->andReturn(['success' => false, 'error' => 'Access denied']);
         $this->app->instance(SesConfigurationSetService::class, $mockService);
 
-        $verifier = new TrackingDomainVerifier($mockService);
+        $verifier = $this->app->make(TrackingDomainVerifier::class);
         $verifier->setDnsResolver(fn () => [
             ['ip' => '203.0.113.10'],
         ]);
@@ -684,7 +689,7 @@ class CustomTrackingDomainTest extends TestCase
         $mockService->shouldReceive('putTrackingOptions')->once()->andReturn(['success' => true]);
         $this->app->instance(SesConfigurationSetService::class, $mockService);
 
-        $verifier = new TrackingDomainVerifier($mockService);
+        $verifier = $this->app->make(TrackingDomainVerifier::class);
         $verifier->setDnsResolver(fn () => [['ip' => '203.0.113.10']]);
         $this->app->instance(TrackingDomainVerifier::class, $verifier);
 
