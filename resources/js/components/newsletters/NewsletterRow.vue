@@ -24,15 +24,9 @@ interface ProjectOption {
     name: string;
 }
 
-interface NewsletterMetrics {
+export interface NewsletterMetrics {
     total: number;
     sent: number;
-    pending: number;
-    opened: number;
-    clicked: number;
-    bounced: number;
-    unsubscribed: number;
-    complained: number;
     open_rate: number | null;
     click_rate: number | null;
     unsubscribe_rate: number | null;
@@ -48,7 +42,8 @@ interface NewsletterRowData {
     created_at?: string | null;
     list?: NewsletterList | null;
     ab_test_enabled?: boolean | null;
-    metrics: NewsletterMetrics;
+    /** Undefined while the metrics load. */
+    metrics?: NewsletterMetrics;
 }
 
 const props = defineProps<{
@@ -77,6 +72,38 @@ const formatNumber = (value: number | null | undefined): string =>
 const formatRate = (rate: number | null | undefined): string =>
     rate !== null && rate !== undefined ? `${rate}%` : '—';
 
+const metricCells = computed(() => {
+    const metrics = props.newsletter.metrics;
+
+    return [
+        {
+            key: 'total',
+            value: metrics && formatNumber(metrics.total),
+            color: 'var(--bm-text-2)',
+        },
+        {
+            key: 'sent',
+            value: metrics && formatNumber(metrics.sent),
+            color: 'var(--bm-text-2)',
+        },
+        {
+            key: 'open',
+            value: metrics && formatRate(metrics.open_rate),
+            color: 'var(--bm-text-1)',
+        },
+        {
+            key: 'click',
+            value: metrics && formatRate(metrics.click_rate),
+            color: 'var(--bm-text-1)',
+        },
+        {
+            key: 'unsubscribe',
+            value: metrics && formatRate(metrics.unsubscribe_rate),
+            color: 'var(--bm-text-2)',
+        },
+    ];
+});
+
 const formatRelative = (value?: string | null): string | null => {
     if (!value) {
         return null;
@@ -103,22 +130,55 @@ const formatRelative = (value?: string | null): string | null => {
     if (days < 30) {
         return past ? `${days}d ago` : `in ${days}d`;
     }
-    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    return date.toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+    });
 };
 
 // The server sends the labels. The icon and the colors stay keyed by the status value.
-const STATUS_STYLES: Record<string, { icon: Component; fg: string; bg: string }> = {
-    sent: { icon: PhCheckCircle, fg: 'var(--bm-success)', bg: 'var(--bm-success-dim)' },
-    queued: { icon: PhPaperPlaneTilt, fg: 'var(--bm-info)', bg: 'var(--bm-info-dim)' },
-    scheduled: { icon: PhClock, fg: 'var(--bm-warning)', bg: 'var(--bm-warning-dim)' },
-    ab_testing: { icon: PhFlask, fg: 'var(--bm-accent)', bg: 'var(--bm-accent-bright-dim)' },
-    failed: { icon: PhWarning, fg: 'var(--bm-error)', bg: 'var(--bm-error-dim)' },
-    draft: { icon: PhPencilSimple, fg: 'var(--bm-text-3)', bg: 'var(--bm-surface-2)' },
+const STATUS_STYLES: Record<
+    string,
+    { icon: Component; fg: string; bg: string }
+> = {
+    sent: {
+        icon: PhCheckCircle,
+        fg: 'var(--bm-success)',
+        bg: 'var(--bm-success-dim)',
+    },
+    queued: {
+        icon: PhPaperPlaneTilt,
+        fg: 'var(--bm-info)',
+        bg: 'var(--bm-info-dim)',
+    },
+    scheduled: {
+        icon: PhClock,
+        fg: 'var(--bm-warning)',
+        bg: 'var(--bm-warning-dim)',
+    },
+    ab_testing: {
+        icon: PhFlask,
+        fg: 'var(--bm-accent)',
+        bg: 'var(--bm-accent-bright-dim)',
+    },
+    failed: {
+        icon: PhWarning,
+        fg: 'var(--bm-error)',
+        bg: 'var(--bm-error-dim)',
+    },
+    draft: {
+        icon: PhPencilSimple,
+        fg: 'var(--bm-text-3)',
+        bg: 'var(--bm-surface-2)',
+    },
 };
 
 const statusMeta = computed(() => {
     const status = props.newsletter.status;
-    const label = props.statuses.find((option) => option.value === status)?.label ?? status;
+    const label =
+        props.statuses.find((option) => option.value === status)?.label ??
+        status;
 
     return { label, ...(STATUS_STYLES[status] ?? STATUS_STYLES.draft) };
 });
@@ -157,7 +217,7 @@ const onHover = (event: Event, on: boolean): void => {
 <template>
     <tr
         class="group cursor-pointer transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--bm-accent)]"
-        style="border-bottom: 1px solid var(--bm-border);"
+        style="border-bottom: 1px solid var(--bm-border)"
         tabindex="0"
         role="button"
         @click="navigate"
@@ -171,14 +231,23 @@ const onHover = (event: Event, on: boolean): void => {
                 <div class="flex items-center gap-2">
                     <span
                         class="truncate text-[13px] font-medium"
-                        style="color: var(--bm-text-1);"
+                        style="color: var(--bm-text-1)"
                     >
-                        {{ newsletter.title || newsletter.subject || 'Untitled newsletter' }}
+                        {{
+                            newsletter.title ||
+                            newsletter.subject ||
+                            'Untitled newsletter'
+                        }}
                     </span>
                     <span
                         v-if="newsletter.ab_test_enabled"
-                        class="shrink-0 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider"
-                        style="font-family: var(--bm-font-mono); background-color: var(--bm-accent-bright-dim); color: var(--bm-accent); border-radius: 3px;"
+                        class="shrink-0 px-1.5 py-0.5 text-[9px] font-semibold tracking-wider uppercase"
+                        style="
+                            font-family: var(--bm-font-mono);
+                            background-color: var(--bm-accent-bright-dim);
+                            color: var(--bm-accent);
+                            border-radius: 3px;
+                        "
                     >
                         A/B
                     </span>
@@ -186,7 +255,7 @@ const onHover = (event: Event, on: boolean): void => {
                 <span
                     v-if="hasDistinctSubject"
                     class="truncate text-xs"
-                    style="color: var(--bm-text-3);"
+                    style="color: var(--bm-text-3)"
                 >
                     {{ newsletter.subject }}
                 </span>
@@ -194,14 +263,17 @@ const onHover = (event: Event, on: boolean): void => {
                     <span
                         v-if="newsletter.list?.name"
                         class="text-[11px]"
-                        style="color: var(--bm-text-4);"
+                        style="color: var(--bm-text-4)"
                     >
                         → {{ newsletter.list.name }}
                     </span>
                     <span
                         v-if="sendMeta"
                         class="text-[11px] tabular-nums"
-                        style="font-family: var(--bm-font-mono); color: var(--bm-text-4);"
+                        style="
+                            font-family: var(--bm-font-mono);
+                            color: var(--bm-text-4);
+                        "
                     >
                         · {{ sendMeta.label }} {{ sendMeta.value }}
                     </span>
@@ -214,8 +286,17 @@ const onHover = (event: Event, on: boolean): void => {
                         <span
                             v-if="overflowProjectCount > 0"
                             class="tabular-nums"
-                            style="font-family: var(--bm-font-mono); font-size: 10px; color: var(--bm-text-4);"
-                            :title="assignedProjects.slice(2).map((p) => p.name).join(', ')"
+                            style="
+                                font-family: var(--bm-font-mono);
+                                font-size: 10px;
+                                color: var(--bm-text-4);
+                            "
+                            :title="
+                                assignedProjects
+                                    .slice(2)
+                                    .map((p) => p.name)
+                                    .join(', ')
+                            "
                         >
                             +{{ overflowProjectCount }}
                         </span>
@@ -240,34 +321,18 @@ const onHover = (event: Event, on: boolean): void => {
             </span>
         </td>
         <td
+            v-for="metric in metricCells"
+            :key="metric.key"
             class="px-4 py-3 text-right tabular-nums"
-            style="font-family: var(--bm-font-mono); color: var(--bm-text-2);"
+            :style="{ fontFamily: 'var(--bm-font-mono)', color: metric.color }"
         >
-            {{ formatNumber(newsletter.metrics.total) }}
-        </td>
-        <td
-            class="px-4 py-3 text-right tabular-nums"
-            style="font-family: var(--bm-font-mono); color: var(--bm-text-2);"
-        >
-            {{ formatNumber(newsletter.metrics.sent) }}
-        </td>
-        <td
-            class="px-4 py-3 text-right tabular-nums"
-            style="font-family: var(--bm-font-mono); color: var(--bm-text-1);"
-        >
-            {{ formatRate(newsletter.metrics.open_rate) }}
-        </td>
-        <td
-            class="px-4 py-3 text-right tabular-nums"
-            style="font-family: var(--bm-font-mono); color: var(--bm-text-1);"
-        >
-            {{ formatRate(newsletter.metrics.click_rate) }}
-        </td>
-        <td
-            class="px-4 py-3 text-right tabular-nums"
-            style="font-family: var(--bm-font-mono); color: var(--bm-text-2);"
-        >
-            {{ formatRate(newsletter.metrics.unsubscribe_rate) }}
+            <span
+                v-if="metric.value === undefined"
+                class="inline-block h-3.5 w-10 animate-pulse rounded align-middle"
+                style="background-color: var(--bm-surface-2)"
+                aria-hidden="true"
+            />
+            <template v-else>{{ metric.value }}</template>
         </td>
         <td
             v-if="projects && projects.length > 0 && syncUrl"
