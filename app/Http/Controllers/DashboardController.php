@@ -11,7 +11,6 @@ use App\Models\EmailIdentity;
 use App\Models\Newsletter;
 use App\Services\SesPermissionChecker;
 use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;

@@ -1169,3 +1169,4 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (116,'2026_12_17_10
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (117,'2026_12_17_200000_create_visual_automation_emails_table',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (118,'2026_12_21_100000_add_link_name_and_client_details_to_contact_mail_clicks_table',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (119,'2026_12_22_042959_add_exit_reason_to_visual_automation_enrollments_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (120,'2026_12_29_150000_add_record_indexes_to_contact_pivot_tables',1);
