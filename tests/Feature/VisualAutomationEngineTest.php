@@ -1510,7 +1510,8 @@ class VisualAutomationEngineTest extends TestCase
 
     public function test_the_next_sequence_poll_has_a_random_delay_of_at_most_ten_minutes(): void
     {
-        $this->freezeTime();
+        // The database drops the microseconds of `next_check_at`.
+        $this->freezeSecond();
         $user = User::factory()->create();
         $this->actingAsTenant($user->client_id);
         $sequence = Sequence::factory()->for($user)->create(['status' => 'live']);
