@@ -83,7 +83,7 @@ class SequenceController extends Controller
     {
         $sequence = Sequence::query()
             ->with(['steps.message.emailIdentity', 'steps.message.template', 'segment'])
-            ->withCount('contacts')
+            ->withPivotContactsCount()
             ->findOrFail($sequenceId);
 
         $user = $request->user();

@@ -779,6 +779,7 @@ Other commands:
 - **BelongsToClient trait**: Each resource model uses it. Read [Multi-Tenancy](#multi-tenancy).
 - **HasUuid trait**: Creates the UUID of a model on creation. Public links use the UUID, for example `/unsubscribe/{contactMail}`.
 - **HasProjects trait**: Gives `projects()` and `syncProjects()` to newsletters, sequences, automations and visual automations.
+- **CountsPivotContacts trait**: Counts the contacts of a list, a tag, a topic or a sequence. It counts the pivot rows and does not read `contacts`. Use `withPivotContactsCount()`, not `withCount('contacts')`. A pivot row has the client of its contact, and it goes away when the contact is deleted.
 - **ResolvesSegmentFilters trait**: A newsletter or a sequence reads its audience from its segment, or from its own filters.
 - **Guarded = []**: Models allow mass assignment. FormRequests validate the input.
 - **Enums for statuses and roles**: `app/Enums`, for example `NewsletterStatus`, `SequenceStatus`, `UserRole` and `SesEventType`.

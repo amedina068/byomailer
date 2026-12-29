@@ -8,6 +8,7 @@ use App\Models\Topic;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -36,13 +37,11 @@ class ListListsTool extends Tool
             ->with([
                 'message',
                 'topics' => fn (HasMany $query) => $query
-                    ->withCount(['contacts as subscribed_count' => fn (Builder $query) => $query->whereNull('contact_topic.unsubscribed_at')])
+                    ->withPivotContactsCount('subscribed_count', fn (QueryBuilder $pivot): QueryBuilder => $pivot->whereNull('unsubscribed_at'))
                     ->orderBy('id'),
             ])
-            ->withCount([
-                'contacts',
-                'contacts as opted_in_contacts_count' => fn (Builder $query) => $query->whereNotNull('contact_list.opted_in_at'),
-            ])
+            ->withPivotContactsCount()
+            ->withPivotContactsCount('opted_in_contacts_count', fn (QueryBuilder $pivot): QueryBuilder => $pivot->whereNotNull('opted_in_at'))
             ->when($search !== '', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"))
             ->latest('id')
             ->limit((int) ($validated['limit'] ?? 25))

@@ -9,6 +9,7 @@ use App\Models\Sequence;
 use App\Models\SequenceStep;
 use App\Models\User;
 use App\Models\VisualAutomation;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -127,7 +128,7 @@ class SequenceStatusService
         $liveSteps = $sequence->steps()->where('status', SequenceStatus::Live)->count();
 
         return [
-            'enrolled_contacts' => $sequence->contacts()->wherePivotNull('completed_at')->count(),
+            'enrolled_contacts' => $sequence->pivotContactsCount(fn (Builder $pivot): Builder => $pivot->whereNull('completed_at')),
             ...$this->pendingMailCounts($stepIds),
             'live_steps' => $liveSteps,
             'total_steps' => count($stepIds),
@@ -144,7 +145,7 @@ class SequenceStatusService
     public function stepImpact(Sequence $sequence, SequenceStep $step): array
     {
         return [
-            'enrolled_contacts' => $sequence->contacts()->wherePivotNull('completed_at')->count(),
+            'enrolled_contacts' => $sequence->pivotContactsCount(fn (Builder $pivot): Builder => $pivot->whereNull('completed_at')),
             ...$this->pendingMailCounts([$step->id]),
         ];
     }
