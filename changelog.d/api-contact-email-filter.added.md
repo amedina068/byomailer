@@ -1,0 +1,1 @@
+- `GET /api/v1/contacts` has an `email` filter that returns the contact with this exact email. It is much faster than `search` when an account has many contacts.

@@ -31,6 +31,7 @@ class ContactController extends Controller
     #[QueryParameter('lists', description: 'Return only contacts on one of these list IDs.', type: 'array<int>')]
     #[QueryParameter('tags', description: 'Return only contacts with one of these tag IDs.', type: 'array<int>')]
     #[QueryParameter('topics', description: 'Return only contacts subscribed to one of these topic IDs.', type: 'array<int>')]
+    #[QueryParameter('email', description: 'Return only the contact with this exact email. To find one contact, use this filter. It is much faster than `search`.', type: 'string')]
     #[QueryParameter('search', description: 'Return only contacts whose name or email contains this text.', type: 'string')]
     #[QueryParameter('include_unsubscribed', description: 'Also return unsubscribed contacts.', type: 'bool', default: false)]
     #[QueryParameter('per_page', description: 'The number of items on one page, from 1 to 100.', type: 'int', default: 25)]
@@ -53,6 +54,8 @@ class ContactController extends Controller
             ->when($topics, fn ($q) => $q->whereHas('topics',
                 fn ($sq) => $sq->whereIn('topics.id', $topics)
                     ->whereNull('contact_topic.unsubscribed_at')))
+            ->when($request->has('email'),
+                fn ($q) => $q->where('email', (string) $request->input('email')))
             ->when($search !== '', fn ($q) => $q->where(fn ($sq) => $sq
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")))

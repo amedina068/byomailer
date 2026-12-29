@@ -442,7 +442,7 @@ class DocumentationPostmanController extends Controller
                     'List Contacts',
                     'GET',
                     'api/v1/contacts',
-                    'List all contacts for the authenticated client. Cursor-paginated. Supports filters: lists[], tags[], topics[], search, include_unsubscribed, per_page, cursor.'
+                    'List all contacts for the authenticated client. Cursor-paginated. Supports filters: lists[], tags[], topics[], email, search, include_unsubscribed, per_page, cursor.'
                 ),
                 $this->buildRequest(
                     'Get Contact',

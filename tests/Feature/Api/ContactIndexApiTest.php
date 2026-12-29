@@ -164,6 +164,40 @@ class ContactIndexApiTest extends TestCase
             ->assertJsonPath('data.0.email', 'john@example.com');
     }
 
+    public function test_index_filters_by_exact_email(): void
+    {
+        $user = User::factory()->create();
+        Contact::factory()->for($user)->create(['email' => 'ana@example.com']);
+        Contact::factory()->for($user)->create(['email' => 'mariana@example.com']);
+        Contact::factory()->for($user)->create(['name' => 'ana@example.com', 'email' => 'other@example.com']);
+        Contact::factory()->for(User::factory()->create())->create(['email' => 'ana@example.com']);
+        Sanctum::actingAs($user, ['*']);
+
+        $this->getJson('/api/v1/contacts?email=ana@example.com')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.email', 'ana@example.com');
+    }
+
+    public function test_the_email_filter_leaves_out_an_unsubscribed_contact_by_default(): void
+    {
+        $user = User::factory()->create();
+        Contact::factory()->for($user)->create(['email' => 'gone@example.com', 'unsubscribed_at' => now()]);
+        Sanctum::actingAs($user, ['*']);
+
+        $this->getJson('/api/v1/contacts?email=gone@example.com')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/contacts?email=gone@example.com&include_unsubscribed=1')->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    public function test_an_empty_email_filter_returns_no_contact(): void
+    {
+        $user = User::factory()->create();
+        Contact::factory()->for($user)->create();
+        Sanctum::actingAs($user, ['*']);
+
+        $this->getJson('/api/v1/contacts?email=')->assertOk()->assertJsonCount(0, 'data');
+    }
+
     public function test_index_includes_sequences_in_response(): void
     {
         $user = User::factory()->create();
