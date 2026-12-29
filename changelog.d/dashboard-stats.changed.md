@@ -1,0 +1,1 @@
+- The dashboard opens without a count of all the mails of the account. The statistics load after the page and can be 60 seconds old. The number of unsubscribes now counts the contacts that unsubscribed themselves, not the mails.
