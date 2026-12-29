@@ -88,10 +88,7 @@ class SequenceController extends Controller
 
         $user = $request->user();
         $emailIdentities = EmailIdentity::query()->orderBy('email')->get();
-        $sequenceStats = $this->sequenceAnalytics->sequenceStats($sequence);
-        $stepStats = $this->sequenceAnalytics->stepStats($sequence->steps);
-        $sequenceMailMetrics = $this->sequenceAnalytics->mailMetricsForSequence($sequence);
-        $stepMailMetrics = $this->sequenceAnalytics->mailMetricsForSteps($sequence->steps);
+        $stats = $this->sequenceAnalytics->pageStats($sequence);
 
         $detectedVariables = $sequence->detectedTemplateVariables();
 
@@ -113,10 +110,10 @@ class SequenceController extends Controller
             )->resolve($request),
             ...$this->filterFormProps($request, $this->filterPreparationService),
             'emailIdentities' => EmailIdentityResource::collection($emailIdentities)->resolve($request),
-            'sequenceStats' => $sequenceStats,
-            'stepStats' => $stepStats,
-            'sequenceMailMetrics' => $sequenceMailMetrics,
-            'stepMailMetrics' => $stepMailMetrics,
+            'sequenceStats' => $stats['sequence'],
+            'stepStats' => $stats['steps'],
+            'sequenceMailMetrics' => $stats['sequenceMails'],
+            'stepMailMetrics' => $stats['stepMails'],
             'detectedVariables' => $detectedVariables,
             'variableDefaults' => $variableDefaults,
             'globalVariableDefaults' => $globalDefaults,
