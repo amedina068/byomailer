@@ -424,6 +424,10 @@ Newsletter chunks and sequence mails go through the `ses-sending` rate limiter. 
 
 An A/B test sends variant A and variant B to two halves of the audience. The status is then `ab_testing`. `PickAbTestWinner` records the winner, sends no email and fires `newsletter.sent`.
 
+The newsletter list (`GET /newsletters`) gets one `NewsletterSummaryResource` for each newsletter. This resource has no body and no metrics. The metrics come after the list, in the deferred prop `metrics`, with the newsletter id as the key.
+
+`NewsletterListMetrics` makes this prop. An old newsletter is `sent` or `failed`, and its send ended more than 7 days ago. The cache keeps the metrics of the old newsletters for 24 hours for each client. The metrics of the other newsletters are live.
+
 ### Sequences
 
 When a contact joins a sequence, `ScheduleFirstSequenceStep` creates the first contact mail with a `scheduled_at` time. `contact-mails:send-due-sequence-steps` runs each minute and claims the due rows. `SendSequenceContactMailJob` sends them. When SES reports the delivery, `ProcessSesEventJob` asks `SequenceStepScheduler` to schedule the next step.

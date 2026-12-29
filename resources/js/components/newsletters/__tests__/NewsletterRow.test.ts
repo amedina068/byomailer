@@ -11,9 +11,20 @@ vi.mock('@/components/projects/ProjectQuickAssign.vue', () => ({
     }),
 }));
 
-import NewsletterRow from '../NewsletterRow.vue';
+import NewsletterRow, { type NewsletterMetrics } from '../NewsletterRow.vue';
 
-const mountRow = (status = 'draft') =>
+const noMetrics = {
+    total: 0,
+    sent: 0,
+    open_rate: null,
+    click_rate: null,
+    unsubscribe_rate: null,
+};
+
+const mountRow = (
+    status = 'draft',
+    metrics: NewsletterMetrics | undefined = noMetrics,
+) =>
     mount(NewsletterRow, {
         attachTo: document.body,
         props: {
@@ -30,19 +41,7 @@ const mountRow = (status = 'draft') =>
                 title: 'April update',
                 subject: 'April update',
                 status,
-                metrics: {
-                    total: 0,
-                    sent: 0,
-                    pending: 0,
-                    opened: 0,
-                    clicked: 0,
-                    bounced: 0,
-                    unsubscribed: 0,
-                    complained: 0,
-                    open_rate: null,
-                    click_rate: null,
-                    unsubscribe_rate: null,
-                },
+                metrics,
             },
         },
     });
@@ -81,5 +80,29 @@ describe('Newsletter row', () => {
 
     it('shows the status label that the server sends', () => {
         expect(mountRow('ab_testing').text()).toContain('A/B testing');
+    });
+
+    it('shows the metrics in the order of the table header', () => {
+        const wrapper = mountRow('draft', {
+            total: 1200,
+            sent: 1100,
+            open_rate: 41.5,
+            click_rate: 7.2,
+            unsubscribe_rate: null,
+        });
+
+        expect(
+            wrapper
+                .findAll('td')
+                .slice(2, 7)
+                .map((cell) => cell.text()),
+        ).toEqual([
+            (1200).toLocaleString(),
+            (1100).toLocaleString(),
+            '41.5%',
+            '7.2%',
+            '—',
+        ]);
+        expect(wrapper.find('.animate-pulse').exists()).toBe(false);
     });
 });

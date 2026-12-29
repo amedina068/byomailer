@@ -1,0 +1,1 @@
+- The newsletter list opens before its metrics load. The list no longer downloads the body of each newsletter. The metrics of a newsletter that was sent more than 7 days ago can be 24 hours old.
