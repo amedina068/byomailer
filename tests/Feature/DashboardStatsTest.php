@@ -176,14 +176,16 @@ class DashboardStatsTest extends TestCase
                 ->where('latestNewsletters.0.id', $latest->id)
                 ->where('latestNewsletters.0.subject', 'Launch email')
                 ->where('latestNewsletters.0.metrics', [
-                    'total' => 10,
+                    'total' => 7,
                     'sent' => 6,
+                    'delivered' => 4,
                     'pending' => 1,
                     'opened' => 2,
                     'clicked' => 1,
                     'bounced' => 1,
                     'unsubscribed' => 1,
                     'complained' => 1,
+                    'delivery_rate' => 66.7,
                     'open_rate' => 33.3,
                     'click_rate' => 16.7,
                     'unsubscribe_rate' => 16.7,

@@ -1,0 +1,1 @@
+- The "Recipients" number of the latest newsletters on the dashboard counted a mail two times when it bounced, or when its contact unsubscribed or complained. It now shows the same number as the newsletter list.
