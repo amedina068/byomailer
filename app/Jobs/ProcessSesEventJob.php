@@ -36,6 +36,8 @@ class ProcessSesEventJob implements ShouldQueue
     use Queueable;
     use SerializesModels;
 
+    public int $timeout = 60;
+
     private const string BOUNCE_TYPE_PERMANENT = 'permanent';
 
     /**

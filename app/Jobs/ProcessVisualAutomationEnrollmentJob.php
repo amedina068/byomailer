@@ -20,6 +20,8 @@ class ProcessVisualAutomationEnrollmentJob implements ShouldBeUnique, ShouldQueu
      */
     public int $uniqueFor = 600;
 
+    public int $timeout = 60;
+
     public function __construct(public int $enrollmentId) {}
 
     public function uniqueId(): string

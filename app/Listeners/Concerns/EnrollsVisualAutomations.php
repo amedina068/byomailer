@@ -14,6 +14,8 @@ use Throwable;
  */
 trait EnrollsVisualAutomations
 {
+    public int $timeout = 60;
+
     public function __construct(private VisualAutomationEngine $engine) {}
 
     public function viaQueue(): string

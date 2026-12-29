@@ -23,6 +23,21 @@ class DockerRuntimeFilesTest extends TestCase
         $this->assertSame($horizonQueues, $workerQueues);
     }
 
+    /**
+     * The image has one worker for all the queues. During a send, the chunks
+     * that wait for the send rate stay in `newsletter`, so a queue after it
+     * waits until the send is complete. The queues with short jobs come first.
+     */
+    public function test_the_short_jobs_of_the_image_do_not_wait_for_a_newsletter(): void
+    {
+        $run = (string) file_get_contents(base_path('deploy/docker/s6-rc.d/byomailer-queue/run'));
+
+        $this->assertStringContainsString(
+            '--queue=ses-events,automations,sequences,tracking-domains,newsletter,default,webhooks ',
+            $run,
+        );
+    }
+
     public function test_the_queue_worker_gives_a_job_the_longest_timeout_of_horizon(): void
     {
         $run = (string) file_get_contents(base_path('deploy/docker/s6-rc.d/byomailer-queue/run'));

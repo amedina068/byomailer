@@ -10,6 +10,10 @@ class WebhookEventListener implements ShouldQueue
 {
     public string $queue = 'webhooks';
 
+    public int $tries = 5;
+
+    public int $timeout = 30;
+
     public function __construct(private WebhookDispatcher $dispatcher) {}
 
     public function handle(WebhookEventContract $event): void
