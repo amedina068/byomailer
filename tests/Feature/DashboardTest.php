@@ -196,7 +196,7 @@ class DashboardTest extends TestCase
             ->for($contact)
             ->unsubscribed()
             ->create();
-        $contact->forceFill(['unsubscribed_at' => now()])->save();
+        $contact->forceFill(['unsubscribed_at' => now(), 'unsubscribed_by_contact' => true])->save();
 
         // 1 click this week
         $sentMail = ContactMail::factory()

@@ -602,7 +602,7 @@ The first response of `GET /dashboard` reads no row of `contact_mails`. `Dashboa
 
 - One query on `contact_mails_client_sent_at_index` counts the mails. It starts on the first day of the month or 5 days before the 7-day window, whichever is earlier. A delivery or a bounce that comes after this margin is not in the count.
 - The query has an index hint. `delivered_at` is not in the index, so without the hint MySQL reads each mail of the client.
-- The number of unsubscribes counts contacts with `contacts.unsubscribed_at`, as the contact growth chart does. It includes the contacts that the app unsubscribed after a hard bounce or a complaint.
+- The number of unsubscribes counts the contacts that unsubscribed themselves (`contacts.unsubscribed_by_contact`). It does not include the contacts that a user or the app unsubscribed, for example after a hard bounce. The contact growth chart counts all of them.
 - `Newsletter::scopeWithMetricsCounts()` counts the mails of the five latest newsletters with one query.
 
 ### REST API (`routes/api.php`, under `/api/v1`)

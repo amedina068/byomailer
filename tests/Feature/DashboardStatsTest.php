@@ -98,8 +98,10 @@ class DashboardStatsTest extends TestCase
     public function test_unsubscribes_count_contacts_and_do_not_depend_on_the_send_date(): void
     {
         $user = User::factory()->create();
-        $contact = Contact::factory()->for($user)->create(['unsubscribed_at' => now()->subDay()]);
-        Contact::factory()->for($user)->create(['unsubscribed_at' => now()->subDays(8)]);
+        $contact = Contact::factory()->for($user)->create(['unsubscribed_at' => now()->subDay(), 'unsubscribed_by_contact' => true]);
+        Contact::factory()->for($user)->create(['unsubscribed_at' => now()->subDays(8), 'unsubscribed_by_contact' => true]);
+        // The app unsubscribed this contact after a hard bounce.
+        Contact::factory()->for($user)->create(['unsubscribed_at' => now()->subDay(), 'unsubscribed_by_contact' => false]);
 
         ContactMail::factory()->count(2)->for($contact)->unsubscribed()->create(['sent_at' => now()->subMonths(4)]);
 
@@ -110,7 +112,7 @@ class DashboardStatsTest extends TestCase
     {
         $user = User::factory()->create();
         $other = User::factory()->create();
-        $otherContact = Contact::factory()->for($other)->create(['unsubscribed_at' => now()]);
+        $otherContact = Contact::factory()->for($other)->create(['unsubscribed_at' => now(), 'unsubscribed_by_contact' => true]);
         $otherMail = ContactMail::factory()->for($otherContact)->bounced()->create();
         ContactMailClick::factory()->create([
             'contact_mail_id' => $otherMail->id,

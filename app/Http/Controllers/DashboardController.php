@@ -80,6 +80,7 @@ class DashboardController extends Controller
 
     /**
      * The unsubscribes count contacts, not mails, because an unsubscribe can come months after the send.
+     * A contact that the app unsubscribed after a bounce or a complaint is not in this count.
      *
      * @return array{monthlySesCost: array{emails_sent: int, estimated_cost: float}, weeklyStats: array{sent: int, delivered: int, unsubscribed: int, clicked: int, bounced: int}}
      */
@@ -108,7 +109,10 @@ class DashboardController extends Controller
             'weeklyStats' => [
                 'sent' => (int) $mails->weekly_sent,
                 'delivered' => (int) $mails->weekly_delivered,
-                'unsubscribed' => $client->contacts()->where('unsubscribed_at', '>=', $sevenDaysAgo)->count(),
+                'unsubscribed' => $client->contacts()
+                    ->where('unsubscribed_by_contact', true)
+                    ->where('unsubscribed_at', '>=', $sevenDaysAgo)
+                    ->count(),
                 'clicked' => ContactMailClick::query()
                     ->join('contact_mails', 'contact_mails.id', '=', 'contact_mail_clicks.contact_mail_id')
                     ->where('contact_mails.client_id', $client->id)
