@@ -16,6 +16,7 @@ use App\Events\SequenceStepSent;
 use App\Listeners\RunAutomationsForSyncedTags;
 use App\Listeners\WebhookEventListener;
 use App\Models\Contact;
+use App\Models\WebhookEndpoint;
 use Illuminate\Auth\Events\Authenticated;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Events\CallQueuedListener;
@@ -85,6 +86,7 @@ class EventListenerRegistrationTest extends TestCase
     public function test_a_subscribe_queues_one_webhook_delivery(): void
     {
         $contact = Contact::factory()->create();
+        WebhookEndpoint::factory()->create(['client_id' => $contact->client_id]);
 
         Queue::fake();
 

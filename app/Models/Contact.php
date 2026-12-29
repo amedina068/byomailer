@@ -303,6 +303,10 @@ class Contact extends Model
      */
     private function dispatchListsSynced(array $result): void
     {
+        if (! $this->syncChangedMembership($result)) {
+            return;
+        }
+
         $hasRelevantAutomations = $this->hasLiveAutomationsFor(['contact_added_to_list', 'removed_from_list'])
             || $this->hasLiveVisualAutomations();
 
@@ -380,10 +384,26 @@ class Contact extends Model
     }
 
     /**
+     * Many API clients send the same lists and tags again on each update. Such
+     * a sync adds nothing and removes nothing, so it fires no event. The
+     * `updated` ids only have new pivot values, and no listener reads them.
+     *
+     * @param  array{attached?: array<int, int>, detached?: array<int, int>, updated?: array<int, int>}  $result
+     */
+    private function syncChangedMembership(array $result): bool
+    {
+        return ! empty($result['attached']) || ! empty($result['detached']);
+    }
+
+    /**
      * @param  array{attached?: array<int, int>, detached?: array<int, int>, updated?: array<int, int>}  $result
      */
     private function dispatchTagsSynced(array $result): void
     {
+        if (! $this->syncChangedMembership($result)) {
+            return;
+        }
+
         $hasRelevantAutomations = $this->hasLiveAutomationsFor(['tag_added', 'removed_tag'])
             || $this->hasLiveVisualAutomations();
 
