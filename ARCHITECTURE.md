@@ -471,6 +471,10 @@ SES sends each event (send, delivery, open, click, bounce, complaint, reject, re
 2. `ProcessSesEventJob` runs on the `ses-events` queue. It finds the clients that own the topic, and looks for the contact mail in those clients only.
 3. The job updates the contact mail. A status never moves back, and a terminal event always wins.
 
+Each event runs in one transaction. `ContactMail::lockWithContact()` locks the contact row first, then the mail row, and reads both again. So the events of one contact run one after the other, and a status comes from the current row. After a deadlock, the transaction runs again, 3 times at most. The Laravel events of the transaction start after the commit, so a retry does not send them two times.
+
+A transaction that changes the mails of one contact must lock the contact first. `SequenceStepScheduler::exitSequence` and the skip of a step in `SendSequenceContactMailJob` use the same order. A `catch` block in such a transaction must throw a deadlock error again, because the database has already rolled back the transaction.
+
 The job also does these steps:
 
 - A hard bounce or a complaint unsubscribes the contact and adds a `BlacklistedEmail` row.

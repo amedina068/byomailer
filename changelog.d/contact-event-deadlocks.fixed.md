@@ -1,0 +1,1 @@
+- Email events that come at the same moment for one contact, for example the clicks of a link scanner, no longer cause a deadlock on MySQL. If a deadlock occurs, the app applies the event again. The status of a mail no longer goes back from `opened` to `delivered` when the two events come together. A deadlock no longer stops a contact in a sequence when a step is skipped.

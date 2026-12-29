@@ -333,10 +333,16 @@ class SendSequenceContactMailJob implements ShouldQueue
     {
         try {
             DB::transaction(function () use ($mail, $sequenceStepScheduler): void {
-                $mail->forceFill(['status' => 'skipped', 'reserved_at' => null])->save();
+                $currentMail = $mail->lockWithContact();
 
-                $sequenceStepScheduler->scheduleNextStep($mail);
-            });
+                if (! $currentMail) {
+                    return;
+                }
+
+                $currentMail->forceFill(['status' => 'skipped', 'reserved_at' => null])->save();
+
+                $sequenceStepScheduler->scheduleNextStep($currentMail);
+            }, attempts: 3);
         } catch (Throwable $e) {
             $this->markFailed($mail, mb_substr($e->getMessage(), 0, 500));
 
