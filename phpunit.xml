@@ -34,8 +34,6 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
-        <!-- `npm run build` writes bootstrap/ssr/ssr.js. With SSR on, each page test would call the SSR server, and the tests block that call. -->
-        <env name="INERTIA_SSR_ENABLED" value="false" force="true"/>
         <env name="TRACKING_PROXY_IP" value="203.0.113.10"/>
         <env name="TRACKING_PROXY_ASK_TOKEN" value="test-ask-token"/>
         <!-- A test must never reach AWS. The AWS SDK sends each call to this closed local port, so a call that a test did not fake fails at once. -->

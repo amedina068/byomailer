@@ -4,7 +4,7 @@
     "license": "AGPL-3.0-only",
     "type": "module",
     "scripts": {
-        "build": "vite build && vite build --ssr",
+        "build": "vite build",
         "dev": "vite",
         "format": "prettier --write resources/",
         "format:check": "prettier --check resources/",
@@ -12,7 +12,6 @@
         "lint:changed": "git diff --name-only --diff-filter=ACMR $(git merge-base origin/main HEAD) -- 'resources/js/*.vue' 'resources/js/*.ts' 'resources/js/*.js' | xargs -r sh -c 'eslint --no-warn-ignored \"$@\" && prettier --check \"$@\"' lint",
         "test": "vitest run",
         "test:watch": "vitest",
-        "test:ssr": "node tests/Ssr/render-smoke.mjs",
         "test:e2e": "playwright test",
         "types": "vue-tsc --noEmit"
     },

@@ -8,6 +8,10 @@ This file lists the changes to the code for each release. The release notes for 
 
 ## [Unreleased]
 
+### Removed
+
+- Server-side rendering (SSR). `npm run build` no longer writes `bootstrap/ssr/ssr.js`, and the app renders all pages in the browser. The app ignores `INERTIA_SSR_ENABLED`, so you can remove it from `.env`. If a process manager runs `php artisan inertia:start-ssr`, remove that process.
+
 ## [0.2.0] - 2026-11-26
 
 BYOMailer runs in one container with no settings, and AI agents can install and operate it.

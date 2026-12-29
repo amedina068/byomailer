@@ -732,7 +732,6 @@ Other commands:
 | PHPUnit (feature and unit) | `tests/Feature`, `tests/Unit` | `php artisan test --parallel` |
 | Vitest (Vue and TypeScript) | `resources/js/**/*.test.ts` | `npm test` |
 | Playwright (end to end) | `tests/e2e` | `npm run test:e2e` |
-| SSR smoke test | `tests/Ssr` | `npm run test:ssr` |
 | Load tests (k6) | `tests/load` | Read `tests/load/README.md` |
 
 `phpunit.xml` uses SQLite, the `sync` queue and the `array` cache. `tests/Concerns` has helpers for SES notifications and the SES send queue. Vitest uses `happy-dom`.
