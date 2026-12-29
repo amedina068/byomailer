@@ -238,12 +238,13 @@ class ContactDeadlockRetryTest extends TestCase
 
     /**
      * Throw the error of a MySQL deadlock before the first statements that
-     * start with this SQL.
+     * start with this SQL. MySQL quotes the names with backticks, and SQLite
+     * with double quotes.
      */
     private function deadlockOn(string $statement, int $times = 1): void
     {
         DB::connection()->beforeExecuting(function (string $query) use ($statement, $times): void {
-            if ($this->deadlocks < $times && Str::startsWith($query, $statement)) {
+            if ($this->deadlocks < $times && Str::startsWith(str_replace('`', '"', $query), $statement)) {
                 $this->deadlocks++;
 
                 throw new PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock; try restarting transaction');

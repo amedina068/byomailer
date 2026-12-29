@@ -45,7 +45,7 @@ class ProcessSesOpenGeoTrackingTest extends TestCase
 
         $updates = array_filter(
             array_column(DB::getQueryLog(), 'query'),
-            fn (string $query): bool => str_starts_with($query, 'update "contact_mails"'),
+            fn (string $query): bool => str_starts_with(str_replace('`', '"', $query), 'update "contact_mails"'),
         );
         $this->assertCount(1, $updates);
         $this->assertSame('opened', $contactMail->refresh()->status);

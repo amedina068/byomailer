@@ -184,14 +184,15 @@ class SesEventStatusOrderingTest extends TestCase
 
     /**
      * Run the callback one time, after the first read of the mail and before
-     * the transaction of the event starts.
+     * the transaction of the event starts. MySQL quotes the names with
+     * backticks, and SQLite with double quotes.
      */
     private function afterTheMailLookup(Closure $callback): void
     {
         $lookedUp = false;
 
         DB::listen(function (QueryExecuted $query) use (&$lookedUp, $callback): void {
-            if (! $lookedUp && Str::is('select*from "contact_mails"*"client_id" in*', $query->sql)) {
+            if (! $lookedUp && Str::is('select*from "contact_mails"*"client_id" in*', str_replace('`', '"', $query->sql))) {
                 $lookedUp = true;
                 $callback();
             }
