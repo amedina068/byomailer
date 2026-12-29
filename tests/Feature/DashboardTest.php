@@ -196,6 +196,7 @@ class DashboardTest extends TestCase
             ->for($contact)
             ->unsubscribed()
             ->create();
+        $contact->forceFill(['unsubscribed_at' => now()])->save();
 
         // 1 click this week
         $sentMail = ContactMail::factory()
@@ -223,12 +224,14 @@ class DashboardTest extends TestCase
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Dashboard')
-            ->has('weeklyStats')
-            ->where('weeklyStats.sent', 5)
-            ->where('weeklyStats.delivered', 1)
-            ->where('weeklyStats.bounced', 1)
-            ->where('weeklyStats.unsubscribed', 1)
-            ->where('weeklyStats.clicked', 1)
+            ->missing('stats')
+            ->loadDeferredProps('stats', fn (Assert $page) => $page
+                ->where('stats.weeklyStats.sent', 5)
+                ->where('stats.weeklyStats.delivered', 1)
+                ->where('stats.weeklyStats.bounced', 1)
+                ->where('stats.weeklyStats.unsubscribed', 1)
+                ->where('stats.weeklyStats.clicked', 1)
+            )
         );
 
         Carbon::setTestNow();
@@ -333,8 +336,11 @@ class DashboardTest extends TestCase
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Dashboard')
-            ->where('monthlySesCost.emails_sent', 5)
-            ->where('monthlySesCost.estimated_cost', 0)
+            ->missing('stats')
+            ->loadDeferredProps('stats', fn (Assert $page) => $page
+                ->where('stats.monthlySesCost.emails_sent', 5)
+                ->where('stats.monthlySesCost.estimated_cost', 0)
+            )
         );
 
         Carbon::setTestNow();
@@ -360,8 +366,11 @@ class DashboardTest extends TestCase
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Dashboard')
-            ->where('monthlySesCost.emails_sent', 50)
-            ->where('monthlySesCost.estimated_cost', 0.01)
+            ->missing('stats')
+            ->loadDeferredProps('stats', fn (Assert $page) => $page
+                ->where('stats.monthlySesCost.emails_sent', 50)
+                ->where('stats.monthlySesCost.estimated_cost', 0.01)
+            )
         );
 
         Carbon::setTestNow();
@@ -376,8 +385,11 @@ class DashboardTest extends TestCase
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Dashboard')
-            ->where('monthlySesCost.emails_sent', 0)
-            ->where('monthlySesCost.estimated_cost', 0)
+            ->missing('stats')
+            ->loadDeferredProps('stats', fn (Assert $page) => $page
+                ->where('stats.monthlySesCost.emails_sent', 0)
+                ->where('stats.monthlySesCost.estimated_cost', 0)
+            )
         );
     }
 
@@ -390,11 +402,14 @@ class DashboardTest extends TestCase
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Dashboard')
-            ->where('weeklyStats.sent', 0)
-            ->where('weeklyStats.delivered', 0)
-            ->where('weeklyStats.bounced', 0)
-            ->where('weeklyStats.unsubscribed', 0)
-            ->where('weeklyStats.clicked', 0)
+            ->missing('stats')
+            ->loadDeferredProps('stats', fn (Assert $page) => $page
+                ->where('stats.weeklyStats.sent', 0)
+                ->where('stats.weeklyStats.delivered', 0)
+                ->where('stats.weeklyStats.bounced', 0)
+                ->where('stats.weeklyStats.unsubscribed', 0)
+                ->where('stats.weeklyStats.clicked', 0)
+            )
         );
     }
 

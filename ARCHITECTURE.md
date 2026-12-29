@@ -596,6 +596,15 @@ A visual automation can have goals and exit conditions in `workflow.goals` and `
 
 The dashboard pages are Inertia pages in `resources/js/pages`. Wayfinder makes the route helpers in `resources/js/actions`, `resources/js/routes` and `resources/js/wayfinder`. Git ignores these folders.
 
+### Dashboard statistics
+
+The first response of `GET /dashboard` reads no row of `contact_mails`. `DashboardController` sends the statistics in the deferred prop `stats`. The cache keeps them for 60 seconds for each client.
+
+- One query on `contact_mails_client_sent_at_index` counts the mails. It starts on the first day of the month or 5 days before the 7-day window, whichever is earlier. A delivery or a bounce that comes after this margin is not in the count.
+- The query has an index hint. `delivered_at` is not in the index, so without the hint MySQL reads each mail of the client.
+- The number of unsubscribes counts contacts with `contacts.unsubscribed_at`, as the contact growth chart does. It includes the contacts that the app unsubscribed after a hard bounce or a complaint.
+- `Newsletter::scopeWithMetricsCounts()` counts the mails of the five latest newsletters with one query.
+
 ### REST API (`routes/api.php`, under `/api/v1`)
 
 Each route takes a Sanctum token (`auth:sanctum`), `EnforceAccessLevel` and the `api` rate limiter (`API_RATE_LIMIT` requests each minute, default 300). The resources are contacts, tags, lists, list contacts, topics, blocks, email identities (read only), email templates (read only), newsletters (with the link report), email logs, projects, sequences (read, stats, variables, step filters, step link report), webhook endpoints and visual automations (create, read, update, delete, status, and the emails of the `send_email` steps).
