@@ -64,13 +64,22 @@ test.describe('visual automations', () => {
         );
 
         // The action is drawn under the condition, not on top of the trigger.
-        const trigger = await stepNode(page, 'trigger').boundingBox();
-        const conditionBox = await stepNode(page, 'condition').boundingBox();
-        const actionBox = await stepNode(page, 'action').boundingBox();
-        expect(conditionBox!.y).toBeGreaterThan(trigger!.y + trigger!.height);
-        expect(actionBox!.y).toBeGreaterThan(
-            conditionBox!.y + conditionBox!.height,
-        );
+        // The canvas moves while it fits the workflow, so one read of the
+        // boxes can mix two positions.
+        await expect(async () => {
+            const trigger = await stepNode(page, 'trigger').boundingBox();
+            const conditionBox = await stepNode(
+                page,
+                'condition',
+            ).boundingBox();
+            const actionBox = await stepNode(page, 'action').boundingBox();
+            expect(conditionBox!.y).toBeGreaterThan(
+                trigger!.y + trigger!.height,
+            );
+            expect(actionBox!.y).toBeGreaterThan(
+                conditionBox!.y + conditionBox!.height,
+            );
+        }).toPass({ timeout: 10_000 });
 
         // The empty "No" branch offers a new step.
         await expect(
