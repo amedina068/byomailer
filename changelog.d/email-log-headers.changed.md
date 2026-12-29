@@ -1,0 +1,1 @@
+- The email log no longer keeps the full list of mail headers (`mail.headers` and `mail.headersTruncated`) in `sns_payload`, so each row uses less space. The log page and `GET /api/v1/email-logs` do not show these keys for new events. `mail.commonHeaders` still has the sender, the recipient and the subject. The old rows do not change.

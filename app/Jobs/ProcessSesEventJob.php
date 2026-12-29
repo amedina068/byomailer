@@ -23,6 +23,7 @@ use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -41,6 +42,14 @@ class ProcessSesEventJob implements ShouldQueue
     public int $timeout = 60;
 
     private const string BOUNCE_TYPE_PERMANENT = 'permanent';
+
+    /**
+     * The email log does not keep the full list of headers. It uses much space,
+     * and `mail.commonHeaders` has the sender, the recipient and the subject.
+     *
+     * @var list<string>
+     */
+    private const array HEADER_KEYS = ['mail.headers', 'mail.headersTruncated'];
 
     /**
      * Soft bounces in a row that suppress a contact. A delivery resets the count.
@@ -691,7 +700,7 @@ class ProcessSesEventJob implements ShouldQueue
                 ->where('message_id', $messageId)
                 ->update([
                     'status' => $status,
-                    'sns_payload' => json_encode($event),
+                    'sns_payload' => json_encode(Arr::except($event, self::HEADER_KEYS)),
                     'updated_at' => now(),
                 ]);
         } catch (Throwable $e) {

@@ -63,6 +63,36 @@ class EmailLogSnsUpdateTest extends TestCase
         $this->assertSame('DELIVERY', $log->sns_payload['eventType']);
     }
 
+    public function test_the_email_log_does_not_keep_the_full_list_of_headers(): void
+    {
+        $contactMail = ContactMail::factory()->create(['status' => 'sent']);
+        EmailLog::factory()->create([
+            'client_id' => $contactMail->client_id,
+            'message_id' => 'message-1',
+            'status' => 'sent',
+        ]);
+
+        ProcessSesEventJob::dispatchSync($this->sesNotification([
+            [
+                'eventType' => 'Bounce',
+                'mail' => [
+                    'messageId' => 'message-1',
+                    'destination' => ['ana@example.com'],
+                    'headersTruncated' => false,
+                    'headers' => [['name' => 'Subject', 'value' => 'Launch email']],
+                    'commonHeaders' => ['subject' => 'Launch email'],
+                    'tags' => ['contact_mail_id' => [(string) $contactMail->id]],
+                ],
+                'bounce' => ['bounceType' => 'Transient', 'timestamp' => now()->toISOString()],
+            ],
+        ]));
+
+        $payload = EmailLog::withoutGlobalScopes()->where('message_id', 'message-1')->sole()->sns_payload;
+        $this->assertSame(['messageId', 'destination', 'commonHeaders', 'tags'], array_keys($payload['mail']));
+        $this->assertSame('Launch email', $payload['mail']['commonHeaders']['subject']);
+        $this->assertSame('Transient', $payload['bounce']['bounceType']);
+    }
+
     public function test_bounce_event_updates_email_log_status(): void
     {
         Carbon::setTestNow(now()->startOfSecond());
