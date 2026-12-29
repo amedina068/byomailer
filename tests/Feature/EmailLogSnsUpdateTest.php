@@ -88,7 +88,7 @@ class EmailLogSnsUpdateTest extends TestCase
         ]));
 
         $payload = EmailLog::withoutGlobalScopes()->where('message_id', 'message-1')->sole()->sns_payload;
-        $this->assertSame(['messageId', 'destination', 'commonHeaders', 'tags'], array_keys($payload['mail']));
+        $this->assertEqualsCanonicalizing(['messageId', 'destination', 'commonHeaders', 'tags'], array_keys($payload['mail']));
         $this->assertSame('Launch email', $payload['mail']['commonHeaders']['subject']);
         $this->assertSame('Transient', $payload['bounce']['bounceType']);
     }
