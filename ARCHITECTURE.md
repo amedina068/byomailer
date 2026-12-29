@@ -488,10 +488,14 @@ Each email identity has its own open and click tracking flags. SES does the trac
 
 A **custom tracking domain** replaces the SES tracking host in links and in the open pixel:
 
-1. The domain owner points an A record to `TRACKING_PROXY_IP`.
+1. The domain owner adds a CNAME record to `r.<region>.awstrack.me` with the Cloudflare proxy on. Cloudflare serves the certificate, because SES has none for the domain.
 2. `email-identities:check-tracking-domain-dns` runs every 30 minutes. It dispatches `VerifyTrackingDomainJob` for each domain that is not verified.
-3. `TrackingDomainVerifier` makes sure that the A record is correct. Then it sets the domain in the SES tracking options.
-4. The TLS proxy (Caddy with on-demand TLS) calls `GET /tls/ask` with `TRACKING_PROXY_ASK_TOKEN`. The endpoint answers 200 only for a verified domain.
+3. `TrackingDomainVerifier` uses `SesTrackingProbe` to open the domain over HTTPS. SES sends its region in a header. If the region is the region of the credential, the verifier sets the domain in the SES tracking options.
+
+An install can also run a Caddy proxy with on-demand TLS, for domains with no CDN (`deploy/tracking-proxy/Caddyfile`):
+
+1. The domain owner points an A record to `TRACKING_PROXY_IP`. The verifier then uses the proxy and does not use the probe.
+2. Caddy calls `GET /tls/ask` with `TRACKING_PROXY_ASK_TOKEN`. The endpoint answers 200 only for a verified domain, or for a domain that the verifier activates now.
 
 A **custom link domain** serves the unsubscribe and preference links of an identity, for example `links.example.com`:
 

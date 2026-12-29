@@ -1,0 +1,1 @@
+- A custom tracking domain can use a CNAME record to AWS with the Cloudflare proxy on. The Caddy tracking proxy is now optional. The identity page shows the CNAME record for your AWS region.

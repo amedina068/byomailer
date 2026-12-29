@@ -2,7 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { PhArrowsClockwise, PhClock } from '@phosphor-icons/vue';
 import axios from 'axios';
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 
 import CustomTrackingDomainCheckController from '@/actions/App/Http/Controllers/Settings/CustomTrackingDomainCheckController';
 import CustomTrackingDomainController from '@/actions/App/Http/Controllers/Settings/CustomTrackingDomainController';
@@ -18,6 +18,7 @@ const props = defineProps<{
     identityId: number;
     customTrackingDomain?: string | null;
     customTrackingDomainVerifiedAt?: string | null;
+    customTrackingCnameTarget?: string | null;
     customTrackingARecordIp?: string | null;
 }>();
 
@@ -32,6 +33,13 @@ const state = reactive({
     checkError: '',
     checkNotVerified: false,
 });
+
+const dnsRecords = computed(() =>
+    [
+        { type: 'CNAME', value: props.customTrackingCnameTarget },
+        { type: 'A', value: props.customTrackingARecordIp },
+    ].filter((record) => !!record.value),
+);
 
 const confirmRemoveOpen = ref(false);
 
@@ -189,44 +197,67 @@ const checkDns = async (): Promise<void> => {
                         />
                     </div>
 
-                    <p class="text-sm" style="color: var(--bm-text-2)">
-                        Add the following A record at your DNS provider:
-                    </p>
-
                     <div
-                        class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3 sm:gap-4"
+                        v-for="(record, index) in dnsRecords"
+                        :key="record.type"
+                        class="space-y-3"
                     >
-                        <div>
-                            <div
-                                class="font-medium"
-                                style="color: var(--bm-text-3)"
-                            >
-                                Type
+                        <p class="text-sm" style="color: var(--bm-text-2)">
+                            <template v-if="index > 0">
+                                Without Cloudflare, add this A record instead:
+                            </template>
+                            <template v-else>
+                                Add this {{ record.type }} record at your DNS
+                                provider:
+                            </template>
+                        </p>
+
+                        <dl
+                            class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-[4rem_1fr_1fr] sm:gap-4"
+                        >
+                            <div>
+                                <dt
+                                    class="font-medium"
+                                    style="color: var(--bm-text-3)"
+                                >
+                                    Type
+                                </dt>
+                                <dd class="font-mono">{{ record.type }}</dd>
                             </div>
-                            <div class="font-mono">A</div>
-                        </div>
-                        <div>
-                            <div
-                                class="font-medium"
-                                style="color: var(--bm-text-3)"
-                            >
-                                Name
+                            <div>
+                                <dt
+                                    class="font-medium"
+                                    style="color: var(--bm-text-3)"
+                                >
+                                    Name
+                                </dt>
+                                <dd class="font-mono break-all">
+                                    {{ customTrackingDomain }}
+                                </dd>
                             </div>
-                            <div class="font-mono break-all">
-                                {{ customTrackingDomain }}
+                            <div>
+                                <dt
+                                    class="font-medium"
+                                    style="color: var(--bm-text-3)"
+                                >
+                                    Value
+                                </dt>
+                                <dd class="font-mono break-all">
+                                    {{ record.value }}
+                                </dd>
                             </div>
-                        </div>
-                        <div>
-                            <div
-                                class="font-medium"
-                                style="color: var(--bm-text-3)"
-                            >
-                                Value
-                            </div>
-                            <div class="font-mono break-all">
-                                {{ customTrackingARecordIp }}
-                            </div>
-                        </div>
+                        </dl>
+
+                        <p
+                            v-if="record.type === 'CNAME'"
+                            class="text-sm"
+                            style="color: var(--bm-text-2)"
+                        >
+                            In Cloudflare, turn on the proxy (orange cloud) for
+                            this record. AWS has no HTTPS certificate for your
+                            domain, so Cloudflare must serve it. If the zone has
+                            firewall rules, skip them for this domain.
+                        </p>
                     </div>
 
                     <div
@@ -258,8 +289,8 @@ const checkDns = async (): Promise<void> => {
                         <Alert v-if="state.checkNotVerified">
                             <PhClock :size="14" />
                             <AlertDescription>
-                                DNS record not yet detected. Allow time for
-                                propagation.
+                                The domain does not reach AWS yet. A new DNS
+                                record can take some minutes.
                             </AlertDescription>
                         </Alert>
                     </div>

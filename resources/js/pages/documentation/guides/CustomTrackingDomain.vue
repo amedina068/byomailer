@@ -165,9 +165,8 @@ const { activeSection, sidebarItems } = useDocumentationSidebar(
                             class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400"
                         >
                             <strong>Important:</strong> Always use a subdomain,
-                            not your root domain. Pointing the root A record at
-                            our proxy would break every other service on your
-                            domain.
+                            not your root domain. A tracking record on the root
+                            domain stops your website.
                         </div>
                     </CardContent>
                 </Card>
@@ -188,18 +187,16 @@ const { activeSection, sidebarItems } = useDocumentationSidebar(
                     <CardContent class="space-y-3">
                         <p class="text-sm text-muted-foreground">
                             Go to
-                            <strong>Settings &rarr; Email Credentials</strong>
-                            and scroll to the
-                            <strong>Custom Tracking Domain</strong> section.
-                            Check the box, enter your chosen subdomain, and
-                            click <strong>Save Tracking Domain</strong>.
+                            <strong>Settings &rarr; Email identities</strong>
+                            and open the identity. In the
+                            <strong>Custom tracking domain</strong> section,
+                            check the box, enter your subdomain, and click
+                            <strong>Save tracking domain</strong>.
                         </p>
                         <p class="text-sm text-muted-foreground">
-                            BYOMailer will show you the exact IP address to use
-                            as the A record value. Tracking links are then
-                            served over HTTPS through our managed proxy, which
-                            holds a valid Let's Encrypt certificate for your
-                            subdomain.
+                            BYOMailer then shows the DNS record that you must
+                            add. Its value is the SES tracking host of your AWS
+                            region.
                         </p>
                     </CardContent>
                 </Card>
@@ -213,16 +210,16 @@ const { activeSection, sidebarItems } = useDocumentationSidebar(
                                 3
                             </div>
                             <CardTitle class="text-base"
-                                >Add the A Record</CardTitle
+                                >Add the CNAME Record in Cloudflare</CardTitle
                             >
                         </div>
                     </CardHeader>
                     <CardContent class="space-y-3">
                         <p class="text-sm text-muted-foreground">
-                            In your DNS provider (Cloudflare, Route 53,
-                            Namecheap, etc.), create an A record pointing your
-                            subdomain at the IP shown on your Email Credentials
-                            page:
+                            In the Cloudflare zone of your domain, add the CNAME
+                            record that the identity page shows. For the region
+                            <code class="text-xs">us-east-1</code>, the record
+                            is:
                         </p>
                         <div class="overflow-hidden rounded-lg border">
                             <table class="w-full text-sm">
@@ -247,22 +244,30 @@ const { activeSection, sidebarItems } = useDocumentationSidebar(
                                 </thead>
                                 <tbody>
                                     <tr>
-                                        <td class="px-4 py-2 font-mono">A</td>
+                                        <td class="px-4 py-2 font-mono">
+                                            CNAME
+                                        </td>
                                         <td class="px-4 py-2 font-mono">
                                             byot
                                         </td>
                                         <td class="px-4 py-2 font-mono">
-                                            &lt;ip from settings&gt;
+                                            r.us-east-1.awstrack.me
                                         </td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
                         <p class="text-sm text-muted-foreground">
-                            If you use Cloudflare, make sure the proxy is
-                            <strong>disabled</strong> (grey cloud / DNS only)
-                            for this record so our proxy can issue and serve the
-                            TLS certificate directly.
+                            Turn on the <strong>proxy</strong> (orange cloud)
+                            for this record. AWS has no HTTPS certificate for
+                            your domain. Cloudflare serves the domain with its
+                            own certificate and sends each request to AWS.
+                        </p>
+                        <p class="text-sm text-muted-foreground">
+                            If the zone has firewall rules, add a rule that
+                            skips them for the tracking domain. A rule that
+                            blocks or challenges a reader also stops the click
+                            and the open.
                         </p>
                     </CardContent>
                 </Card>
@@ -282,11 +287,10 @@ const { activeSection, sidebarItems } = useDocumentationSidebar(
                     </CardHeader>
                     <CardContent class="space-y-3">
                         <p class="text-sm text-muted-foreground">
-                            Back on the Email Credentials page, click
-                            <strong>Check Status</strong>. BYOMailer will verify
-                            that your A record points to our proxy and
-                            automatically activate the custom tracking domain on
-                            SES.
+                            On the identity page, click
+                            <strong>Check status</strong>. BYOMailer opens the
+                            domain over HTTPS. If SES answers from your AWS
+                            region, BYOMailer activates the domain on SES.
                         </p>
                         <p class="text-sm text-muted-foreground">
                             DNS changes can take a few minutes to propagate. If
@@ -330,11 +334,14 @@ const { activeSection, sidebarItems } = useDocumentationSidebar(
                 <div class="rounded-lg border p-4">
                     <p class="text-sm text-muted-foreground">
                         <strong class="text-foreground"
-                            >Disable Cloudflare proxy.</strong
+                            >Without Cloudflare.</strong
                         >
-                        If your DNS is managed by Cloudflare, the A record must
-                        use "DNS only" mode (grey cloud). Cloudflare's proxy
-                        will block our certificate issuance and break tracking.
+                        Another CDN also works if it has a certificate for your
+                        domain and sends the original host name to AWS. If the
+                        server has a Caddy tracking proxy, the identity page
+                        also shows an A record. Use that record in place of the
+                        CNAME record. In Cloudflare, set the A record to "DNS
+                        only" (grey cloud).
                     </p>
                 </div>
                 <div class="rounded-lg border p-4">
@@ -343,9 +350,8 @@ const { activeSection, sidebarItems } = useDocumentationSidebar(
                             >You can change domains later.</strong
                         >
                         If you need to switch to a different subdomain, save the
-                        new domain in settings. BYOMailer will clean up the old
-                        one on SES and guide you through setting up the new A
-                        record.
+                        new domain in settings. BYOMailer removes the old one
+                        from SES and shows the record for the new one.
                     </p>
                 </div>
             </div>
