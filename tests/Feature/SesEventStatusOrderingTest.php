@@ -7,8 +7,13 @@ use App\Models\Contact;
 use App\Models\ContactMail;
 use App\Models\Newsletter;
 use App\Models\User;
+use Closure;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Str;
 use Tests\Concerns\BuildsSesNotifications;
 use Tests\TestCase;
 
@@ -55,6 +60,46 @@ class SesEventStatusOrderingTest extends TestCase
         $contactMail->refresh();
         $this->assertSame('opened', $contactMail->status);
         $this->assertNotNull($contactMail->delivered_at);
+    }
+
+    /**
+     * Another worker can apply the open while this worker waits for the lock.
+     * The status must come from the row after the wait, not from the first read.
+     */
+    public function test_a_delivery_does_not_regress_an_open_that_another_worker_stored_after_the_lookup(): void
+    {
+        Carbon::setTestNow(now()->startOfSecond());
+
+        $contactMail = $this->makeMail(['status' => 'sent', 'delivered_at' => null, 'opened_at' => null]);
+        $this->afterTheMailLookup(fn () => DB::table('contact_mails')
+            ->where('id', $contactMail->id)
+            ->update(['status' => 'opened', 'opened_at' => now()->subMinute(), 'delivered_at' => now()->subMinute()]));
+
+        ProcessSesEventJob::dispatchSync($this->sesNotification([$this->event('DELIVERY', $contactMail->id, [
+            'delivery' => ['timestamp' => now()->toISOString()],
+        ])]));
+
+        $contactMail->refresh();
+        $this->assertSame('opened', $contactMail->status);
+        $this->assertEquals(now()->subMinute(), $contactMail->opened_at);
+    }
+
+    public function test_an_event_is_ignored_when_the_contact_is_deleted_after_the_lookup(): void
+    {
+        Carbon::setTestNow(now()->startOfSecond());
+        Exceptions::fake();
+
+        $contactMail = $this->makeMail(['status' => 'sent']);
+        $notification = $this->sesNotification([$this->event('CLICK', $contactMail->id, [
+            'click' => ['timestamp' => now()->toISOString(), 'link' => 'https://example.com/pricing'],
+        ])]);
+        $this->afterTheMailLookup(fn () => DB::table('contacts')->where('id', $contactMail->contact_id)->delete());
+
+        ProcessSesEventJob::dispatchSync($notification);
+
+        $this->assertModelMissing($contactMail);
+        $this->assertDatabaseCount('contact_mail_clicks', 0);
+        Exceptions::assertNothingReported();
     }
 
     public function test_progress_event_after_bounce_does_not_regress_status(): void
@@ -135,6 +180,22 @@ class SesEventStatusOrderingTest extends TestCase
             ->for($contact)
             ->for($newsletter, 'mailable')
             ->create($overrides);
+    }
+
+    /**
+     * Run the callback one time, after the first read of the mail and before
+     * the transaction of the event starts.
+     */
+    private function afterTheMailLookup(Closure $callback): void
+    {
+        $lookedUp = false;
+
+        DB::listen(function (QueryExecuted $query) use (&$lookedUp, $callback): void {
+            if (! $lookedUp && Str::is('select*from "contact_mails"*"client_id" in*', $query->sql)) {
+                $lookedUp = true;
+                $callback();
+            }
+        });
     }
 
     /**
