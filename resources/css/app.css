@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* Override inline visibility:hidden to prevent FOUC with SSR */
+/* Override inline visibility:hidden to prevent FOUC */
 body {
     visibility: visible;
 }

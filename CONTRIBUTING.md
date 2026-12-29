@@ -77,7 +77,7 @@ npm run test:e2e
 
 `npm run test:e2e` starts the app itself. It does these steps:
 
-1. `tests/e2e/prepare-env.mjs` writes `.env.e2e` from `.env.example`. The file sets a new SQLite file in the temporary folder, the `array` mailer, the `sync` queue, no SSR, and an AWS endpoint on a closed local port.
+1. `tests/e2e/prepare-env.mjs` writes `.env.e2e` from `.env.example`. The file sets a new SQLite file in the temporary folder, the `array` mailer, the `sync` queue, and an AWS endpoint on a closed local port.
 2. `php artisan migrate:fresh --env=e2e --seed --seeder="Database\Seeders\E2eSeeder"` makes a known state. The seeder makes the owner `e2e@example.com` with the password `password`, one tag, and one contact.
 3. `php artisan serve --env=e2e` serves the app on port 8123.
 

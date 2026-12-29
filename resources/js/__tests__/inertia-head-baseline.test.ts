@@ -7,9 +7,7 @@ import { describe, expect, it } from 'vitest';
  * v2→v3 change: in @inertiajs/vue3 v3 the `<Head>` component resolves a
  * MODULE-SCOPED head manager that is only initialized by `createInertiaApp`, so
  * `<Head>` can no longer be mounted in isolation (v2 allowed providing a
- * `$headManager` global property — that path is gone). The full
- * `<Head title>` -> `document.title` DOM path is instead covered by the SSR
- * render assertion (task T-A4-SSR / T-C4).
+ * `$headManager` global property — that path is gone).
  *
  * These tests lock the underlying v3 head-manager contract that actually drives
  * the title, including that v3 emits a `data-inertia`-tagged `<title>` — which is
@@ -27,7 +25,9 @@ describe('v3 head manager title contract (real @inertiajs/core)', () => {
 
         // Server-mode createHeadManager commits once on creation via onUpdate.
         const last = updates.at(-1) ?? [];
-        expect(last.some((el) => el.includes('<title data-inertia'))).toBe(true);
+        expect(last.some((el) => el.includes('<title data-inertia'))).toBe(
+            true,
+        );
         expect(last.some((el) => el.includes('App'))).toBe(true);
     });
 
@@ -49,6 +49,8 @@ describe('v3 head manager title contract (real @inertiajs/core)', () => {
         expect(afterSecond.some((el) => el.includes('Settings'))).toBe(true);
         expect(afterSecond.some((el) => el.includes('Dashboard'))).toBe(false);
         // Exactly one managed <title> element — replaced in place, not duplicated.
-        expect(afterSecond.filter((el) => el.includes('<title')).length).toBe(1);
+        expect(afterSecond.filter((el) => el.includes('<title')).length).toBe(
+            1,
+        );
     });
 });
