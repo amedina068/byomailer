@@ -705,7 +705,7 @@ A user can connect an S3 or R2 bucket in **Settings > Storage**. When the connec
 | `ses:send-sequence-blocked-digest` | Daily at 09:00 |
 | `geoip:download` | Monday and Thursday at 03:00, only with `MAXMIND_LICENSE_KEY` |
 | `contacts:apply-sunset` | Daily at 04:00 |
-| `model:prune` (`WebhookDelivery`) | Daily |
+| `model:prune` (`WebhookDelivery`, `EmailLog`) | Daily. It deletes the email logs that are older than `EMAIL_LOG_RETENTION_DAYS` (default 90). With 0, it keeps all of them. |
 | `queue:prune-failed --hours=720` | Daily at 05:00. It deletes the failed jobs that are older than 30 days. It does not run with the `null` and `dynamodb` failed job drivers. |
 | `summary:send-weekly` | Hourly on Thursday, Friday and Saturday. It sends on Friday at 17:00 in the time zone of each account. |
 
