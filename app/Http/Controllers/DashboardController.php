@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\IdentityStatus;
 use App\Enums\NewsletterStatus;
 use App\Enums\SequenceStatus;
+use App\Http\Resources\NewsletterResource;
 use App\Models\Client;
 use App\Models\ContactMailClick;
 use App\Models\EmailIdentity;
@@ -141,37 +142,14 @@ class DashboardController extends Controller
             ->with('message:id,client_id,messageable_type,messageable_id,subject')
             ->latest('id')
             ->get()
-            ->map(function ($newsletter) {
-                $sent = (int) ($newsletter->sent_count ?? 0);
-                $pending = (int) ($newsletter->pending_count ?? 0);
-                $opened = (int) ($newsletter->opened_count ?? 0);
-                $clicked = (int) ($newsletter->clicked_count ?? 0);
-                $bounced = (int) ($newsletter->bounced_count ?? 0);
-                $unsubscribed = (int) ($newsletter->unsubscribed_count ?? 0);
-                $complained = (int) ($newsletter->complained_count ?? 0);
-                $total = $sent + $pending + $bounced + $unsubscribed + $complained;
-
-                return [
-                    'id' => $newsletter->id,
-                    'subject' => $newsletter->message?->subject,
-                    'status' => $newsletter->status->value,
-                    'sent_at' => optional($newsletter->sent_at)->toIso8601String(),
-                    'created_at' => optional($newsletter->created_at)->toIso8601String(),
-                    'metrics' => [
-                        'total' => $total,
-                        'sent' => $sent,
-                        'pending' => $pending,
-                        'opened' => $opened,
-                        'clicked' => $clicked,
-                        'bounced' => $bounced,
-                        'unsubscribed' => $unsubscribed,
-                        'complained' => $complained,
-                        'open_rate' => $sent > 0 ? round(($opened / $sent) * 100, 1) : null,
-                        'click_rate' => $sent > 0 ? round(($clicked / $sent) * 100, 1) : null,
-                        'unsubscribe_rate' => $sent > 0 ? round(($unsubscribed / $sent) * 100, 1) : null,
-                    ],
-                ];
-            })
+            ->map(fn (Newsletter $newsletter): array => [
+                'id' => $newsletter->id,
+                'subject' => $newsletter->message?->subject,
+                'status' => $newsletter->status->value,
+                'sent_at' => optional($newsletter->sent_at)->toIso8601String(),
+                'created_at' => optional($newsletter->created_at)->toIso8601String(),
+                'metrics' => (new NewsletterResource($newsletter))->metrics(),
+            ])
             ->values()
             ->all();
     }
