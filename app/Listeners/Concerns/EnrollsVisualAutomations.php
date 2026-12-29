@@ -2,6 +2,14 @@
 
 namespace App\Listeners\Concerns;
 
+use App\Events\ContactAttributesChanged;
+use App\Events\ContactClickedLink;
+use App\Events\ContactListsSynced;
+use App\Events\ContactResubscribed;
+use App\Events\ContactSequenceFinished;
+use App\Events\ContactSequencesSynced;
+use App\Events\ContactSubscribed;
+use App\Events\ContactTagsSynced;
 use App\Models\Contact;
 use App\Models\VisualAutomation;
 use App\Services\VisualAutomationEngine;
@@ -19,6 +27,20 @@ trait EnrollsVisualAutomations
     public function viaQueue(): string
     {
         return 'automations';
+    }
+
+    /**
+     * Queue no job when the client has no live visual automation. The query
+     * runs for each event and has no cache, so an automation gets each event
+     * that comes after its activation.
+     */
+    public function shouldQueue(
+        ContactAttributesChanged|ContactClickedLink|ContactListsSynced|ContactResubscribed|ContactSequenceFinished|ContactSequencesSynced|ContactSubscribed|ContactTagsSynced $event,
+    ): bool {
+        return VisualAutomation::withoutGlobalScopes()
+            ->where('client_id', $event->contact->client_id)
+            ->live()
+            ->exists();
     }
 
     /**

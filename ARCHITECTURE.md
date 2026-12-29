@@ -328,6 +328,8 @@ The contact events are `ContactSubscribed`, `ContactUnsubscribed`, `ContactResub
 
 Laravel finds the listeners in `app/Listeners`. The listeners run the automations and enroll contacts in visual automations. They also schedule the first sequence step, remove contacts that no longer match the sequence filters, and send the outgoing webhooks. `EventListenerRegistrationTest` counts the listeners of each event.
 
+An event queues a job only when the job has work. A sync that adds and removes no list or tag fires no event. The listeners that enroll contacts need a live visual automation of the client. `AdvanceVisualAutomationOnSequenceFinished` needs an active enrollment of the contact, and `WebhookEventListener` needs an active endpoint. `shouldQueue()` reads the database for each event. It uses no cache, so a new automation or endpoint gets the next event.
+
 ### Support (`app/Support`)
 
 | Class | Job |
