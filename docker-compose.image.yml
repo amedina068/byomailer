@@ -105,6 +105,11 @@ services:
     image: mysql:8.4
     profiles: ["mysql"]
     restart: unless-stopped
+    # The app does not use Performance Schema and the X Protocol. Without them,
+    # an idle MySQL needs less than half of the memory. To diagnose MySQL with
+    # performance_schema or the sys schema, remove "--performance-schema=OFF"
+    # and run `docker compose up -d` again. This restarts MySQL.
+    command: ["mysqld", "--performance-schema=OFF", "--mysqlx=OFF"]
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:-byomailer}
       MYSQL_USER: ${DB_USERNAME:-byomailer}
