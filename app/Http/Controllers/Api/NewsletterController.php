@@ -52,8 +52,6 @@ class NewsletterController extends Controller
         $search = trim((string) $request->input('search', ''));
 
         $newsletters = Newsletter::query()
-            ->with(['message.emailIdentity', 'messageB', 'segment', 'projects:projects.id'])
-            ->withMetricsCounts()
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->input('status')))
             ->when($request->filled('project'), fn ($query) => $query->whereHas(
                 'projects',
@@ -66,7 +64,20 @@ class NewsletterController extends Controller
                 });
             })
             ->latest('id')
-            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))), ['id']);
+
+        // The metrics count each mail of a newsletter. Without the ids of this
+        // page, the query counts the mails of all the newsletters of the client.
+        $ids = $newsletters->getCollection()->modelKeys();
+
+        $newsletters->setCollection(
+            Newsletter::query()
+                ->whereKey($ids)
+                ->with(['message.emailIdentity', 'messageB', 'segment', 'projects:projects.id'])
+                ->withMetricsCounts($ids)
+                ->latest('id')
+                ->get(),
+        );
 
         return NewsletterResource::summaryCollection($newsletters);
     }

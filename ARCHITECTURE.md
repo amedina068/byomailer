@@ -440,6 +440,8 @@ The newsletter list (`GET /newsletters`) gets one `NewsletterSummaryResource` fo
 
 `NewsletterListMetrics` makes this prop. An old newsletter is `sent` or `failed`, and its send ended more than 7 days ago. The cache keeps the metrics of the old newsletters for 24 hours for each client. The metrics of the other newsletters are live.
 
+The API list (`GET /api/v1/newsletters`) reads the ids of one page first. Then it counts the mails of the newsletters on that page only. Its metrics are always live.
+
 ### Sequences
 
 When a contact joins a sequence, `ScheduleFirstSequenceStep` creates the first contact mail with a `scheduled_at` time. `contact-mails:send-due-sequence-steps` runs each minute and claims the due rows. `SendSequenceContactMailJob` sends them. When SES reports the delivery, `ProcessSesEventJob` asks `SequenceStepScheduler` to schedule the next step.
