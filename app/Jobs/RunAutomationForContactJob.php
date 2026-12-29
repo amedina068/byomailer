@@ -19,6 +19,8 @@ class RunAutomationForContactJob implements ShouldQueue
     use Queueable;
     use SerializesModels;
 
+    public int $timeout = 60;
+
     public function __construct(
         public Automation $automation,
         public Contact $contact,

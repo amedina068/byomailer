@@ -320,7 +320,16 @@ An action is a small class with one public method, for example `CreateMailList`,
 
 Other jobs are `ProcessContactImportBatchJob`, `BackfillTopicSubscribersJob` and `SyncContactToByomailerList`. The last job adds a new user to a list in another BYOMailer instance, only when `BYOMAILER_API_URL` and the related settings exist.
 
-Horizon runs on Redis. `config/horizon.php` has one supervisor for each queue: `default`, `newsletter`, `sequences`, `automations`, `ses-events`, `tracking-domains` and `webhooks`. Only the owner can open `/horizon`.
+Horizon runs on Redis. Only the owner can open `/horizon`. `config/horizon.php` has two supervisors, because each supervisor and each idle worker uses approximately 50 MB of memory:
+
+| Supervisor | Queues, in the order that a worker reads them | Workers |
+|------------|-----------------------------------------------|---------|
+| `sending` | `newsletter` | 1 to `HORIZON_SENDING_MAX_PROCESSES` (2) |
+| `background` | `ses-events`, `automations`, `sequences`, `tracking-domains`, `default`, `webhooks` | 2 to `HORIZON_BACKGROUND_MAX_PROCESSES` (4) |
+
+The newsletters have their own supervisor, because the chunks that wait for the send rate stay in the queue during the full send. In `background`, the queues with short jobs come first. While a large import runs in `default`, the webhooks wait.
+
+A supervisor gives its `tries` and `timeout` to a job that sets none. If the timeout of the queue is shorter, set `$timeout` in the job. `HorizonSupervisorsTest` fails when a queue has no supervisor, or when a job can run longer than the limit of its queue.
 
 ### Events and listeners
 

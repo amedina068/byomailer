@@ -9,6 +9,8 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 
 class AdvanceVisualAutomationOnSequenceFinished implements ShouldQueue
 {
+    public int $timeout = 60;
+
     public function __construct(private VisualAutomationEngine $engine) {}
 
     public function viaQueue(): string
