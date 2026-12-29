@@ -150,6 +150,10 @@ RUN composer dump-autoload --no-dev --optimize \
 VOLUME ["/data"]
 EXPOSE 8080 80 443
 
+# The base image sets SIGQUIT, and s6 (process 1) ignores it. With SIGTERM, s6
+# stops the services, and the queue worker can finish its job.
+STOPSIGNAL SIGTERM
+
 # A new MySQL database loads database/schema/mysql-schema.sql, so the first
 # start takes less than a minute. The start period allows for a slow disk.
 HEALTHCHECK --interval=10s --timeout=3s --start-period=300s --start-interval=2s --retries=3 \

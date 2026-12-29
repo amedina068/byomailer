@@ -146,6 +146,15 @@ class SchedulerLoopTest extends TestCase
         $this->assertStringNotContainsString('[Install]', $service);
     }
 
+    /**
+     * The base image sets SIGQUIT, and the s6 process 1 ignores it. The loop and
+     * the other services then run until Docker kills the container.
+     */
+    public function test_the_image_stops_with_a_signal_that_s6_obeys(): void
+    {
+        $this->assertMatchesRegularExpression('/^STOPSIGNAL SIGTERM$/m', $this->projectFile('Dockerfile'));
+    }
+
     private function projectFile(string $path): string
     {
         return (string) file_get_contents(dirname(__DIR__, 2).'/'.$path);
