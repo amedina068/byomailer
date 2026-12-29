@@ -1098,12 +1098,13 @@ class NewsletterApiTest extends TestCase
             ->assertJsonPath('data.0.id', $newer->id)
             ->assertJsonPath('data.0.metrics.sent', 1);
 
+        // MySQL quotes the names with backticks, and SQLite with double quotes.
         $mailQueries = array_values(array_filter(
             DB::getQueryLog(),
-            fn (array $query): bool => str_contains($query['query'], 'from "contact_mails"'),
+            fn (array $query): bool => preg_match('/from [`"]contact_mails[`"]/', $query['query']) === 1,
         ));
         $this->assertCount(1, $mailQueries);
-        $this->assertStringContainsString('"mailable_id" in (?)', $mailQueries[0]['query']);
+        $this->assertMatchesRegularExpression('/[`"]mailable_id[`"] in \(\?\)/', $mailQueries[0]['query']);
         $this->assertContains($newer->id, $mailQueries[0]['bindings']);
     }
 
