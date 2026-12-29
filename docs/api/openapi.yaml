@@ -96,6 +96,12 @@ paths:
             items:
               type: integer
         -
+          name: email
+          in: query
+          description: 'Return only the contact with this exact email. To find one contact, use this filter. It is much faster than `search`.'
+          schema:
+            type: string
+        -
           name: search
           in: query
           description: 'Return only contacts whose name or email contains this text.'

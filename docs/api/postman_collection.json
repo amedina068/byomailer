@@ -79,6 +79,15 @@
                                 {
                                     "disabled": true,
                                     "description": {
+                                        "content": "Return only the contact with this exact email. To find one contact, use this filter. It is much faster than `search`.",
+                                        "type": "text/plain"
+                                    },
+                                    "key": "email",
+                                    "value": "<string>"
+                                },
+                                {
+                                    "disabled": true,
+                                    "description": {
                                         "content": "Return only contacts whose name or email contains this text.",
                                         "type": "text/plain"
                                     },
@@ -165,6 +174,15 @@
                                             },
                                             "key": "topics[]",
                                             "value": "<integer>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "Return only the contact with this exact email. To find one contact, use this filter. It is much faster than `search`.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "email",
+                                            "value": "<string>"
                                         },
                                         {
                                             "disabled": true,
@@ -269,6 +287,15 @@
                                         {
                                             "disabled": true,
                                             "description": {
+                                                "content": "Return only the contact with this exact email. To find one contact, use this filter. It is much faster than `search`.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "email",
+                                            "value": "<string>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
                                                 "content": "Return only contacts whose name or email contains this text.",
                                                 "type": "text/plain"
                                             },
@@ -369,6 +396,15 @@
                                         {
                                             "disabled": true,
                                             "description": {
+                                                "content": "Return only the contact with this exact email. To find one contact, use this filter. It is much faster than `search`.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "email",
+                                            "value": "<string>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
                                                 "content": "Return only contacts whose name or email contains this text.",
                                                 "type": "text/plain"
                                             },
@@ -465,6 +501,15 @@
                                             },
                                             "key": "topics[]",
                                             "value": "<integer>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "Return only the contact with this exact email. To find one contact, use this filter. It is much faster than `search`.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "email",
+                                            "value": "<string>"
                                         },
                                         {
                                             "disabled": true,
