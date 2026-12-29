@@ -84,6 +84,8 @@ class DockerRuntimeFilesTest extends TestCase
             ['APP_KEY_FILE', '/data/.secrets/app_key'],
             ['LARAVEL_STORAGE_PATH', '/data/storage'],
             ['HEALTHCHECK_PATH', '/up'],
+            ['PHP_OPCACHE_ENABLE', '1'],
+            ['PHP_OPCACHE_ENABLE_CLI', '0'],
         ];
     }
 

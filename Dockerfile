@@ -116,6 +116,9 @@ USER www-data
 # The defaults for one container with SQLite. Each value can change with -e.
 # APP_URL has no default here: config/app.php derives it from APP_DOMAIN, or
 # uses http://localhost:8080.
+#
+# PHP-FPM uses OPcache. The PHP commands do not: they do not share the cache, so
+# each command fills its own copy, uses more memory and starts more slowly.
 ENV APP_NAME=BYOMailer \
     APP_ENV=production \
     APP_DEBUG=false \
@@ -133,6 +136,7 @@ ENV APP_NAME=BYOMailer \
     AUTORUN_LARAVEL_MIGRATION_TIMEOUT=300 \
     BYOMAILER_PREPARE_ON_START=true \
     PHP_OPCACHE_ENABLE=1 \
+    PHP_OPCACHE_ENABLE_CLI=0 \
     HEALTHCHECK_PATH=/up \
     SHOW_WELCOME_MESSAGE=false
 
