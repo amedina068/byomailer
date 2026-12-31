@@ -1,0 +1,1 @@
+- The Composer package `spomky-labs/cbor-php` has a new version, because it has a published security advisory. BYOMailer has no passkey sign-in, so it does not use the affected code.
