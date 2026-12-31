@@ -26,7 +26,8 @@ class NewsletterLinkContactController extends Controller
 
         return LinkClickContactResource::collection(
             $linkClickReport->clickers($newsletter, $request->validated('link'))
-                ->cursorPaginate($request->validated('per_page') ?? 50),
+                ->cursorPaginate($request->validated('per_page') ?? 50)
+                ->withQueryString(),
         );
     }
 }

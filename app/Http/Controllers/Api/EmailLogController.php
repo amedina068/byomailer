@@ -27,7 +27,8 @@ class EmailLogController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $query = EmailLog::query()
-            ->latest('logged_at');
+            ->latest('logged_at')
+            ->latest('id');
 
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
@@ -41,7 +42,8 @@ class EmailLogController extends Controller
             $query->where('recipient', 'like', '%'.$request->input('recipient').'%');
         }
 
-        $logs = $query->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+        $logs = $query->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))))
+            ->withQueryString();
 
         return EmailLogResource::collection($logs);
     }

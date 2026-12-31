@@ -30,7 +30,8 @@ class SequenceStepLinkContactController extends Controller
 
         return LinkClickContactResource::collection(
             $linkClickReport->clickers($step, $request->validated('link'))
-                ->cursorPaginate($request->validated('per_page') ?? 50),
+                ->cursorPaginate($request->validated('per_page') ?? 50)
+                ->withQueryString(),
         );
     }
 }
