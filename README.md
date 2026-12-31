@@ -58,7 +58,7 @@ HTTPS is automatic. Caddy gets the certificate on the first request. Open and cl
 
 To put the app behind your own proxy, set `CADDY_ENABLED=false` and send the traffic to port 8080. To send the invitations and the password resets, set the `MAIL_*` variables. Read [Reverse proxy and TLS](https://byomailer.com/docs/self-hosting/reverse-proxy-and-tls) and [Configuration](https://byomailer.com/docs/getting-started/configuration).
 
-A version tag (`v0.1.0` and later) publishes the image for `linux/amd64` and `linux/arm64`. Before the first tag, build the image from a clone: `docker build -t ghcr.io/amedina068/byomailer .`
+A version tag (`v0.1.0` and later) publishes the image for `linux/amd64` and `linux/arm64`. To build the image from a clone, run `docker build -t ghcr.io/amedina068/byomailer .`
 
 ## Install with an AI agent
 
