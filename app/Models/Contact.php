@@ -607,9 +607,12 @@ class Contact extends Model
 
     /**
      * Contacts of one client that BYOMailer may mail now: mailable, no copy of
-     * the contact unsubscribed, and the address is not suppressed. A suppressed address is on the blacklist of
-     * the client, or on the global blacklist (a hard bounce or a complaint
-     * from any account).
+     * the contact unsubscribed, and the address is not suppressed. A suppressed
+     * address is on the blacklist of the client, or on the global blacklist (a
+     * hard bounce or a complaint from any account).
+     *
+     * Only SQLite can have copies. The unique index of MySQL and MariaDB
+     * refuses them, and the copy check makes a large count slow there.
      *
      * The newsletter recipient query and each newsletter chunk use this rule.
      * A chunk can wait for hours in the rate limiter, so it checks again
@@ -621,12 +624,12 @@ class Contact extends Model
     {
         $query->where('contacts.client_id', $clientId)
             ->mailable()
-            ->whereNotExists(fn (QueryBuilder $copies) => $copies
+            ->when($query->getConnection()->getDriverName() === 'sqlite', fn (Builder $query) => $query->whereNotExists(fn (QueryBuilder $copies) => $copies
                 ->from('contacts as copies')
                 ->whereColumn('copies.client_id', 'contacts.client_id')
                 ->whereColumn('copies.email_key', 'contacts.email_key')
                 ->whereNotNull('copies.unsubscribed_at')
-                ->selectRaw('1'))
+                ->selectRaw('1')))
             ->whereNotExists(function (QueryBuilder $sub) use ($clientId): void {
                 $sub->from('blacklisted_emails')
                     ->whereColumn('blacklisted_emails.email', 'contacts.email_key')

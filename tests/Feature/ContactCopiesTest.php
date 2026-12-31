@@ -112,6 +112,29 @@ class ContactCopiesTest extends TestCase
         app(SubscribeContact::class)->handle($this->user, $this->copy->fresh());
     }
 
+    public function test_a_subscribe_also_clears_a_copy_that_an_operator_unsubscribed(): void
+    {
+        $this->first->update(['unsubscribed_at' => now(), 'unsubscribed_by_contact' => false]);
+        $this->copy->update(['unsubscribed_at' => now(), 'unsubscribed_by_contact' => false]);
+
+        app(SubscribeContact::class)->handle($this->user, $this->copy->fresh());
+
+        $this->assertEqualsCanonicalizing([$this->first->id, $this->copy->id], $this->recipientIds());
+    }
+
+    public function test_a_refused_subscribe_keeps_the_suppression(): void
+    {
+        BlacklistedEmail::factory()->for($this->user)->create(['email' => 'case1@example.com', 'reason' => 'bounce']);
+        $this->first->update(['unsubscribed_at' => now(), 'unsubscribed_by_contact' => true]);
+
+        try {
+            app(SubscribeContact::class)->handle($this->user, $this->copy->fresh(), removeSuppression: true);
+            $this->fail('The subscribe must be refused.');
+        } catch (ValidationException) {
+            $this->assertSame(1, BlacklistedEmail::query()->count());
+        }
+    }
+
     public function test_an_add_uses_the_copy_with_the_same_text_and_then_the_oldest(): void
     {
         $upsert = app(UpsertContact::class);

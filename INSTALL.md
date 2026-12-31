@@ -133,6 +133,8 @@ docker exec byomailer php artisan byomailer:doctor --json --no-interaction
 
 On a new instance, the SES checks are `warn`: `ses_credentials`, `ses_region`, `ses_quota`, `ses_identity` and `ses_events`. This is correct. The human connects SES after the first login. Give the human the `fix` of each SES check. The `ses_events` fix comes first, because the AWS connection needs the SQS queue.
 
+If `contact_copies` is `warn`, an old SQLite database has more than one contact for one email. Run `byomailer:contacts:duplicates --json --no-interaction` to list these contacts. The command changes nothing. Show the list to the human.
+
 For a short summary of the instance, run `byomailer:status --json --no-interaction`.
 
 ## 6. Connect the MCP server

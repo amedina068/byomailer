@@ -121,7 +121,7 @@ class BulkUpdateContactsTool extends Tool
                     'contact_id' => $schema->integer()
                         ->description('Id of the contact. Send contact_id or email.'),
                     'email' => $schema->string()
-                        ->description('Exact email of the contact. Used only when contact_id is not sent.'),
+                        ->description('Full email of the contact, in any letter case. Used only when contact_id is not sent.'),
                     'name' => $schema->string()
                         ->description('New display name. Send null to clear it.'),
                     'add_tags' => $schema->array()

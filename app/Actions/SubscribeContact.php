@@ -53,8 +53,11 @@ class SubscribeContact
                 $this->removeClientSuppressions($contact);
             }
 
-            if (! $this->membership->resubscribe($user, $contact)) {
-                throw $this->optedOut();
+            // An unsubscribed copy also stops the mail to this contact.
+            foreach ([...$contact->copies()->whereNotNull('unsubscribed_at')->get(), $contact] as $row) {
+                if (! $this->membership->resubscribe($user, $row)) {
+                    throw $this->optedOut();
+                }
             }
         });
 
