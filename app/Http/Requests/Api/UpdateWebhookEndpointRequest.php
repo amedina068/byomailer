@@ -28,8 +28,9 @@ class UpdateWebhookEndpointRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'url' => ['sometimes', $this->sameAsNow('url')],
-            'events' => ['sometimes', $this->sameAsNow('events')],
+            'url' => ['sometimes', 'string', $this->sameAsNow('url')],
+            'events' => ['sometimes', 'array', $this->sameAsNow('events')],
+            'events.*' => ['string'],
             'active' => ['sometimes', 'boolean'],
             'description' => ['sometimes', 'nullable', 'string', 'max:255'],
         ];

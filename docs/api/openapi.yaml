@@ -6033,6 +6033,10 @@ components:
                 type: array
                 items:
                   type: string
+                minItems: 1
+            required:
+              - category
+              - values
           maxItems: 20.0
       title: NewsletterContactsPreviewRequest
     NewsletterResource:
@@ -6385,6 +6389,10 @@ components:
                 type: array
                 items:
                   type: string
+                minItems: 1
+            required:
+              - category
+              - values
           maxItems: 20.0
       required:
         - filters
@@ -6642,6 +6650,10 @@ components:
                 type: array
                 items:
                   type: string
+                minItems: 1
+            required:
+              - category
+              - values
           maxItems: 20.0
         project_ids:
           type: array
@@ -7129,6 +7141,10 @@ components:
                 type: array
                 items:
                   type: string
+                minItems: 1
+            required:
+              - category
+              - values
           maxItems: 20.0
         project_ids:
           type: array
@@ -7417,6 +7433,12 @@ components:
     UpdateWebhookEndpointRequest:
       type: object
       properties:
+        url:
+          type: string
+        events:
+          type: array
+          items:
+            type: string
         active:
           type: boolean
         description:
