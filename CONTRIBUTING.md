@@ -140,7 +140,7 @@ composer audit --locked
 
 A new push to a pull request cancels the CI run of the old commit. Each push to `main` runs to the end.
 
-If you change the `Dockerfile` or a file in `deploy/docker/`, build the image and run `bash tests/docker/image-test.sh byomailer:test 1.2.3`. The test starts the image on an empty volume, and then runs the status and doctor commands. It needs Docker and `jq`. CI runs it on each pull request.
+If you change the `Dockerfile` or a file in `deploy/docker/`, build the image and run `bash tests/docker/image-test.sh byomailer:test 1.2.3`. The test starts the image on an empty volume, and then runs the status and doctor commands. It needs Docker and `jq`. CI runs it on each pull request. To test the upgrade from the last release, run `bash tests/docker/upgrade-test.sh byomailer:test 1.2.3`.
 
 If you change `install.sh`, run `shellcheck install.sh`. The installer keeps all its code in functions, and its last line calls `main`. A partial download then runs nothing. Before you open the pull request, run the installer with `--dry-run`.
 
