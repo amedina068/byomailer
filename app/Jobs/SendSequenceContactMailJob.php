@@ -171,10 +171,10 @@ class SendSequenceContactMailJob implements ShouldQueue
             return;
         }
 
-        // The contact can unsubscribe, or the sweep can mark it sunset, after
-        // the cron claimed the row.
+        // The contact or a copy of it can unsubscribe, or the sweep can mark
+        // it sunset, after the cron claimed the row.
         if ($contact->isExcludedFromSending()) {
-            $this->markFailed($mail, $contact->unsubscribed_at !== null ? 'unsubscribed' : 'sunset');
+            $this->markFailed($mail, $contact->sunset_at !== null && $contact->unsubscribed_at === null ? 'sunset' : 'unsubscribed');
 
             return;
         }

@@ -31,7 +31,7 @@ class ContactController extends Controller
     #[QueryParameter('lists', description: 'Return only contacts on one of these list IDs.', type: 'array<int>')]
     #[QueryParameter('tags', description: 'Return only contacts with one of these tag IDs.', type: 'array<int>')]
     #[QueryParameter('topics', description: 'Return only contacts subscribed to one of these topic IDs.', type: 'array<int>')]
-    #[QueryParameter('email', description: 'Return only the contact with this exact email. To find one contact, use this filter. It is much faster than `search`.', type: 'string')]
+    #[QueryParameter('email', description: 'Return only the contact with this full email, in any letter case. To find one contact, use this filter. It is much faster than `search`.', type: 'string')]
     #[QueryParameter('search', description: 'Return only contacts whose name or email contains this text.', type: 'string')]
     #[QueryParameter('include_unsubscribed', description: 'Also return unsubscribed contacts.', type: 'bool', default: false)]
     #[QueryParameter('per_page', description: 'The number of items on one page, from 1 to 100.', type: 'int', default: 25)]
@@ -55,7 +55,7 @@ class ContactController extends Controller
                 fn ($sq) => $sq->whereIn('topics.id', $topics)
                     ->whereNull('contact_topic.unsubscribed_at')))
             ->when($request->has('email'),
-                fn ($q) => $q->where('email', (string) $request->input('email')))
+                fn ($q) => $q->whereEmail((string) $request->input('email')))
             ->when($search !== '', fn ($q) => $q->where(fn ($sq) => $sq
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")))
@@ -84,7 +84,9 @@ class ContactController extends Controller
      *
      * Adds the contact with this email to the list. If the email is new, the
      * contact is created and the response is 201. If the contact exists, it is
-     * updated and the response is 200. When the list has opt-in and the contact is
+     * updated and the response is 200. The letter case of the email is not
+     * important: `Ada@example.com` and `ada@example.com` are one contact, and the
+     * contact keeps the first text of its email. When the list has opt-in and the contact is
      * new on the list, the contact gets a confirmation email. A newsletter or a
      * sequence reaches the contact through this list only after it confirms. Tags
      * in `tags` are created when they do not exist. A new contact with a

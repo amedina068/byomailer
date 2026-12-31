@@ -136,7 +136,7 @@ class DocumentationPostmanController extends Controller
                     'Start Visual Automation For A Contact',
                     'POST',
                     'api/v1/visual-automations/:visualAutomationId/trigger',
-                    'Start a live automation for one contact through its first API trigger. Send contact_id or an exact email, not both. 201 when the contact enters now. 200 with enrolled false when the contact is in the automation or the re-entry setting does not let it enter again.',
+                    'Start a live automation for one contact through its first API trigger. Send contact_id or a full email, not both. 201 when the contact enters now. 200 with enrolled false when the contact is in the automation or the re-entry setting does not let it enter again.',
                     [
                         'contact_id' => 1,
                     ]

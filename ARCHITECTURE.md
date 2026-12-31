@@ -762,6 +762,7 @@ Other commands:
 | `contacts:backfill-last-engaged`, `messages:resync-templates` | Backfill and rebuild data. |
 | `email-identities:sync-hostname-origins` | Pin the Cloudflare custom hostnames to the origin server. |
 | `tenancy:orphans` | List the rows with no client. |
+| `byomailer:contacts:duplicates` | List the contacts that have the same email in a different letter case. |
 
 ---
 

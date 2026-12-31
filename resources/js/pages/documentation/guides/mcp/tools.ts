@@ -1446,7 +1446,7 @@ export const tools: McpTool[] = [
         id: 'tool-find-contact',
         name: 'find-contact',
         description:
-            'Look up one contact by exact email. Returns that person even when they are unsubscribed, or contact null when this account has no such email.',
+            'Look up one contact by its full email, in any letter case. Returns that person even when they are unsubscribed, or contact null when this account has no such email.',
         arguments: [
             {
                 name: 'email',
@@ -1485,7 +1485,7 @@ export const tools: McpTool[] = [
                 type: 'string',
                 required: true,
                 description:
-                    'Email address. Reuses the account contact with this exact email when one exists.',
+                    'Email address. Reuses the account contact with this email in any letter case when one exists.',
             },
             {
                 name: 'name',
@@ -1759,7 +1759,7 @@ export const tools: McpTool[] = [
         id: 'tool-bulk-update-contacts',
         name: 'bulk-update-contacts',
         description:
-            'Update up to 100 existing contacts in one call. Each item names one contact by contact_id or exact email and has its own changes. Only the fields you send change. Tag, list and attribute changes run the live automations of the account. A failed item does not stop the other items.',
+            'Update up to 100 existing contacts in one call. Each item names one contact by contact_id or full email and has its own changes. Only the fields you send change. Tag, list and attribute changes run the live automations of the account. A failed item does not stop the other items.',
         arguments: [
             {
                 name: 'contacts',

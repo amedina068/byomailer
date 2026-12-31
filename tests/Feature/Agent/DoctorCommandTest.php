@@ -16,7 +16,7 @@ class DoctorCommandTest extends TestCase
 
     private const CHECK_IDS = [
         'app_key', 'database', 'migrations', 'storage_writable', 'storage_link',
-        'queue_heartbeat', 'scheduler_heartbeat', 'cache_store', 'redis', 'mail', 'owner',
+        'queue_heartbeat', 'scheduler_heartbeat', 'cache_store', 'redis', 'mail', 'owner', 'contact_copies',
         'ses_credentials', 'ses_region', 'ses_quota', 'ses_identity', 'ses_events', 'geoip',
     ];
 

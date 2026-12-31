@@ -180,6 +180,7 @@ Each command accepts `--json` for scripts and agents.
 |---|---|
 | `byomailer:status` | Shows the version, the database, the queue, the scheduler, the mail driver and the SES status. |
 | `byomailer:doctor` | Finds problems and gives the fix for each, also for SES and SQS. `--fix` applies the safe fixes. |
+| `byomailer:contacts:duplicates` | Lists the contacts that have the same email in a different letter case. It changes nothing. |
 | `byomailer:install` | Creates the owner. Returns a one-time login link. `--with-token` also makes an API token. |
 | `byomailer:token:create` | Makes an API token. `byomailer:token:list` and `byomailer:token:revoke` manage the tokens. |
 | `byomailer:setup-url` | Shows the setup URL again. |

@@ -4,9 +4,9 @@ namespace App\Http\Requests\Api;
 
 use App\Models\BlacklistedEmail;
 use App\Models\Contact;
+use App\Rules\UniqueContactEmail;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class ContactRequest extends FormRequest
@@ -23,21 +23,15 @@ class ContactRequest extends FormRequest
     {
         $contact = $this->contactFromRoute();
 
-        if (! $contact && $this->isMethod('post') && $this->filled('email')) {
-            $contact = Contact::query()
-                ->where('email', $this->input('email'))
-                ->first();
-        }
-
-        $contactId = $contact?->id;
-
         $emailRules = [
             $this->isMethod('post') ? 'required' : 'sometimes',
             'email',
-            Rule::unique('contacts', 'email')
-                ->ignore($contactId)
-                ->where(fn ($query) => $query->where('client_id', $this->user()->client_id)),
         ];
+
+        // A create request with the email of a contact updates that contact.
+        if (! $this->isMethod('post')) {
+            $emailRules[] = new UniqueContactEmail($contact, 'The :attribute has already been taken.');
+        }
 
         return [
             'name' => ['sometimes', 'nullable', 'string', 'max:255'],
@@ -114,7 +108,7 @@ class ContactRequest extends FormRequest
             return true;
         }
 
-        return $this->input('email') !== $contact->email;
+        return Str::lower((string) $this->input('email')) !== Str::lower($contact->email);
     }
 
     private function isEmailBlacklisted(string $email): bool
@@ -137,7 +131,7 @@ class ContactRequest extends FormRequest
         }
 
         return Contact::query()
-            ->where('email', $this->input('email'))
+            ->whereEmail((string) $this->input('email'))
             ->exists();
     }
 

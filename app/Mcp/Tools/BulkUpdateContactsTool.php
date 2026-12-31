@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 use Throwable;
 
-#[Description('Update up to 100 existing contacts in one call. Each item names one contact by contact_id or by exact email, and gives its own changes: name, add_tags, remove_tags, set_attributes, remove_attributes, add_to_lists and remove_from_lists. Only the fields you send change. Unknown tag names in add_tags are created. Unknown tag names in remove_tags are ignored. set_attributes merges into the custom attributes of the contact. Adding a contact to a list that requires opt-in queues the opt-in email. Adding a contact to a list never changes the subscription. Tag, list and attribute changes run the live automations of the account. Items are independent: a failed item does not stop the other items, and the result reports each item as updated or failed. Find the contacts with list-contacts and the list ids with view-newsletter-filters-tool.')]
+#[Description('Update up to 100 existing contacts in one call. Each item names one contact by contact_id or by full email, and gives its own changes: name, add_tags, remove_tags, set_attributes, remove_attributes, add_to_lists and remove_from_lists. Only the fields you send change. Unknown tag names in add_tags are created. Unknown tag names in remove_tags are ignored. set_attributes merges into the custom attributes of the contact. Adding a contact to a list that requires opt-in queues the opt-in email. Adding a contact to a list never changes the subscription. Tag, list and attribute changes run the live automations of the account. Items are independent: a failed item does not stop the other items, and the result reports each item as updated or failed. Find the contacts with list-contacts and the list ids with view-newsletter-filters-tool.')]
 class BulkUpdateContactsTool extends Tool
 {
     private const MAX_CONTACTS = 100;
@@ -66,15 +66,13 @@ class BulkUpdateContactsTool extends Tool
             ->whereIn('id', collect($items)->pluck('contact_id')->filter()->all())
             ->get()
             ->keyBy('id');
-        $contactsByEmail = Contact::query()
-            ->whereIn('email', collect($items)->whereNull('contact_id')->pluck('email')->filter()->all())
-            ->get()
-            ->keyBy(fn (Contact $contact): string => Str::lower($contact->email));
+        $contactsByEmail = collect($items)->whereNull('contact_id')->pluck('email')->filter()->unique()
+            ->mapWithKeys(fn (string $email): array => [$email => Contact::firstWithEmail(Contact::query(), $email)]);
 
         $results = collect($items)->map(function (array $item, int $index) use ($user, $updater, $lists, $contactsById, $contactsByEmail): array {
             $contact = isset($item['contact_id'])
                 ? $contactsById->get((int) $item['contact_id'])
-                : $contactsByEmail->get(Str::lower((string) $item['email']));
+                : $contactsByEmail->get((string) $item['email']);
 
             $failure = $this->itemFailure($item, $contact);
 

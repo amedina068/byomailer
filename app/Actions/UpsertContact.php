@@ -13,10 +13,12 @@ class UpsertContact
 
     /**
      * Create the contact with this email in the client of the user, or update
-     * the contact that has it. The row lock makes parallel calls for one email
+     * the contact that has it in any letter case. The contact keeps the email
+     * as it was written the first time. The row lock makes parallel calls for one email
      * wait for each other. A blacklisted email is saved as unsubscribed.
      *
      * @param  array{
+     *     email?: string,
      *     name?: string|null,
      *     tags?: array<int, string|null>,
      *     remove_tags?: array<int, string>,
@@ -26,11 +28,12 @@ class UpsertContact
     public function handle(User $user, string $email, array $changes = []): Contact
     {
         return DB::transaction(function () use ($user, $email, $changes): Contact {
-            $contact = Contact::query()
-                ->where('client_id', $user->client_id)
-                ->where('email', $email)
-                ->lockForUpdate()
-                ->first();
+            $contact = Contact::firstWithEmail(
+                Contact::query()->where('client_id', $user->client_id)->lockForUpdate(),
+                $email,
+            );
+
+            unset($changes['email']);
 
             if ($contact === null) {
                 $contact = new Contact(['client_id' => $user->client_id, 'email' => $email]);
