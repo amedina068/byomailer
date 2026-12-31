@@ -86,6 +86,15 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request): bool => $request->is('api/*', 'mcp') || $request->expectsJson(),
         );
 
+        // A cursor of another list, or of an old version, does not have the
+        // order columns of this list.
+        $exceptions->render(fn (UnexpectedValueException $exception, Request $request): ?JsonResponse => $request->is('api/*') && $request->query('cursor') !== null && str_contains($exception->getMessage(), 'in pagination item')
+            ? response()->json([
+                'message' => 'The cursor is not from this list. Start again from the first page.',
+                'errors' => ['cursor' => ['The cursor is not from this list. Start again from the first page.']],
+            ], 422)
+            : null);
+
         // Name the missing record, not the PHP model class.
         $exceptions->render(function (NotFoundHttpException $exception, Request $request): ?JsonResponse {
             $missing = $exception->getPrevious();

@@ -8735,9 +8735,14 @@
                                     "type": "array",
                                     "items": {
                                         "type": "string"
-                                    }
+                                    },
+                                    "minItems": 1
                                 }
-                            }
+                            },
+                            "required": [
+                                "category",
+                                "values"
+                            ]
                         },
                         "maxItems": 20
                     }
@@ -9220,9 +9225,14 @@
                                     "type": "array",
                                     "items": {
                                         "type": "string"
-                                    }
+                                    },
+                                    "minItems": 1
                                 }
-                            }
+                            },
+                            "required": [
+                                "category",
+                                "values"
+                            ]
                         },
                         "maxItems": 20
                     }
@@ -9581,9 +9591,14 @@
                                     "type": "array",
                                     "items": {
                                         "type": "string"
-                                    }
+                                    },
+                                    "minItems": 1
                                 }
-                            }
+                            },
+                            "required": [
+                                "category",
+                                "values"
+                            ]
                         },
                         "maxItems": 20
                     },
@@ -10248,9 +10263,14 @@
                                     "type": "array",
                                     "items": {
                                         "type": "string"
-                                    }
+                                    },
+                                    "minItems": 1
                                 }
-                            }
+                            },
+                            "required": [
+                                "category",
+                                "values"
+                            ]
                         },
                         "maxItems": 20
                     },
@@ -10635,6 +10655,15 @@
             "UpdateWebhookEndpointRequest": {
                 "type": "object",
                 "properties": {
+                    "url": {
+                        "type": "string"
+                    },
+                    "events": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
                     "active": {
                         "type": "boolean"
                     },
