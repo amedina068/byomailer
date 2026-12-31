@@ -27,7 +27,7 @@ class RefuseUnreadableApiInput
     {
         $body = $request->isJson() ? trim($request->getContent()) : '';
 
-        if ($body !== '' && ! is_array(json_decode($body, true))) {
+        if (! in_array($body, ['', 'null'], true) && ! is_array(json_decode($body, true))) {
             abort(400, 'The request body is not a valid JSON object. Nothing was changed.');
         }
 

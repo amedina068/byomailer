@@ -9,6 +9,7 @@ use App\Models\WebhookEndpoint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
@@ -50,11 +51,13 @@ class UnreadableInputApiTest extends TestCase
         $this->assertSame('Ada', $contact->fresh()->name);
     }
 
-    public function test_an_empty_body_is_accepted(): void
+    #[TestWith([''])]
+    #[TestWith(['null'])]
+    public function test_an_empty_body_is_accepted(string $body): void
     {
         $contact = Contact::factory()->for($this->user)->create();
 
-        $this->call('POST', "/api/v1/contacts/{$contact->id}/unsubscribe", server: ['CONTENT_TYPE' => 'application/json'])->assertOk();
+        $this->call('POST', "/api/v1/contacts/{$contact->id}/unsubscribe", server: ['CONTENT_TYPE' => 'application/json'], content: $body)->assertOk();
     }
 
     /**
