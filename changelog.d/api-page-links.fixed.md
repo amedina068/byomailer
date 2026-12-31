@@ -1,2 +1,0 @@
-- In each list of the API, `links.next` and `links.prev` keep the filters and `per_page`. Before, the links had only the cursor, so a client that followed them got records without the filters.
-- `GET /api/v1/email-logs` and `GET /api/v1/sequences` return each record one time when a client reads all the pages. Before, they could leave out records with the same time or the same name, and the live sequences or the drafts of a later page. A `cursor` of these two lists from before the update does not work after it.

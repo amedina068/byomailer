@@ -1,1 +1,0 @@
-- Visual automations have a "Send email" step. It sends one email to each contact. The builder, the report, the REST API and the MCP tools show the numbers of each step: sent, delivered, opened, clicked, bounced and unsubscribed.

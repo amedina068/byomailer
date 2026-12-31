@@ -12,7 +12,9 @@ class OnboardingChecklist
      * A step with `adminOnly` opens a page that refuses an Editor or a Viewer.
      * The Setup Guide shows that step to them as text with no link.
      *
-     * @return array{steps: array<int, array{key: string, label: string, completed: bool, href: string, adminOnly: bool}>, completed: int, total: int}
+     * A step with the method `post` makes a record. A Viewer cannot do it.
+     *
+     * @return array{steps: array<int, array{key: string, label: string, completed: bool, href: string, method: 'get'|'post', adminOnly: bool}>, completed: int, total: int}
      */
     public static function forClient(Client $client): array
     {
@@ -31,6 +33,7 @@ class OnboardingChecklist
                 'label' => 'Add AWS credentials',
                 'completed' => (bool) $checks->has_ses,
                 'href' => '/onboarding/aws',
+                'method' => 'get',
                 'adminOnly' => true,
             ],
             [
@@ -38,6 +41,7 @@ class OnboardingChecklist
                 'label' => 'Create email identity',
                 'completed' => (bool) $checks->has_identity,
                 'href' => '/settings/identities',
+                'method' => 'get',
                 'adminOnly' => true,
             ],
             [
@@ -45,6 +49,7 @@ class OnboardingChecklist
                 'label' => 'Set up domain tracking',
                 'completed' => (bool) $checks->has_tracking,
                 'href' => '/settings/identities',
+                'method' => 'get',
                 'adminOnly' => true,
             ],
             [
@@ -52,6 +57,7 @@ class OnboardingChecklist
                 'label' => 'Add storage',
                 'completed' => (bool) $checks->has_storage,
                 'href' => '/settings/storage',
+                'method' => 'get',
                 'adminOnly' => true,
             ],
             [
@@ -59,13 +65,15 @@ class OnboardingChecklist
                 'label' => 'Import contacts',
                 'completed' => (bool) $checks->has_contacts,
                 'href' => '/contacts/import',
+                'method' => 'get',
                 'adminOnly' => false,
             ],
             [
                 'key' => 'send_newsletter',
                 'label' => 'Send a newsletter',
                 'completed' => (bool) $checks->has_sent_newsletter,
-                'href' => '/newsletters/create',
+                'href' => '/newsletters',
+                'method' => 'post',
                 'adminOnly' => false,
             ],
         ];

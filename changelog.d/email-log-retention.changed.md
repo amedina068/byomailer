@@ -1,1 +1,0 @@
-- The app deletes the email logs that are older than 90 days, one time each day. Before, it kept all of them. To keep them for a different time, set `EMAIL_LOG_RETENTION_DAYS` before you upgrade. To keep all of them, set it to `0`.

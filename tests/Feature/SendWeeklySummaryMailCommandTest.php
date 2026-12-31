@@ -112,6 +112,24 @@ class SendWeeklySummaryMailCommandTest extends TestCase
         CarbonImmutable::setTestNow();
     }
 
+    public function test_it_skips_a_user_that_cannot_log_in(): void
+    {
+        Queue::fake();
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2025-02-07 22:00:00', 'UTC'));
+
+        $user = User::factory()->for(Client::factory()->state(['timezone' => 'America/New_York']))->create();
+        User::factory()->for($user->client)->create(['deactivated_at' => now()]);
+        User::factory()->for($user->client)->create(['role' => UserRole::Viewer, 'invite_expires_at' => now()->addDay()]);
+        User::factory()->for($user->client)->create(['role' => UserRole::Viewer, 'invite_expires_at' => now()->subDay()]);
+
+        $this->artisan('summary:send-weekly')->assertExitCode(0);
+
+        Queue::assertPushed(SendQueuedMailable::class, 1);
+        Queue::assertPushed(SendQueuedMailable::class, fn (SendQueuedMailable $job): bool => $job->mailable->hasTo($user->email));
+
+        CarbonImmutable::setTestNow();
+    }
+
     public function test_it_skips_clients_outside_target_hour(): void
     {
         Queue::fake();

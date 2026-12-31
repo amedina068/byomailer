@@ -90,6 +90,16 @@ COPY deploy/docker/mysql-client.cnf /etc/mysql/conf.d/byomailer-client.cnf
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
 COPY deploy/docker/Caddyfile /etc/caddy/Caddyfile
 
+# Write the hidden URLs of access-log.conf to the access log. The build stops if
+# the log format of the base image changes.
+COPY deploy/docker/access-log.conf /etc/nginx/conf.d/access-log.conf
+RUN sed -i \
+        -e 's|"$request" |"$request_method $logged_uri $server_protocol" |' \
+        -e 's|"$http_referer"|"$logged_referer"|' \
+        /etc/nginx/nginx.conf.template \
+    && grep -q '"$request_method $logged_uri $server_protocol"' /etc/nginx/nginx.conf.template \
+    && grep -q '"$logged_referer"' /etc/nginx/nginx.conf.template
+
 # The image entrypoint runs these scripts at start, before s6 starts the
 # services: 05 prepares /data, 50 (serversideup) runs the migrations, and 60
 # makes the storage link.

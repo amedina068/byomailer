@@ -8,6 +8,7 @@ use App\Models\ContactMail;
 use App\Models\Message;
 use App\Models\Newsletter;
 use App\Models\User;
+use App\Support\ContactLinkMask;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
@@ -190,7 +191,7 @@ class NewsletterTransport
                 'contact_mail_id' => $contactMail->id,
                 'status' => $status,
                 'error' => $result['Error'] ?? null,
-                'template_data' => $destinations[$index]['data'] ?? [],
+                'template_data' => ContactLinkMask::data($destinations[$index]['data'] ?? []),
             ]);
         }
 

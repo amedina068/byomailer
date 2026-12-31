@@ -68,6 +68,8 @@ class TeamController extends Controller
         $this->ensureAdmin($request->user());
         $this->ensureSameClient($request->user(), $teamMember);
 
+        $this->ensureNotOwner($request->user(), $teamMember);
+
         if ($teamMember->invite_expires_at !== null) {
             throw ValidationException::withMessages([
                 'role' => 'Pending invitations cannot be reassigned.',

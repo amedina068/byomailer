@@ -17,6 +17,7 @@ use App\Services\UserMailerFactory;
 use App\Support\ContentSlot;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\PendingMail;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
@@ -245,6 +246,8 @@ class NewsletterTransportTest extends TestCase
             ['Status' => 'MESSAGE_REJECTED', 'Error' => 'Rejected'],
         ]);
         $this->app->instance(SesBulkEmailService::class, $ses);
+        $contactMails[1]->update(['template_data' => ['preferences_url' => $contactMails[1]->preferences_link]]);
+        Log::spy();
 
         app(NewsletterTransport::class)->sendBatch(
             'tpl-123',
@@ -257,6 +260,9 @@ class NewsletterTransportTest extends TestCase
             'byomailer',
             $newsletter->message,
         );
+
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $message === 'SES rejected bulk email entry'
+            && $context['template_data'] === ['preferences_url' => url('/preferences/[hidden]')]);
 
         $accepted = $contactMails[0]->fresh();
         $this->assertSame('sent', $accepted->status);

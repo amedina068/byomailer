@@ -2,10 +2,19 @@ import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent } from 'vue';
 
+const page = vi.hoisted(() => ({
+    props: { auth: { user: { role: 'editor' } } },
+}));
+
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ template: '<span />' }),
-    Link: defineComponent({ template: '<a><slot /></a>' }),
+    Link: defineComponent({
+        props: ['href', 'method', 'as'],
+        template:
+            '<component :is="as ?? \'a\'" :href="href" :data-method="method"><slot /></component>',
+    }),
     router: { visit: vi.fn() },
+    usePage: () => page,
 }));
 vi.mock('@/layouts/AppLayout.vue', () => ({
     default: defineComponent({ template: '<main><slot /></main>' }),
@@ -52,6 +61,27 @@ const mountIndex = (metrics?: Record<number, NewsletterMetrics>) =>
 describe('Newsletters index page', () => {
     beforeEach(() => {
         window.history.replaceState({}, '', '/newsletters');
+        page.props.auth.user = { role: 'editor' };
+    });
+
+    it('makes a draft with a POST', () => {
+        const button = mountIndex().get('button[data-method="post"]');
+
+        expect(button.text()).toBe('New newsletter');
+        expect(button.attributes('href')).toBe('/newsletters');
+    });
+
+    it('shows no button that makes a draft to a viewer', async () => {
+        page.props.auth.user = { role: 'viewer' };
+        const wrapper = mountIndex();
+
+        expect(wrapper.text()).not.toContain('New newsletter');
+
+        await wrapper.setProps({ newsletters: [] });
+
+        expect(wrapper.text()).toContain('No newsletters yet.');
+        expect(wrapper.text()).not.toContain('Create newsletter');
+        expect(wrapper.find('[data-method="post"]').exists()).toBe(false);
     });
 
     it('shows the list with placeholders while the metrics load', () => {

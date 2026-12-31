@@ -51,7 +51,7 @@ const endpoints: Endpoint[] = [
                 name: 'request_payload',
                 type: 'object',
                 description:
-                    'The full SES API request payload (null for bulk per-recipient rows).',
+                    'The SES API request payload (null for bulk per-recipient rows). The raw message and the personal links of the contact show as [hidden].',
             },
             {
                 name: 'response_payload',
@@ -62,7 +62,7 @@ const endpoints: Endpoint[] = [
                 name: 'sns_payload',
                 type: 'object',
                 description:
-                    'The SNS event payload from delivery notifications, without mail.headers.',
+                    'The SNS event payload from delivery notifications, without mail.headers. The personal links of the contact show as [hidden].',
             },
             {
                 name: 'logged_at',
@@ -150,7 +150,8 @@ const endpoints: Endpoint[] = [
             {
                 name: 'request_payload',
                 type: 'object',
-                description: 'The full SES API request payload.',
+                description:
+                    'The SES API request payload. The raw message and the personal links of the contact show as [hidden].',
             },
             {
                 name: 'response_payload',
@@ -160,7 +161,8 @@ const endpoints: Endpoint[] = [
             {
                 name: 'sns_payload',
                 type: 'object',
-                description: 'The SNS event payload, without mail.headers.',
+                description:
+                    'The SNS event payload, without mail.headers. The personal links of the contact show as [hidden].',
             },
             {
                 name: 'logged_at',

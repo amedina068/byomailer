@@ -1,1 +1,0 @@
-- A contact update that sends the same tags and lists again now queues no jobs for them. Before, each such update queued up to six jobs that did nothing. The visual automations and the webhooks also queue no job when the account has no live visual automation or no active endpoint.

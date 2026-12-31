@@ -128,7 +128,7 @@ class NewsletterLabelsAndVariablesTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $this->actingAs($user)->get(route('newsletters.create'))->assertRedirect();
+        $this->actingAs($user)->post(route('newsletters.store'))->assertRedirect();
 
         Sanctum::actingAs($user, ['*']);
         $this->postJson('/api/v1/newsletters', ['subject' => 'API'])->assertCreated();

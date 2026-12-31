@@ -79,6 +79,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // A form with an error keeps its input in the session, in plain text.
+        // Laravel leaves out only the passwords.
+        $exceptions->dontFlash(['secret_access_key', 'secret_key', 'token', 'code', 'recovery_code']);
+
         // The API and the MCP server always answer errors with JSON. Without
         // this, a client that does not send `Accept: application/json` gets
         // a redirect to the login page or an HTML error page.

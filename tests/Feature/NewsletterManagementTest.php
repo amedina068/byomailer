@@ -375,7 +375,7 @@ class NewsletterManagementTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $response = $this->actingAs($user)->get(route('newsletters.create'));
+        $response = $this->actingAs($user)->post(route('newsletters.store'));
 
         $newsletter = Newsletter::where('user_id', $user->id)->first();
 
