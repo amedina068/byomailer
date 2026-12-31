@@ -59,6 +59,15 @@ class ContactEmailCaseTest extends TestCase
         $this->assertOneUnsubscribedContact();
     }
 
+    public function test_the_api_refuses_an_email_that_is_not_a_text(): void
+    {
+        Sanctum::actingAs($this->user, ['*']);
+
+        $this->postJson("/api/v1/lists/{$this->list->id}/contacts", ['email' => ['case1@example.com']])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('email');
+    }
+
     public function test_the_api_update_refuses_the_email_of_another_contact_in_another_letter_case(): void
     {
         $other = Contact::factory()->for($this->user)->create(['email' => 'other@example.com']);

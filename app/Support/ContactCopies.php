@@ -44,9 +44,9 @@ class ContactCopies
 
                 return [
                     'client_id' => (int) $row->client_id,
-                    'email' => $row->email_key,
+                    'email' => (string) $row->email_key,
                     'blocked' => $contacts->contains(fn (array $contact): bool => $contact['unsubscribed_at'] !== null || $contact['suppression'] !== null),
-                    'contacts' => $contacts->values()->all(),
+                    'contacts' => array_values($contacts->all()),
                 ];
             });
     }

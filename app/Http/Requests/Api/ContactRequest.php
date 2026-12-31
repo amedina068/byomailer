@@ -48,7 +48,7 @@ class ContactRequest extends FormRequest
         $validator->after(function (Validator $validator): void {
             $this->validateTagConflicts($validator);
 
-            if (! $this->shouldValidateBlacklist()) {
+            if ($validator->errors()->has('email') || ! $this->shouldValidateBlacklist()) {
                 return;
             }
 
