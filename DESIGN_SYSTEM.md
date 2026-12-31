@@ -33,9 +33,9 @@ The tokens are CSS variables on `:root` in `resources/css/app.css`. Use them thr
 | `--bm-accent-text` | `#FFFFFF` | Text on the accent color |
 | `--bm-accent-bright` | `#6AAF00` | Badges and highlights, and the accent on the dark sidebar |
 | `--bm-accent-dim`, `--bm-accent-border` | `rgba(74, 122, 0, 0.06)`, `rgba(74, 122, 0, 0.12)` | Accent tint, and the hairline border of accent chips |
-| `--bm-success` / `-light` | `#1A8A4A` / `#E8F5EE` | Sent, delivered, passed checks, the cost banner |
-| `--bm-error` / `-light` | `#DC3030` / `#FDF0F0` | Bounced, failed, destructive actions |
-| `--bm-warning` / `-light` | `#A86E00` / `#FFF8EB` | Scheduled, pending |
+| `--bm-success` / `-light` | `#167840` / `#E8F5EE` | Sent, delivered, passed checks, the cost banner |
+| `--bm-error` / `-light` | `#CC2828` / `#FDF0F0` | Bounced, failed, destructive actions |
+| `--bm-warning` / `-light` | `#8F5E00` / `#FFF8EB` | Scheduled, pending |
 | `--bm-info` / `-light` | `#2563EB` / `#EFF4FF` | Active, new subscribers |
 | `--bm-text-1` | `#111118` | Headings, values |
 | `--bm-text-2` | `#555566` | Body text, descriptions |
@@ -44,15 +44,15 @@ The tokens are CSS variables on `:root` in `resources/css/app.css`. Use them thr
 | `--bm-sidebar` | `#111114` | Sidebar background |
 | `--bm-sidebar-surface` | `#1A1A1E` | Surfaces in the sidebar |
 | `--bm-sidebar-border` | `#2A2A30` | Sidebar borders |
-| `--bm-sidebar-text-1` / `-2` / `-3` | `#ECECEC` / `#888888` / `#555555` | Sidebar text levels |
+| `--bm-sidebar-text-1` / `-2` / `-3` | `#ECECEC` / `#A0A0A0` / `#7C7C7C` | Sidebar text levels |
 
 Each semantic color also has a `-dim` token with a low alpha, for example `--bm-error-dim`.
 
 **Rules**
 
 - The sidebar uses only the `--bm-sidebar-*` tokens and `--bm-accent-bright`. It never uses the light content tokens.
-- The shadcn-vue variables (`--background`, `--primary`, `--border`, `--ring` and more) use the same values. `--primary` and `--ring` are `#4A7A00`. `--destructive` is `#DC3030`.
-- `app.css` defines light values only. The light theme is the default for the content area.
+- The shadcn-vue variables (`--background`, `--primary`, `--border`, `--ring` and more) use the same values. `--primary` and `--ring` are `#4A7A00`. `--destructive` is `#CC2828`.
+- `app.css` defines light values only. The light theme is the default for the content area. The `dark:` classes stay off, also when the operating system uses a dark theme.
 - `--bm-text-3` and `--bm-text-4` keep a contrast of 4.5:1 on `--bm-base`. Do not make them lighter.
 - A status badge uses its semantic color as text and its `-light` token as background.
 

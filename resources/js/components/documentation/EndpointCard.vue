@@ -47,25 +47,28 @@ const requestExamples = computed(() => {
 });
 
 const methodColors: Record<string, string> = {
-    GET: 'text-emerald-600 dark:text-emerald-400',
-    POST: 'text-blue-600 dark:text-blue-400',
-    PUT: 'text-amber-600 dark:text-amber-400',
-    PATCH: 'text-orange-600 dark:text-orange-400',
-    DELETE: 'text-red-600 dark:text-red-400',
+    GET: 'text-emerald-700 dark:text-emerald-400',
+    POST: 'text-blue-700 dark:text-blue-400',
+    PUT: 'text-amber-700 dark:text-amber-400',
+    PATCH: 'text-orange-700 dark:text-orange-400',
+    DELETE: 'text-red-700 dark:text-red-400',
 };
 
 const methodBadgeColors: Record<string, string> = {
-    GET: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-    POST: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
-    PUT: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-    PATCH: 'bg-orange-500/10 text-orange-600 dark:text-orange-400',
-    DELETE: 'bg-red-500/10 text-red-600 dark:text-red-400',
+    GET: 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-400',
+    POST: 'bg-blue-500/10 text-blue-800 dark:text-blue-400',
+    PUT: 'bg-amber-500/10 text-amber-800 dark:text-amber-400',
+    PATCH: 'bg-orange-500/10 text-orange-800 dark:text-orange-400',
+    DELETE: 'bg-red-500/10 text-red-800 dark:text-red-400',
 };
 
 const hasLeftContent = computed(() => {
-    return (props.endpoint.pathParams && props.endpoint.pathParams.length > 0)
-        || (props.endpoint.bodyFields && props.endpoint.bodyFields.length > 0)
-        || (props.endpoint.responseFields && props.endpoint.responseFields.length > 0);
+    return (
+        (props.endpoint.pathParams && props.endpoint.pathParams.length > 0) ||
+        (props.endpoint.bodyFields && props.endpoint.bodyFields.length > 0) ||
+        (props.endpoint.responseFields &&
+            props.endpoint.responseFields.length > 0)
+    );
 });
 
 const hasResponse = computed(() => {
@@ -75,13 +78,14 @@ const hasResponse = computed(() => {
 const copiedPath = ref(false);
 
 const copyPath = async () => {
-    await navigator.clipboard.writeText(`${appUrl.value}${props.endpoint.path}`);
+    await navigator.clipboard.writeText(
+        `${appUrl.value}${props.endpoint.path}`,
+    );
     copiedPath.value = true;
     setTimeout(() => {
         copiedPath.value = false;
     }, 2000);
 };
-
 </script>
 
 <template>
@@ -102,6 +106,7 @@ const copyPath = async () => {
                     variant="ghost"
                     size="sm"
                     class="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                    :aria-label="copiedPath ? 'Copied' : 'Copy path'"
                     @click="copyPath"
                 >
                     <Check v-if="copiedPath" class="h-3.5 w-3.5" />
@@ -116,7 +121,10 @@ const copyPath = async () => {
         <!-- Two-column content -->
         <div class="grid min-w-0 items-start gap-8 lg:grid-cols-2">
             <!-- Left: fields -->
-            <div v-if="hasLeftContent" class="min-w-0 space-y-6 lg:sticky lg:top-32">
+            <div
+                v-if="hasLeftContent"
+                class="min-w-0 space-y-6 lg:sticky lg:top-32"
+            >
                 <FieldList
                     v-if="endpoint.pathParams && endpoint.pathParams.length > 0"
                     title="Path Parameters"
@@ -130,22 +138,27 @@ const copyPath = async () => {
                 />
 
                 <FieldList
-                    v-if="endpoint.responseFields && endpoint.responseFields.length > 0"
+                    v-if="
+                        endpoint.responseFields &&
+                        endpoint.responseFields.length > 0
+                    "
                     title="Response Fields"
                     :fields="endpoint.responseFields"
                 />
             </div>
 
             <!-- Right: examples -->
-            <div :class="{ 'lg:col-start-2': !hasLeftContent }" class="min-w-0 space-y-6 lg:sticky lg:top-32">
-                <TabbedCodeBlock
-                    title="Request"
-                    :tabs="requestExamples"
-                />
+            <div
+                :class="{ 'lg:col-start-2': !hasLeftContent }"
+                class="min-w-0 space-y-6 lg:sticky lg:top-32"
+            >
+                <TabbedCodeBlock title="Request" :tabs="requestExamples" />
 
                 <CodeBlock
                     title="Response"
-                    :code="hasResponse ? formatJson(endpoint.response.body) : ''"
+                    :code="
+                        hasResponse ? formatJson(endpoint.response.body) : ''
+                    "
                     :empty="!hasResponse"
                     :badge="String(endpoint.response.status)"
                     :badge-class="methodBadgeColors[endpoint.method]"

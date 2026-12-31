@@ -645,7 +645,7 @@ const submit = () => {
                         class="text-sm font-medium"
                         :class="
                             automationStatus === 'live'
-                                ? 'text-emerald-500'
+                                ? 'text-emerald-700'
                                 : 'text-muted-foreground'
                         "
                     >

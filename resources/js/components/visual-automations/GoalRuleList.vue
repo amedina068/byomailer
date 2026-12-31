@@ -78,11 +78,11 @@ const fieldClass =
     <div class="grid content-start gap-3" :data-test="`rules-${ruleKey}`">
         <div class="flex items-start justify-between gap-3">
             <div class="grid gap-0.5">
-                <h3
+                <h2
                     class="text-sm font-medium text-[var(--bm-text-1)] first-letter:uppercase"
                 >
                     {{ many }}
-                </h3>
+                </h2>
                 <p class="text-xs text-[var(--bm-text-2)]">
                     {{ description }}
                 </p>

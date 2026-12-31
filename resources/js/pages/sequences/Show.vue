@@ -402,19 +402,15 @@ const stepDelayLabel = (step: SequenceStep, index: number): string => {
                         </form>
                         <div v-else class="group mt-1 flex items-center gap-2">
                             <h1
-                                role="button"
-                                tabindex="0"
-                                class="truncate rounded-[var(--bm-radius)] text-xl font-semibold transition-colors focus-visible:outline-none"
+                                class="cursor-pointer truncate rounded-[var(--bm-radius)] text-xl font-semibold transition-colors"
                                 style="color: var(--bm-text-1)"
                                 @click="startEditingName"
-                                @keydown.enter.prevent="startEditingName"
-                                @keydown.space.prevent="startEditingName"
                             >
                                 {{ props.sequence.name }}
                             </h1>
                             <button
                                 type="button"
-                                class="shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
+                                class="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                                 title="Edit name"
                                 @click="startEditingName"
                             >

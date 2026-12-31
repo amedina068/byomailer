@@ -26,7 +26,7 @@ const breadcrumbs = [
 </script>
 
 <template>
-    <AppLayout :breadcrumbs="breadcrumbs">
+    <AppLayout :breadcrumbs="breadcrumbs" title="Create automation">
         <Head title="Create automation" />
 
         <AutomationForm

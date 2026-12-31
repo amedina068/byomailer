@@ -668,7 +668,7 @@ const contactIdList = computed(() => [props.contact.id]);
 </script>
 
 <template>
-    <AppLayout :breadcrumbs="breadcrumbs">
+    <AppLayout :breadcrumbs="breadcrumbs" :title="contact.name || 'Contact'">
         <Head :title="`Contact · ${contact.name || 'Unknown'}`" />
 
         <div class="space-y-6">
@@ -1338,7 +1338,7 @@ const contactIdList = computed(() => [props.contact.id]);
                                         <th class="px-4 py-2.5 font-semibold">
                                             Unsubscribed
                                         </th>
-                                        <th class="px-4 py-2.5" />
+                                        <td class="px-4 py-2.5" />
                                     </tr>
                                 </thead>
                                 <tbody>

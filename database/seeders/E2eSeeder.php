@@ -2,15 +2,28 @@
 
 namespace Database\Seeders;
 
+use App\Enums\IdentityStatus;
 use App\Enums\NewsletterStatus;
+use App\Enums\SequenceStatus;
+use App\Models\Automation;
+use App\Models\Block;
 use App\Models\Client;
 use App\Models\Contact;
 use App\Models\ContactMail;
 use App\Models\ContactMailClick;
+use App\Models\EmailIdentity;
+use App\Models\EmailLog;
+use App\Models\EmailTemplate;
+use App\Models\MailList;
 use App\Models\Message;
 use App\Models\Newsletter;
+use App\Models\Project;
+use App\Models\Segment;
+use App\Models\Sequence;
+use App\Models\SequenceStep;
 use App\Models\Tag;
 use App\Models\User;
+use App\Models\WebhookEndpoint;
 use App\Support\Tenant;
 use Illuminate\Database\Seeder;
 use RuntimeException;
@@ -59,6 +72,7 @@ class E2eSeeder extends Seeder
             ]);
 
             $this->seedSentNewsletterWithClicks($user, $contact);
+            $this->seedOneOfEachRecord($user, $contact);
         });
     }
 
@@ -103,5 +117,56 @@ class E2eSeeder extends Seeder
                 'link_name' => $linkName,
             ]);
         }
+    }
+
+    /**
+     * One record for each detail page and form that accessibility.spec.ts opens.
+     */
+    private function seedOneOfEachRecord(User $user, Contact $contact): void
+    {
+        MailList::factory()->for($user)->create(['name' => 'E2E list'])->contacts()->attach($contact);
+        Segment::factory()->create(['client_id' => $user->client_id, 'name' => 'E2E segment']);
+        Project::factory()->for($user)->create(['name' => 'E2E project']);
+        EmailTemplate::factory()->for($user)->create(['name' => 'E2E template', 'html_content' => '<p>Hello</p><p>{{ content }}</p>']);
+        Block::factory()->for($user)->create(['name' => 'e2e-block', 'html_content' => '<p>Thank you.</p>']);
+        Automation::factory()->for($user)->create(['name' => 'E2E automation', 'is_live' => false]);
+
+        // The factory of the step uses this identity for its email. If no identity
+        // exists, it makes a verified one, and visual-automation-send-email.spec.ts
+        // needs an account with no verified sender.
+        EmailIdentity::factory()->for($user)->create([
+            'email' => 'sender@example.com',
+            'original_email' => 'sender@example.com',
+            'domain' => 'example.com',
+            'mail_from_subdomain' => 'mas.example.com',
+            'identity_status' => IdentityStatus::Pending,
+            'verified_at' => null,
+        ]);
+
+        $sequence = Sequence::factory()->for($user)->create(['name' => 'E2E sequence', 'status' => SequenceStatus::Draft]);
+        $step = SequenceStep::factory()->for($sequence)->create(['status' => SequenceStatus::Draft]);
+        SequenceStep::withoutGlobalScopes()->findOrFail($step->getKey())->message()->update([
+            'subject' => 'Welcome',
+            'html_content' => '<p>Welcome to the club.</p>',
+        ]);
+
+        WebhookEndpoint::factory()->for($user)->create([
+            'url' => 'https://example.com/webhooks/byomailer',
+            'description' => 'E2E endpoint',
+        ]);
+        EmailLog::factory()->create([
+            'client_id' => $user->client_id,
+            'operation' => 'SendEmail',
+            'recipient' => $contact->email,
+            'status' => 'delivered',
+        ]);
+        Newsletter::factory()
+            ->for($user)
+            ->has(Message::factory()->for($user)->state([
+                'email_identity_id' => null,
+                'subject' => 'Draft subject',
+                'html_content' => '<p>Draft.</p>',
+            ]), 'message')
+            ->create(['title' => 'E2E draft newsletter', 'status' => NewsletterStatus::Draft]);
     }
 }

@@ -111,7 +111,7 @@ const refreshStatus = async (): Promise<void> => {
 </script>
 
 <template>
-    <AppLayout :breadcrumbs="breadcrumbItems">
+    <AppLayout :breadcrumbs="breadcrumbItems" :title="identity.email">
         <Head :title="identity.email" />
 
         <SettingsLayout>

@@ -1,0 +1,2 @@
+- The app is easier to read and to use with a keyboard or a screen reader. The sidebar text, the badges and the red, green and amber text have more contrast. Each page has a main heading and landmarks. The rows of the newsletter, segment and automation lists have a real link, and the copy buttons and the code blocks work with the keyboard.
+- With a dark operating system, some text was light on a light background, for example the warnings and the methods of the API reference. BYOMailer has a light theme only and now always uses it.

@@ -160,7 +160,7 @@ const hasAnyTemplate = () => userTemplates.value.length > 0;
 
             <div
                 v-if="loadError"
-                class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
+                class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
             >
                 {{ loadError }}
                 <button
@@ -180,10 +180,7 @@ const hasAnyTemplate = () => userTemplates.value.length > 0;
                 />
             </div>
 
-            <div
-                v-else-if="hasAnyTemplate()"
-                class="max-h-96 overflow-y-auto"
-            >
+            <div v-else-if="hasAnyTemplate()" class="max-h-96 overflow-y-auto">
                 <div class="grid grid-cols-2 gap-3">
                     <button
                         v-for="template in userTemplates"
@@ -226,7 +223,10 @@ const hasAnyTemplate = () => userTemplates.value.length > 0;
                 <div
                     class="flex h-12 w-12 items-center justify-center rounded-full bg-muted"
                 >
-                    <PhFileText class="h-6 w-6 text-muted-foreground" weight="regular" />
+                    <PhFileText
+                        class="h-6 w-6 text-muted-foreground"
+                        weight="regular"
+                    />
                 </div>
                 <div>
                     <p class="text-sm font-medium">No templates yet</p>

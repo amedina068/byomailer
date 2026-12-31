@@ -4,7 +4,13 @@ import { defineComponent } from 'vue';
 
 const { visit } = vi.hoisted(() => ({ visit: vi.fn() }));
 
-vi.mock('@inertiajs/vue3', () => ({ router: { visit } }));
+vi.mock('@inertiajs/vue3', () => ({
+    Link: defineComponent({
+        props: ['href'],
+        template: '<a :href="href"><slot /></a>',
+    }),
+    router: { visit },
+}));
 vi.mock('@/components/projects/ProjectQuickAssign.vue', () => ({
     default: defineComponent({
         template: '<button type="button" data-test="assign">Assign</button>',
@@ -51,12 +57,10 @@ describe('Newsletter row', () => {
         visit.mockReset();
     });
 
-    it('opens the newsletter when the user presses Enter on the row', async () => {
+    it('has a link to the newsletter for the keyboard', () => {
         const wrapper = mountRow();
 
-        await wrapper.find('tr').trigger('keydown', { key: 'Enter' });
-
-        expect(visit).toHaveBeenCalledWith('/newsletters/7');
+        expect(wrapper.get('a').attributes('href')).toBe('/newsletters/7');
     });
 
     it('does not open the newsletter when Enter is pressed on a nested control', async () => {
@@ -75,7 +79,7 @@ describe('Newsletter row', () => {
     it('shows a visible focus style on the row', () => {
         const row = mountRow().find('tr');
 
-        expect(row.classes()).toContain('focus-visible:outline-2');
+        expect(row.classes()).toContain('has-[a:focus-visible]:outline-2');
     });
 
     it('shows the status label that the server sends', () => {

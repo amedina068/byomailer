@@ -4,7 +4,13 @@ import { defineComponent } from 'vue';
 
 const { visit } = vi.hoisted(() => ({ visit: vi.fn() }));
 
-vi.mock('@inertiajs/vue3', () => ({ router: { visit } }));
+vi.mock('@inertiajs/vue3', () => ({
+    Link: defineComponent({
+        props: ['href'],
+        template: '<a :href="href"><slot /></a>',
+    }),
+    router: { visit },
+}));
 
 vi.mock('@/components/projects/ProjectBadge.vue', () => ({
     default: defineComponent({ name: 'ProjectBadge', template: '<span />' }),
@@ -132,12 +138,12 @@ describe('AutomationRow keyboard', () => {
             },
         });
 
-    it('opens the automation when Enter is pressed on the row', async () => {
+    it('has a link to the automation for the keyboard', () => {
         const wrapper = mountWithProjects();
 
-        await wrapper.find('[role="button"]').trigger('keydown.enter');
-
-        expect(visit).toHaveBeenCalledWith('/automations/1/edit');
+        expect(wrapper.get('h2 a').attributes('href')).toBe(
+            '/automations/1/edit',
+        );
     });
 
     it('does not open the automation when Enter is pressed on a nested control', async () => {
@@ -149,8 +155,8 @@ describe('AutomationRow keyboard', () => {
     });
 
     it('shows a visible focus ring', () => {
-        const row = mountWithProjects().find('[role="button"]');
+        const row = mountWithProjects();
 
-        expect(row.classes()).toContain('focus-visible:ring-2');
+        expect(row.classes()).toContain('has-[a:focus-visible]:ring-2');
     });
 });
