@@ -54,7 +54,12 @@ const copyToClipboard = async (
 <template>
     <div class="overflow-hidden rounded-lg border">
         <span class="sr-only" aria-live="polite">{{ announcement }}</span>
-        <div class="overflow-x-auto">
+        <div
+            class="overflow-x-auto"
+            role="region"
+            aria-label="DNS records"
+            tabindex="0"
+        >
             <table class="w-full text-sm">
                 <thead class="bg-muted/50">
                     <tr>

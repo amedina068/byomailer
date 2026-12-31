@@ -102,6 +102,18 @@ function setupToken(): string {
         .slice(0, 32);
 }
 
+// The same signature as URL::signedRoute() of Laravel.
+function signed(url: string): string {
+    const appKey = readFileSync('.env.e2e', 'utf8').match(
+        /^APP_KEY=(\S+)$/m,
+    )?.[1];
+    const signature = createHmac('sha256', appKey ?? '')
+        .update(url)
+        .digest('hex');
+
+    return `${url}?signature=${signature}`;
+}
+
 test.describe.configure({ timeout: 90_000 });
 
 test.describe('public pages', () => {
@@ -116,6 +128,53 @@ test.describe('public pages', () => {
         await page.setViewportSize({ width: 390, height: 844 });
         await open(page, '/documentation/api/contacts');
         await page.getByRole('button', { name: 'Documentation menu' }).click();
+        await expectAccessible(page);
+    });
+});
+
+// The pages that a contact opens from a link in an email. E2eSeeder makes the mails.
+test.describe('contact pages', () => {
+    const linkMail = '00000000-0000-4000-8000-000000000001';
+    const optInMail = '00000000-0000-4000-8000-000000000002';
+
+    test('preferences', async ({ page, baseURL }) => {
+        await open(page, signed(`${baseURL}/preferences/${linkMail}`));
+        await expect(page.getByText('Product news')).toBeVisible();
+        await expectAccessible(page);
+        await page
+            .getByRole('button', { name: 'Unsubscribe from all emails' })
+            .click();
+        await expectAccessible(page);
+    });
+
+    test('unsubscribe and subscribe again', async ({ page }) => {
+        await open(page, `/resubscribe/${linkMail}`);
+        await expectAccessible(page);
+
+        await open(page, `/unsubscribe/${linkMail}`);
+        await expectAccessible(page);
+        await page.getByRole('button', { name: 'Yes, unsubscribe me' }).click();
+        await expect(
+            page.getByRole('heading', { name: 'You have been unsubscribed' }),
+        ).toBeVisible();
+        await expectAccessible(page);
+
+        await page.getByRole('button', { name: 'Subscribe again' }).click();
+        await expect(
+            page.getByRole('heading', {
+                name: 'You have been subscribed again',
+            }),
+        ).toBeVisible();
+        await expectAccessible(page);
+    });
+
+    test('opt-in', async ({ page }) => {
+        await open(page, `/opt-in/${optInMail}`);
+        await expectAccessible(page);
+        await page.getByRole('button', { name: 'Yes, subscribe me' }).click();
+        await expect(
+            page.getByRole('button', { name: 'Yes, subscribe me' }),
+        ).toBeHidden();
         await expectAccessible(page);
     });
 });

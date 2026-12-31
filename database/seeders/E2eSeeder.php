@@ -22,6 +22,7 @@ use App\Models\Segment;
 use App\Models\Sequence;
 use App\Models\SequenceStep;
 use App\Models\Tag;
+use App\Models\Topic;
 use App\Models\User;
 use App\Models\WebhookEndpoint;
 use App\Support\Tenant;
@@ -45,6 +46,12 @@ class E2eSeeder extends Seeder
     public const TAG_NAME = 'e2e-seeded-tag';
 
     public const SENT_NEWSLETTER_TITLE = 'E2E sent newsletter';
+
+    /** The mail in the unsubscribe and preferences links of accessibility.spec.ts. */
+    public const LINK_MAIL_UUID = '00000000-0000-4000-8000-000000000001';
+
+    /** The mail in the opt-in link of accessibility.spec.ts. */
+    public const OPT_IN_MAIL_UUID = '00000000-0000-4000-8000-000000000002';
 
     public function run(): void
     {
@@ -124,7 +131,8 @@ class E2eSeeder extends Seeder
      */
     private function seedOneOfEachRecord(User $user, Contact $contact): void
     {
-        MailList::factory()->for($user)->create(['name' => 'E2E list'])->contacts()->attach($contact);
+        $list = MailList::factory()->for($user)->create(['name' => 'E2E list']);
+        $list->contacts()->attach($contact);
         Segment::factory()->create(['client_id' => $user->client_id, 'name' => 'E2E segment']);
         Project::factory()->for($user)->create(['name' => 'E2E project']);
         EmailTemplate::factory()->for($user)->create(['name' => 'E2E template', 'html_content' => '<p>Hello</p><p>{{ content }}</p>']);
@@ -150,7 +158,8 @@ class E2eSeeder extends Seeder
             'html_content' => '<p>Welcome to the club.</p>',
         ]);
 
-        WebhookEndpoint::factory()->for($user)->create([
+        // The endpoint is off, so no test sends a request to example.com.
+        WebhookEndpoint::factory()->for($user)->inactive()->create([
             'url' => 'https://example.com/webhooks/byomailer',
             'description' => 'E2E endpoint',
         ]);
@@ -168,5 +177,12 @@ class E2eSeeder extends Seeder
                 'html_content' => '<p>Draft.</p>',
             ]), 'message')
             ->create(['title' => 'E2E draft newsletter', 'status' => NewsletterStatus::Draft]);
+
+        // This contact opens the links in its emails, so the seeded contact does not change.
+        $reader = Contact::factory()->for($user)->create(['email' => 'link.reader@example.com', 'name' => 'Link Reader']);
+        $list->contacts()->attach($reader);
+        Topic::factory()->for($user)->create(['list_id' => $list->id, 'name' => 'Product news', 'description' => 'New features.']);
+        ContactMail::factory()->for($reader)->for(Newsletter::query()->where('title', self::SENT_NEWSLETTER_TITLE)->firstOrFail(), 'mailable')->create(['uuid' => self::LINK_MAIL_UUID]);
+        ContactMail::factory()->for($reader)->for($list, 'mailable')->create(['uuid' => self::OPT_IN_MAIL_UUID]);
     }
 }
