@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api;
 
 use App\Models\WebhookEndpoint;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -19,16 +20,31 @@ class UpdateWebhookEndpointRequest extends FormRequest
     }
 
     /**
-     * URL and events are immutable in v1 — recreate the endpoint to change them.
+     * The URL and the events cannot change. A client can send the values that
+     * the endpoint has now, for example when it sends the full record again.
      *
      * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
+            'url' => ['sometimes', $this->sameAsNow('url')],
+            'events' => ['sometimes', $this->sameAsNow('events')],
             'active' => ['sometimes', 'boolean'],
             'description' => ['sometimes', 'nullable', 'string', 'max:255'],
         ];
+    }
+
+    private function sameAsNow(string $field): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($field): void {
+            $current = WebhookEndpoint::query()->find($this->route('webhookEndpointId'))?->getAttribute($field);
+            $normalize = fn (mixed $value): array => collect((array) $value)->sort()->values()->all();
+
+            if ($current !== null && $normalize($value) !== $normalize($current)) {
+                $fail("The {$field} of a webhook endpoint cannot change. Make a new endpoint, then delete this one.");
+            }
+        };
     }
 
     /**
