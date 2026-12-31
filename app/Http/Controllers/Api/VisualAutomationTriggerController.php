@@ -19,7 +19,7 @@ class VisualAutomationTriggerController extends Controller
      * Start a visual automation for a contact.
      *
      * Starts the automation for one contact through the API trigger of the
-     * workflow. Send the id of the contact in `contact_id` or the exact email
+     * workflow. Send the id of the contact in `contact_id` or the full email
      * in `email`. The contact starts at the steps after the API trigger. If
      * the workflow has more than one API trigger, the first one starts.
      * The re-entry setting of the automation decides if a contact can enter
@@ -37,7 +37,7 @@ class VisualAutomationTriggerController extends Controller
         $validated = $request->validate([
             /** The id of the contact. Send `contact_id` or `email`, not both. */
             'contact_id' => ['required_without:email', 'prohibits:email', 'integer'],
-            /** The exact email of the contact. Send `contact_id` or `email`, not both. */
+            /** The full email of the contact. Send `contact_id` or `email`, not both. */
             'email' => ['required_without:contact_id', 'string', 'email', 'max:255'],
         ]);
 
@@ -90,7 +90,7 @@ class VisualAutomationTriggerController extends Controller
 
         $contact = $field === 'contact_id'
             ? Contact::query()->find((int) $validated['contact_id'])
-            : Contact::query()->where('email', $validated['email'])->orderBy('id')->first();
+            : Contact::firstWithEmail(Contact::query(), $validated['email']);
 
         if ($contact === null) {
             throw ValidationException::withMessages([

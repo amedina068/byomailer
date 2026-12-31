@@ -336,7 +336,7 @@ const endpoints: Endpoint[] = [
         method: 'POST',
         path: '/api/v1/visual-automations/{visualAutomationId}/trigger',
         description:
-            'Start a live automation for one contact through its first API trigger. Send contact_id or an exact email, not both. The response is 201 when the contact enters now. It is 200 with enrolled false when the contact is in the automation, or when the re-entry setting does not let it enter again. The limit is 60 requests each minute for each user.',
+            'Start a live automation for one contact through its first API trigger. Send contact_id or a full email, not both. The response is 201 when the contact enters now. It is 200 with enrolled false when the contact is in the automation, or when the re-entry setting does not let it enter again. The limit is 60 requests each minute for each user.',
         pathParams: idParam,
         bodyFields: [
             {
@@ -348,7 +348,7 @@ const endpoints: Endpoint[] = [
                 name: 'email',
                 type: 'string',
                 description:
-                    'The exact email of the contact. Send this or contact_id.',
+                    'The full email of the contact. Send this or contact_id.',
             },
         ],
         requestExample: { contact_id: 12 },

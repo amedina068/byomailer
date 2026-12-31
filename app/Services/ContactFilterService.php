@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Applies stored audience filters to a contacts query. The filters come from
@@ -191,7 +192,7 @@ class ContactFilterService
     public function isBlacklisted(string $email, int $clientId): bool
     {
         return BlacklistedEmail::withoutGlobalScopes()
-            ->where('email', $email)
+            ->where('email', Str::lower($email))
             ->where(function (Builder $scope) use ($clientId): void {
                 $scope->where('client_id', $clientId)
                     ->orWhereNull('client_id');

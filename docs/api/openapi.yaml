@@ -98,7 +98,7 @@ paths:
         -
           name: email
           in: query
-          description: 'Return only the contact with this exact email. To find one contact, use this filter. It is much faster than `search`.'
+          description: 'Return only the contact with this full email, in any letter case. To find one contact, use this filter. It is much faster than `search`.'
           schema:
             type: string
         -
@@ -390,7 +390,9 @@ paths:
       description: |-
         Adds the contact with this email to the list. If the email is new, the
         contact is created and the response is 201. If the contact exists, it is
-        updated and the response is 200. When the list has opt-in and the contact is
+        updated and the response is 200. The letter case of the email is not
+        important: `Ada@example.com` and `ada@example.com` are one contact, and the
+        contact keeps the first text of its email. When the list has opt-in and the contact is
         new on the list, the contact gets a confirmation email. A newsletter or a
         sequence reaches the contact through this list only after it confirms. Tags
         in `tags` are created when they do not exist. A new contact with a
@@ -4945,7 +4947,7 @@ paths:
       operationId: v1.visual-automations.trigger
       description: |-
         Starts the automation for one contact through the API trigger of the
-        workflow. Send the id of the contact in `contact_id` or the exact email
+        workflow. Send the id of the contact in `contact_id` or the full email
         in `email`. The contact starts at the steps after the API trigger. If
         the workflow has more than one API trigger, the first one starts.
         The re-entry setting of the automation decides if a contact can enter
@@ -4976,7 +4978,7 @@ paths:
                 email:
                   type: string
                   format: email
-                  description: 'The exact email of the contact. Send `contact_id` or `email`, not both.'
+                  description: 'The full email of the contact. Send `contact_id` or `email`, not both.'
                   maxLength: 255.0
       responses:
         200:

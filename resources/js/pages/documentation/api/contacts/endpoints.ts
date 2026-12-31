@@ -5,7 +5,7 @@ export const endpoints: Endpoint[] = [
         method: 'GET',
         path: '/api/v1/contacts',
         description:
-            'List all contacts for the authenticated client. Cursor-paginated. Supports optional query parameters: lists[] (array of list IDs), tags[] (array of tag IDs), topics[] (array of topic IDs — matches contacts currently subscribed), email (exact match, the fastest way to find one contact), search (partial match on name/email), include_unsubscribed (bool, default false), per_page (default 25, max 100), and cursor (next/previous page token).',
+            'List all contacts for the authenticated client. Cursor-paginated. Supports optional query parameters: lists[] (array of list IDs), tags[] (array of tag IDs), topics[] (array of topic IDs — matches contacts currently subscribed), email (the full address in any letter case, the fastest way to find one contact), search (partial match on name/email), include_unsubscribed (bool, default false), per_page (default 25, max 100), and cursor (next/previous page token).',
         responseFields: [
             { name: 'id', type: 'integer', description: 'The contact ID.' },
             { name: 'uuid', type: 'string', description: 'The contact UUID.' },

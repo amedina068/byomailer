@@ -2657,7 +2657,7 @@ Another automation starts this automation with a `start_automation` step. Remove
 
 ### POST `/api/v1/visual-automations/{visualAutomationId}/trigger`
 
-Start a live automation for one contact through its first `api` trigger. Send `contact_id` or an exact `email`, not both. The contact starts at the steps after that trigger. The limit is 60 requests each minute for each user.
+Start a live automation for one contact through its first `api` trigger. Send `contact_id` or the full `email`, not both. The letter case of the email is not important. The contact starts at the steps after that trigger. The limit is 60 requests each minute for each user.
 
 **Body**
 

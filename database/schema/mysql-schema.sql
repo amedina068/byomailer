@@ -305,6 +305,7 @@ CREATE TABLE `contacts` (
   `soft_bounce_count` smallint unsigned NOT NULL DEFAULT '0',
   `last_engaged_at` timestamp NULL DEFAULT NULL,
   `sunset_at` timestamp NULL DEFAULT NULL,
+  `email_key` varchar(255) COLLATE utf8mb4_unicode_ci GENERATED ALWAYS AS (lower(`email`)) VIRTUAL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `contacts_uuid_unique` (`uuid`),
   UNIQUE KEY `contacts_client_id_email_unique` (`client_id`,`email`),
@@ -312,6 +313,7 @@ CREATE TABLE `contacts` (
   KEY `contacts_timezone_index` (`timezone`),
   KEY `contacts_country_index` (`country`),
   KEY `contacts_client_sunset_index` (`client_id`,`sunset_at`,`last_engaged_at`,`created_at`),
+  KEY `contacts_client_email_key_index` (`client_id`,`email_key`,`unsubscribed_at`),
   CONSTRAINT `contacts_client_id_foreign` FOREIGN KEY (`client_id`) REFERENCES `clients` (`id`) ON DELETE CASCADE,
   CONSTRAINT `contacts_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1170,3 +1172,4 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (117,'2026_12_17_20
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (118,'2026_12_21_100000_add_link_name_and_client_details_to_contact_mail_clicks_table',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (119,'2026_12_22_042959_add_exit_reason_to_visual_automation_enrollments_table',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (120,'2026_12_29_150000_add_record_indexes_to_contact_pivot_tables',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (121,'2026_12_31_000001_add_email_key_to_contacts_table',1);

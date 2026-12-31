@@ -73,7 +73,7 @@ class CreateContactTool extends Tool
     {
         return [
             'email' => $schema->string()
-                ->description('Email address. Reuses the account contact with this exact email when one exists.')
+                ->description('Email address. Reuses the account contact with this email in any letter case when one exists.')
                 ->required(),
             'name' => $schema->string()
                 ->description('Optional display name. Omitted leaves the current name unchanged.'),

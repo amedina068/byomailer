@@ -40,6 +40,11 @@ class Contact extends Model
     protected $guarded = [];
 
     /**
+     * @var list<string>
+     */
+    protected $hidden = ['email_key'];
+
+    /**
      * When true, system-initiated unsubscribe transitions (SES bounce/complaint)
      * skip dispatching the ContactUnsubscribed webhook event. Not persisted.
      */
@@ -519,9 +524,54 @@ class Contact extends Model
     }
 
     /**
-     * True when BYOMailer must not mail this contact: the contact unsubscribed,
-     * or the sunset sweep marked it inactive.
+     * Contacts with this email in any letter case. `email_key` is a generated
+     * column: the email in lowercase. The database makes the two sides in
+     * lowercase, so they follow the same rule on each engine.
+     *
+     * @param  Builder<Contact>  $query
      */
+    public function scopeWhereEmail(Builder $query, string $email): void
+    {
+        $query->whereRaw($query->qualifyColumn('email_key').' = LOWER(?)', [$email]);
+    }
+
+    /**
+     * The contact with this email in any letter case. An old database can have
+     * more than one contact for an email. Then the contact with the same text
+     * comes first, and then the oldest contact.
+     *
+     * @param  Builder<Contact>  $query
+     */
+    public static function firstWithEmail(Builder $query, string $email): ?self
+    {
+        $contacts = $query->whereEmail($email)->orderBy('id')->get();
+
+        return $contacts->firstWhere('email', $email) ?? $contacts->first();
+    }
+
+    /**
+     * The other contacts of the client with this email in another letter case.
+     * Only a contact from before the letter case rule has copies.
+     *
+     * @return Builder<Contact>
+     */
+    public function copies(): Builder
+    {
+        return self::withoutGlobalScopes()
+            ->where('client_id', $this->client_id)
+            ->whereEmail($this->email)
+            ->whereKeyNot($this->getKey());
+    }
+
+    /**
+     * A bounce and a complaint also unsubscribe the contact, so this check
+     * includes them.
+     */
+    public function hasUnsubscribedCopy(): bool
+    {
+        return $this->copies()->whereNotNull('unsubscribed_at')->exists();
+    }
+
     /**
      * The suppression row of this address, from the client or global. When
      * there are more rows, a row that the client cannot remove comes first.
@@ -536,9 +586,13 @@ class Contact extends Model
         return $rows->first(fn (BlacklistedEmail $row): bool => ! $row->isRemovable()) ?? $rows->first();
     }
 
+    /**
+     * True when BYOMailer must not mail this contact: the contact or a copy of
+     * it unsubscribed, or the sunset sweep marked the contact inactive.
+     */
     public function isExcludedFromSending(): bool
     {
-        return $this->unsubscribed_at !== null || $this->sunset_at !== null;
+        return $this->unsubscribed_at !== null || $this->sunset_at !== null || $this->hasUnsubscribedCopy();
     }
 
     /**
@@ -552,10 +606,13 @@ class Contact extends Model
     }
 
     /**
-     * Contacts of one client that BYOMailer may mail now: mailable, and the
-     * address is not suppressed. A suppressed address is on the blacklist of
-     * the client, or on the global blacklist (a hard bounce or a complaint
-     * from any account).
+     * Contacts of one client that BYOMailer may mail now: mailable, no copy of
+     * the contact unsubscribed, and the address is not suppressed. A suppressed
+     * address is on the blacklist of the client, or on the global blacklist (a
+     * hard bounce or a complaint from any account).
+     *
+     * Only SQLite can have copies. The unique index of MySQL and MariaDB
+     * refuses them, and the copy check makes a large count slow there.
      *
      * The newsletter recipient query and each newsletter chunk use this rule.
      * A chunk can wait for hours in the rate limiter, so it checks again
@@ -567,9 +624,15 @@ class Contact extends Model
     {
         $query->where('contacts.client_id', $clientId)
             ->mailable()
+            ->when($query->getModel()->getConnection()->getDriverName() === 'sqlite', fn (Builder $query) => $query->whereNotExists(fn (QueryBuilder $copies) => $copies
+                ->from('contacts as copies')
+                ->whereColumn('copies.client_id', 'contacts.client_id')
+                ->whereColumn('copies.email_key', 'contacts.email_key')
+                ->whereNotNull('copies.unsubscribed_at')
+                ->selectRaw('1')))
             ->whereNotExists(function (QueryBuilder $sub) use ($clientId): void {
                 $sub->from('blacklisted_emails')
-                    ->whereColumn('blacklisted_emails.email', 'contacts.email')
+                    ->whereColumn('blacklisted_emails.email', 'contacts.email_key')
                     ->where(function (QueryBuilder $scope) use ($clientId): void {
                         $scope->where('blacklisted_emails.client_id', $clientId)
                             ->orWhereNull('blacklisted_emails.client_id');
