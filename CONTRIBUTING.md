@@ -140,7 +140,7 @@ composer audit --locked
 
 A new push to a pull request cancels the CI run of the old commit. Each push to `main` runs to the end.
 
-If you change `install.sh`, run `shellcheck install.sh`. The installer keeps all its code in functions, and its last line calls `main`. A partial download then runs nothing. Before you open the pull request, run the installer with `--dry-run`.
+If you change `install.sh`, run `shellcheck install.sh` and `bash tests/install/installer-test.sh`. The tests use stub commands, so they need no Docker. The installer keeps all its code in functions, and its last line calls `main`. A partial download then runs nothing. Before you open the pull request, run the installer with `--dry-run`.
 
 If you change the install steps or a `byomailer:` command, also change `README.md` and `INSTALL.md`. `INSTALL.md` gives the steps to an AI agent, so each command and each JSON field in it must be correct.
 
