@@ -7,12 +7,14 @@ use App\Actions\UpdateAccountSettings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Notifications\EmailChanged;
 use App\Services\SunsetPolicy;
 use DateTimeZone;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -41,13 +43,21 @@ class ProfileController extends Controller
     {
         $validated = $request->validated();
 
-        $request->user()->fill(collect($validated)->except(['timezone', 'sunset_inactive_days', 'postal_address'])->all());
+        $oldEmail = $request->user()->email;
+        $request->user()->fill(collect($validated)->except(['timezone', 'sunset_inactive_days', 'postal_address', 'current_password'])->all());
 
-        if ($request->user()->isDirty('email')) {
+        $emailChanged = $request->user()->isDirty('email');
+
+        if ($emailChanged) {
             $request->user()->email_verified_at = null;
         }
 
         $request->user()->save();
+
+        if ($emailChanged) {
+            // A mail fault must not undo the change. The log keeps the fault.
+            rescue(fn () => Notification::route('mail', $oldEmail)->notify(new EmailChanged));
+        }
 
         $updateAccountSettings->handle(
             $request->user()->client,

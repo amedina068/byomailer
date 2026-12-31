@@ -2,6 +2,8 @@
 
 namespace Tests\Unit;
 
+use App\Http\Middleware\SetTenantFromContactMailLink;
+use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -128,5 +130,37 @@ class DockerRuntimeFilesTest extends TestCase
     public function test_the_image_does_not_include_a_geoip_database(): void
     {
         $this->assertMatchesRegularExpression('/^\*\.mmdb$/m', (string) file_get_contents(base_path('.dockerignore')));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function accessLogFiles(): array
+    {
+        return [
+            'Docker image' => ['deploy/docker/access-log.conf'],
+            'NGINX file' => ['deploy/nginx/byomailer.conf'],
+        ];
+    }
+
+    /**
+     * Each public route of a contact has the secret of the contact in its path.
+     */
+    #[DataProvider('accessLogFiles')]
+    public function test_the_access_log_hides_the_personal_links_of_a_contact(string $file): void
+    {
+        $this->assertSame(2, preg_match_all('/^    "~(\^\(\?<(?:uri|referer)_start>.+)" /m', (string) file_get_contents(base_path($file)), $patterns));
+
+        $paths = collect(Route::getRoutes()->getRoutes())
+            ->filter(fn (\Illuminate\Routing\Route $route): bool => in_array(SetTenantFromContactMailLink::class, $route->gatherMiddleware(), true))
+            ->map(fn (\Illuminate\Routing\Route $route): string => $route->uri())
+            ->unique();
+
+        $this->assertNotEmpty($paths);
+
+        foreach ($paths as $path) {
+            $this->assertMatchesRegularExpression("#{$patterns[1][0]}#", '/'.$path);
+            $this->assertMatchesRegularExpression("#{$patterns[1][1]}#", 'https://mail.example.com/'.$path);
+        }
     }
 }

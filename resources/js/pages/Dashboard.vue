@@ -14,6 +14,7 @@ import ContactGrowthChart from '@/components/dashboard/ContactGrowthChart.vue';
 import MonthlySesCostCard, {
     type MonthlySesCost,
 } from '@/components/dashboard/MonthlySesCostCard.vue';
+import NewslettersEmptyState from '@/components/dashboard/NewslettersEmptyState.vue';
 import SesSetupSteps from '@/components/dashboard/SesSetupSteps.vue';
 import WeeklyStatCards, {
     type WeeklyStats,
@@ -31,7 +32,6 @@ import {
 } from '@/routes/contacts';
 import { create as listsCreate } from '@/routes/lists';
 import {
-    create as newslettersCreate,
     show as newsletterShow,
     index as newslettersIndex,
 } from '@/routes/newsletters';
@@ -617,35 +617,7 @@ const formatNumber = (value: number | null | undefined): string => {
                                     </tbody>
                                 </table>
                             </div>
-                            <div
-                                v-else
-                                class="flex flex-col items-center py-8 text-center"
-                            >
-                                <div
-                                    class="mb-3 flex h-12 w-12 items-center justify-center"
-                                    style="
-                                        background-color: var(--bm-elevated);
-                                        border-radius: var(--bm-radius);
-                                    "
-                                >
-                                    <PhPaperPlaneTilt
-                                        :size="24"
-                                        style="color: var(--bm-text-3)"
-                                    />
-                                </div>
-                                <p
-                                    class="mb-4 text-sm"
-                                    style="color: var(--bm-text-3)"
-                                >
-                                    No newsletters yet. Create your first
-                                    campaign to start sending.
-                                </p>
-                                <Button as-child size="sm">
-                                    <Link :href="newslettersCreate().url"
-                                        >Create Newsletter</Link
-                                    >
-                                </Button>
-                            </div>
+                            <NewslettersEmptyState v-else />
                         </div>
                     </div>
                 </Deferred>

@@ -1,1 +1,0 @@
-- `docker stop` now stops the services of the container. Before, the container ignored the stop signal, and Docker killed it after 10 seconds, or after 60 seconds with Docker Compose. The queue worker can now finish its job before the container stops.

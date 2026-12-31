@@ -190,6 +190,6 @@ Give the human these items:
 | The browser cannot open the domain | Run `getent hosts <domain>`. It must return the IP address of the server. If not, the DNS record is missing. |
 | No HTTPS certificate | Make sure that ports 80 and 443 are open in the firewall. Caddy needs both. |
 | The setup URL is lost | Run `docker exec byomailer php artisan byomailer:setup-url --json`. |
-| A user cannot log in | Run `docker exec byomailer php artisan byomailer:user:password <email> --generate --json`. |
+| A user cannot log in | CAUTION: The next command revokes all the API tokens of the user. Each integration of the user then needs a new token. Tell the human first. Then run `docker exec byomailer php artisan byomailer:user:password <email> --generate --json`. Give `login_url` to the user. It logs the user in one time, for 15 minutes, also when the login has too many attempts. |
 | `users_without_owner`, exit code `3` | Run `byomailer:user:list --json`. Ask the human which user becomes the owner. |
 | The `ses_events` check is `warn` | The instance does not receive bounces and complaints. Give the human the [SES events guide](https://byomailer.com/docs/self-hosting/ses-events). |

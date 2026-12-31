@@ -1,1 +1,0 @@
-- `byomailer:status` shows the version of the Docker image, for example `0.3.0`. Before, it showed `1.0.0+no-version-set`. An image that you build from a clone shows `dev`.

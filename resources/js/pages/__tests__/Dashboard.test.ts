@@ -20,6 +20,7 @@ vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ template: '<span />' }),
     Link: defineComponent({ template: '<a><slot /></a>' }),
     router: { visit: vi.fn() },
+    usePage: () => ({ props: { auth: { user: { role: 'admin' } } } }),
 }));
 vi.mock('@/layouts/AppLayout.vue', () => ({
     default: defineComponent({ template: '<main><slot /></main>' }),

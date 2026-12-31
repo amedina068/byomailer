@@ -21,6 +21,7 @@ class TrackingDomainVerifier
     public function __construct(
         private SesConfigurationSetService $configService,
         private SesTrackingProbe $probe,
+        private SsrfGuard $ssrfGuard,
     ) {}
 
     public static function tlsAllowCacheKey(string $domain): string
@@ -204,14 +205,16 @@ class TrackingDomainVerifier
     private function warmTls(string $domain): array
     {
         $cacheKey = self::tlsAllowCacheKey($domain);
+        $url = "https://{$domain}/healthz";
         Cache::put($cacheKey, true, self::TLS_ALLOW_CACHE_TTL_SECONDS);
 
         try {
             $response = Http::timeout(self::WARM_HTTP_TIMEOUT_SECONDS)
                 ->connectTimeout(10)
                 ->withoutRedirecting()
+                ->withOptions(['curl' => $this->ssrfGuard->pinnedCurlOptions($url)])
                 ->withHeaders(['User-Agent' => 'BYOMailer-TLS-Warmer/1.0'])
-                ->get("https://{$domain}/healthz");
+                ->get($url);
         } catch (Throwable $e) {
             Cache::forget($cacheKey);
 

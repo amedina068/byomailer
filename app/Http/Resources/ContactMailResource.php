@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\ContactMail;
+use App\Support\ContactLinkMask;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -35,7 +36,7 @@ class ContactMailResource extends JsonResource
             'html_content' => $message?->html_content,
             'text_content' => $message?->text_content,
             'failure_reason' => $this->failure_reason,
-            'template_data' => $this->template_data ?? [],
+            'template_data' => ContactLinkMask::data($this->template_data ?? []),
             'newsletter' => new NewsletterResource($this->whenLoaded('newsletter')),
             'sequence_step' => new SequenceStepResource($this->whenLoaded('sequenceStep')),
         ];

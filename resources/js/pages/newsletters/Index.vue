@@ -9,14 +9,15 @@ import NewsletterRow, {
 import ProjectFilterDropdown from '@/components/projects/ProjectFilterDropdown.vue';
 import SesPermissionBanner from '@/components/SesPermissionBanner.vue';
 import { Button } from '@/components/ui/button';
+import { useCanWrite } from '@/composables/useCanWrite';
 import { useProjectFilter } from '@/composables/useProjectFilter';
 import { useUrlQueryParam } from '@/composables/useUrlQueryParam';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { matchesProjectFilter } from '@/lib/filterByProject';
 import {
-    create as newsletterCreate,
     show as newsletterShow,
     index as newslettersIndex,
+    store as newsletterStore,
 } from '@/routes/newsletters';
 import { sync as newsletterProjectsSync } from '@/routes/newsletters/projects';
 import type { BreadcrumbItem } from '@/types';
@@ -51,6 +52,8 @@ const props = defineProps<{
     projects: ProjectOption[];
     missingPermissions: string[];
 }>();
+
+const canWrite = useCanWrite();
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -161,9 +164,11 @@ const filteredNewsletters = computed(() => {
                         filter, and track every send.
                     </p>
                 </div>
-                <Button as-child size="sm">
+                <Button v-if="canWrite" as-child size="sm">
                     <Link
-                        :href="newsletterCreate().url"
+                        :href="newsletterStore().url"
+                        method="post"
+                        as="button"
                         class="inline-flex items-center gap-1.5"
                     >
                         <PhPlus :size="14" weight="bold" />
@@ -272,11 +277,16 @@ const filteredNewsletters = computed(() => {
                         "
                     >
                         <p class="text-sm" style="color: var(--bm-text-3)">
-                            No newsletters yet. Draft one to start sending.
+                            No newsletters yet.
+                            <template v-if="canWrite">
+                                Draft one to start sending.
+                            </template>
                         </p>
-                        <Button as-child size="sm">
+                        <Button v-if="canWrite" as-child size="sm">
                             <Link
-                                :href="newsletterCreate().url"
+                                :href="newsletterStore().url"
+                                method="post"
+                                as="button"
                                 class="inline-flex items-center gap-1.5"
                             >
                                 <PhPlus :size="14" weight="bold" />

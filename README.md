@@ -185,7 +185,7 @@ Each command accepts `--json` for scripts and agents.
 | `byomailer:token:create` | Makes an API token. `byomailer:token:list` and `byomailer:token:revoke` manage the tokens. |
 | `byomailer:setup-url` | Shows the setup URL again. |
 | `byomailer:user:list` | Lists the users. |
-| `byomailer:user:password` | Sets a new password for a user. |
+| `byomailer:user:password` | Sets a new password for a user, revokes the API tokens of the user, and shows a one-time login link. |
 | `byomailer:mcp:connect` | Prints the line that connects an AI agent. |
 
 Run a command in the container: `docker exec byomailer php artisan byomailer:doctor`.

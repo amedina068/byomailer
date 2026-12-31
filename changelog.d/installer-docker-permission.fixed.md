@@ -1,1 +1,0 @@
-- The installer tells you when your user cannot use Docker, and gives the fix. Before, it said that the Docker daemon did not answer.

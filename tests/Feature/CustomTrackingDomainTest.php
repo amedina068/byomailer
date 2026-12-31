@@ -12,6 +12,7 @@ use App\Services\SsrfGuard;
 use App\Services\TrackingDomainVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -21,6 +22,20 @@ use Tests\TestCase;
 class CustomTrackingDomainTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->resolveTrackingDomainTo('93.184.216.34');
+    }
+
+    private function resolveTrackingDomainTo(string $ip): void
+    {
+        $guard = new SsrfGuard;
+        $guard->setDnsResolver(fn (): string => $ip);
+        $this->app->instance(SsrfGuard::class, $guard);
+    }
 
     public function test_user_can_save_custom_tracking_domain(): void
     {
@@ -297,6 +312,64 @@ class CustomTrackingDomainTest extends TestCase
 
         $identity->refresh();
         $this->assertNotNull($identity->custom_tracking_domain_verified_at);
+    }
+
+    public function test_the_tls_request_never_goes_to_a_private_address(): void
+    {
+        Http::fake();
+        $this->resolveTrackingDomainTo('169.254.169.254');
+
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        EmailCredential::factory()->for($user)->create(['region' => 'us-east-1']);
+        $identity = EmailIdentity::factory()->for($user)->withConfigurationSet()->create([
+            'region' => 'us-east-1',
+            'custom_tracking_domain' => 'track.example.com',
+            'custom_tracking_domain_verified_at' => null,
+        ]);
+
+        $mockService = Mockery::mock(SesConfigurationSetService::class);
+        $mockService->shouldNotReceive('putTrackingOptions');
+        $this->app->instance(SesConfigurationSetService::class, $mockService);
+
+        $verifier = $this->app->make(TrackingDomainVerifier::class);
+        $verifier->setDnsResolver(fn () => [['ip' => '203.0.113.10'], ['ip' => '169.254.169.254']]);
+
+        $result = $verifier->verify($identity);
+
+        $this->assertFalse($result['verified']);
+        $this->assertStringContainsString('Could not reach tracking domain', $result['error']);
+        $this->assertNull(Cache::get(TrackingDomainVerifier::tlsAllowCacheKey('track.example.com')));
+        Http::assertNothingSent();
+    }
+
+    public function test_the_tls_request_connects_to_the_address_that_the_guard_checked(): void
+    {
+        $curlOptions = null;
+        Http::fake(function (Request $request, array $options) use (&$curlOptions) {
+            $curlOptions = $options['curl'] ?? null;
+
+            return Http::response('ok');
+        });
+
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        EmailCredential::factory()->for($user)->create(['region' => 'us-east-1']);
+        $identity = EmailIdentity::factory()->for($user)->withConfigurationSet()->create([
+            'region' => 'us-east-1',
+            'custom_tracking_domain' => 'track.example.com',
+            'custom_tracking_domain_verified_at' => null,
+        ]);
+
+        $mockService = Mockery::mock(SesConfigurationSetService::class);
+        $mockService->shouldReceive('putTrackingOptions')->once()->andReturn(['success' => true]);
+        $this->app->instance(SesConfigurationSetService::class, $mockService);
+
+        $verifier = $this->app->make(TrackingDomainVerifier::class);
+        $verifier->setDnsResolver(fn () => [['ip' => '203.0.113.10']]);
+
+        $this->assertTrue($verifier->verify($identity)['verified']);
+        $this->assertSame([CURLOPT_RESOLVE => ['track.example.com:443:93.184.216.34']], $curlOptions);
     }
 
     public function test_verify_fails_when_tls_warm_request_returns_error(): void

@@ -1,1 +1,0 @@
-- `GET /api/v1/newsletters` counts only the mails of the newsletters on the page. On an account with many mails, a small page or a filter is much faster. The response does not change.

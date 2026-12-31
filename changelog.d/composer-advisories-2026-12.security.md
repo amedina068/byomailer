@@ -1,1 +1,0 @@
-- Six packages have fixes for known security advisories: `egulias/email-validator` 4.0.7, `fruitcake/laravel-debugbar` 4.4.6, `league/commonmark` 2.12.1, `nesbot/carbon` 3.17.0, `nette/utils` 4.1.7 and `spomky-labs/pki-framework` 1.7.0.

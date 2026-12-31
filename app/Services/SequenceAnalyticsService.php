@@ -6,6 +6,7 @@ use App\Models\ContactMail;
 use App\Models\ContactMailClick;
 use App\Models\Sequence;
 use App\Models\SequenceStep;
+use App\Support\ContactLinkMask;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -281,7 +282,7 @@ class SequenceAnalyticsService
             ->map(function ($clicks) {
                 return $clicks->map(function (ContactMailClick $click): array {
                     return [
-                        'url' => $click->link,
+                        'url' => $click->link === null ? null : ContactLinkMask::text($click->link),
                         'clicked_at' => optional($click->clicked_at)->toIso8601String(),
                     ];
                 })->values()->all();

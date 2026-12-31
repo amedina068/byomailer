@@ -59,7 +59,7 @@ class StorageSettingController extends Controller
         $result = $tester->test($setting);
 
         if (! $result['success']) {
-            return back()->withErrors(['connection' => $result['error']])->withInput();
+            return back()->withErrors(['connection' => $result['error']])->withInput($request->except('secret_access_key'));
         }
 
         $setting->update(['is_verified' => true]);

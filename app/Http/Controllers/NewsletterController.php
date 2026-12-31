@@ -130,7 +130,12 @@ class NewsletterController extends Controller
         return back();
     }
 
-    public function create(Request $request): RedirectResponse
+    public function create(): RedirectResponse
+    {
+        return to_route('newsletters.index');
+    }
+
+    public function store(Request $request): RedirectResponse
     {
         $newsletter = $request->user()->newsletters()->create([
             'title' => Newsletter::DEFAULT_TITLE,
