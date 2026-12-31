@@ -40,7 +40,12 @@ const RATE_KEYS: Array<keyof EmailStats> = ['opened', 'clicked'];
                 one time.
             </p>
         </div>
-        <div class="overflow-x-auto">
+        <div
+            class="overflow-x-auto"
+            role="region"
+            aria-label="Emails table"
+            tabindex="0"
+        >
             <table class="w-full min-w-[720px] text-sm">
                 <thead>
                     <tr style="background-color: var(--bm-surface-2)">

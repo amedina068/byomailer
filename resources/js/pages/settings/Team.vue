@@ -109,7 +109,7 @@ const breadcrumbs = [
 </script>
 
 <template>
-    <AppLayout :breadcrumbs="breadcrumbs">
+    <AppLayout :breadcrumbs="breadcrumbs" title="Team settings">
         <Head title="Team settings" />
 
         <SettingsLayout>

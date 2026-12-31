@@ -6,6 +6,8 @@ import type { BreadcrumbItemType } from '@/types';
 
 interface Props {
     breadcrumbs?: BreadcrumbItemType[];
+    /** The main heading, for a page that shows no h1. Only a screen reader reads it. */
+    title?: string;
 }
 
 withDefaults(defineProps<Props>(), {
@@ -15,6 +17,7 @@ withDefaults(defineProps<Props>(), {
 
 <template>
     <AppLayout :breadcrumbs="breadcrumbs">
+        <h1 v-if="title" class="sr-only">{{ title }}</h1>
         <div class="p-6">
             <slot />
         </div>

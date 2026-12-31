@@ -21,6 +21,7 @@ defineProps<{
 <template>
     <Head title="Reputation" />
     <AppLayout
+        title="Reputation"
         :breadcrumbs="[{ title: 'Reputation', href: reputationShow().url }]"
     >
         <section

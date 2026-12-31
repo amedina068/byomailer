@@ -35,15 +35,20 @@ function toggle(): void {
             <div
                 v-if="isOpen"
                 id="onboarding-checklist-panel"
+                role="region"
+                aria-labelledby="onboarding-checklist-title"
                 class="absolute right-0 bottom-14 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-card shadow-lg"
             >
                 <div
                     class="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-3"
                 >
                     <div>
-                        <h3 class="text-sm font-semibold text-foreground">
+                        <h2
+                            id="onboarding-checklist-title"
+                            class="text-sm font-semibold text-foreground"
+                        >
                             Getting Started
-                        </h3>
+                        </h2>
                         <p class="text-xs text-muted-foreground">
                             <span class="font-mono">{{
                                 checklist.completed
@@ -65,6 +70,7 @@ function toggle(): void {
 
                 <div class="px-4 pt-3 pb-1">
                     <Progress
+                        aria-label="Completed steps"
                         :value="checklist.completed"
                         :max="checklist.total"
                         class="h-1.5"

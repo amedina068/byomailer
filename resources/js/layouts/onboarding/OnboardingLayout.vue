@@ -11,7 +11,7 @@ defineProps<{
 </script>
 
 <template>
-    <div
+    <main
         class="flex min-h-svh flex-col items-center gap-6 bg-background p-6 pt-12 md:p-10 md:pt-16"
     >
         <div class="w-full max-w-2xl">
@@ -43,5 +43,5 @@ defineProps<{
                 <slot />
             </div>
         </div>
-    </div>
+    </main>
 </template>

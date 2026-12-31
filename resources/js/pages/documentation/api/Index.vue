@@ -15,7 +15,11 @@ import { useDocumentationSidebar } from '@/composables/useDocumentationSidebar';
 import DocumentationLayout from '@/layouts/documentation/DocumentationLayout.vue';
 import { login } from '@/routes';
 import { index as apiTokensIndex } from '@/routes/api-tokens';
-import { postman as documentationPostman, openapi as documentationOpenapi, markdown as documentationMarkdown } from '@/routes/documentation';
+import {
+    postman as documentationPostman,
+    openapi as documentationOpenapi,
+    markdown as documentationMarkdown,
+} from '@/routes/documentation';
 
 const copiedId = ref<string | null>(null);
 
@@ -48,15 +52,16 @@ const { activeSection, sidebarItems } = useDocumentationSidebar('api-index');
         />
     </Head>
 
-    <DocumentationLayout :active-section="activeSection" :sidebar-items="sidebarItems">
+    <DocumentationLayout
+        :active-section="activeSection"
+        :sidebar-items="sidebarItems"
+    >
         <!-- Introduction -->
         <div class="mb-12">
-            <h1 class="text-4xl font-bold tracking-tight">
-                API Documentation
-            </h1>
+            <h1 class="text-4xl font-bold tracking-tight">API Documentation</h1>
             <p class="mt-4 text-lg text-muted-foreground">
-                Integrate with the BYOMailer API to manage contacts,
-                tags, and mailing lists programmatically.
+                Integrate with the BYOMailer API to manage contacts, tags, and
+                mailing lists programmatically.
             </p>
             <div class="mt-6 flex flex-wrap gap-3">
                 <Button
@@ -83,7 +88,9 @@ const { activeSection, sidebarItems } = useDocumentationSidebar('api-index');
                 <Card>
                     <CardHeader>
                         <div class="flex items-center gap-3">
-                            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                            <div
+                                class="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+                            >
                                 1
                             </div>
                             <CardTitle class="text-base">
@@ -109,7 +116,9 @@ const { activeSection, sidebarItems } = useDocumentationSidebar('api-index');
                 <Card>
                     <CardHeader>
                         <div class="flex items-center gap-3">
-                            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                            <div
+                                class="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+                            >
                                 2
                             </div>
                             <CardTitle class="text-base">
@@ -132,10 +141,13 @@ const { activeSection, sidebarItems } = useDocumentationSidebar('api-index');
                             </span>
                             in your dashboard to create a new API token.
                         </p>
-                        <div class="flex items-center gap-2 rounded-lg bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
+                        <div
+                            class="flex items-center gap-2 rounded-lg bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400"
+                        >
                             <Key class="h-4 w-4 shrink-0" />
                             <span>
-                                Your token will only be shown once. Make sure to copy and store it securely.
+                                Your token will only be shown once. Make sure to
+                                copy and store it securely.
                             </span>
                         </div>
                     </CardContent>
@@ -145,7 +157,9 @@ const { activeSection, sidebarItems } = useDocumentationSidebar('api-index');
                 <Card>
                     <CardHeader>
                         <div class="flex items-center gap-3">
-                            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                            <div
+                                class="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+                            >
                                 3
                             </div>
                             <CardTitle class="text-base">
@@ -155,8 +169,9 @@ const { activeSection, sidebarItems } = useDocumentationSidebar('api-index');
                     </CardHeader>
                     <CardContent class="space-y-4">
                         <p class="text-sm text-muted-foreground">
-                            Include your API token in the Authorization header of all requests.
-                            See the Authentication section below for details.
+                            Include your API token in the Authorization header
+                            of all requests. See the Authentication section
+                            below for details.
                         </p>
                         <div class="flex flex-wrap gap-3">
                             <a
@@ -183,8 +198,8 @@ const { activeSection, sidebarItems } = useDocumentationSidebar('api-index');
         <section id="authentication" class="mb-16">
             <h2 class="text-2xl font-bold">Authentication</h2>
             <p class="mt-2 text-muted-foreground">
-                All API requests require authentication using a Bearer
-                token. You can create API tokens from your
+                All API requests require authentication using a Bearer token.
+                You can create API tokens from your
                 <Link
                     v-if="$page.props.auth.user"
                     :href="apiTokensIndex()"
@@ -206,14 +221,30 @@ const { activeSection, sidebarItems } = useDocumentationSidebar('api-index');
                 </CardHeader>
                 <CardContent>
                     <div class="relative">
-                        <pre class="overflow-x-auto rounded-lg bg-zinc-950 p-4 text-sm text-zinc-100"><code>Authorization: Bearer your-api-token-here</code></pre>
+                        <pre
+                            tabindex="0"
+                            class="overflow-x-auto rounded-lg bg-zinc-950 p-4 text-sm text-zinc-100"
+                        ><code>Authorization: Bearer your-api-token-here</code></pre>
                         <Button
                             variant="ghost"
                             size="sm"
-                            class="absolute right-2 top-2 h-8 w-8 p-0 text-zinc-400 hover:text-zinc-100"
-                            @click="copyToClipboard('Authorization: Bearer your-api-token-here', 'auth-header')"
+                            class="absolute top-2 right-2 h-8 w-8 p-0 text-zinc-400 hover:text-zinc-100"
+                            :aria-label="
+                                copiedId === 'auth-header'
+                                    ? 'Copied'
+                                    : 'Copy code'
+                            "
+                            @click="
+                                copyToClipboard(
+                                    'Authorization: Bearer your-api-token-here',
+                                    'auth-header',
+                                )
+                            "
                         >
-                            <Check v-if="copiedId === 'auth-header'" class="h-4 w-4" />
+                            <Check
+                                v-if="copiedId === 'auth-header'"
+                                class="h-4 w-4"
+                            />
                             <Copy v-else class="h-4 w-4" />
                         </Button>
                     </div>
@@ -226,7 +257,10 @@ const { activeSection, sidebarItems } = useDocumentationSidebar('api-index');
                 </CardHeader>
                 <CardContent>
                     <div class="relative">
-                        <pre class="overflow-x-auto rounded-lg bg-zinc-950 p-4 text-sm text-zinc-100"><code>{{ baseUrl }}/api</code></pre>
+                        <pre
+                            tabindex="0"
+                            class="overflow-x-auto rounded-lg bg-zinc-950 p-4 text-sm text-zinc-100"
+                        ><code>{{ baseUrl }}/api</code></pre>
                     </div>
                 </CardContent>
             </Card>

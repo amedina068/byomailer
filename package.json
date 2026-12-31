@@ -16,6 +16,7 @@
         "types": "vue-tsc --noEmit"
     },
     "devDependencies": {
+        "@axe-core/playwright": "^4.14.1",
         "@eslint/js": "^10.0.1",
         "@laravel/vite-plugin-wayfinder": "^0.1.15",
         "@playwright/test": "^1.66.1",

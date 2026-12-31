@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\IdentityStatus;
 use App\Models\Contact;
 use App\Models\EmailIdentity;
 use App\Models\Newsletter;
@@ -55,7 +56,10 @@ class E2eSeederTest extends TestCase
             ['name:black-friday', 'url:https://example.com/blog'],
             array_column($links, 'key'),
         );
-        $this->assertSame(0, EmailIdentity::withoutGlobalScopes()->where('client_id', $user->client_id)->count());
+
+        // visual-automation-send-email.spec.ts needs an account with no verified sender.
+        $identities = EmailIdentity::withoutGlobalScopes()->where('client_id', $user->client_id)->get();
+        $this->assertSame([IdentityStatus::Pending], $identities->pluck('identity_status')->all());
     }
 
     public function test_it_refuses_to_run_in_production(): void

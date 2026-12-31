@@ -113,7 +113,7 @@ describe('LinkClicksPanel', () => {
         const wrapper = mountPanel(summary);
 
         await wrapper.findAll('tbody tr')[1].trigger('click');
-        await wrapper.findAll('tbody tr')[0].trigger('keydown.enter');
+        await wrapper.findAll('tbody button')[0].trigger('click');
 
         expect(wrapper.emitted('select')).toEqual([
             ['url:https://example.com/blog'],
@@ -132,7 +132,7 @@ describe('LinkClicksPanel', () => {
     it('marks the active row', () => {
         const wrapper = mountPanel(summary, 'name:black-friday');
 
-        const rows = wrapper.findAll('tbody tr');
+        const rows = wrapper.findAll('tbody button');
         expect(rows[0].attributes('aria-pressed')).toBe('true');
         expect(rows[1].attributes('aria-pressed')).toBe('false');
     });

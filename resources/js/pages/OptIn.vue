@@ -18,7 +18,7 @@ defineProps<{
 </script>
 
 <template>
-    <div
+    <main
         class="flex min-h-svh flex-col items-center justify-center bg-background p-6 md:p-10"
     >
         <Head title="Confirm your subscription" />
@@ -60,5 +60,5 @@ defineProps<{
                 </div>
             </template>
         </div>
-    </div>
+    </main>
 </template>

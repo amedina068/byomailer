@@ -55,7 +55,10 @@ const contentPlaceholder = '{{ content }}';
                         </h1>
                         <p class="text-sm text-muted-foreground">
                             Every template needs a
-                            <code class="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{{ contentPlaceholder }}</code>
+                            <code
+                                class="rounded bg-muted px-1.5 py-0.5 font-mono text-xs"
+                                >{{ contentPlaceholder }}</code
+                            >
                             placeholder marking where newsletter or step content
                             lives. Pick a starter or start from scratch — we'll
                             open the editor next.
@@ -69,25 +72,33 @@ const contentPlaceholder = '{{ content }}';
                 </div>
             </div>
 
-            <div
-                class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
-            >
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <button
                     type="button"
                     class="group overflow-hidden rounded-md border border-dashed border-border bg-card text-left transition hover:border-primary"
                     @click="startBlank"
                 >
-                    <div class="flex aspect-video items-center justify-center bg-muted">
-                        <div class="flex h-12 w-12 items-center justify-center rounded-full bg-background transition group-hover:bg-primary/10">
-                            <PhFilePlus class="h-6 w-6 text-muted-foreground group-hover:text-primary" weight="regular" />
+                    <div
+                        class="flex aspect-video items-center justify-center bg-muted"
+                    >
+                        <div
+                            class="flex h-12 w-12 items-center justify-center rounded-full bg-background transition group-hover:bg-primary/10"
+                        >
+                            <PhFilePlus
+                                class="h-6 w-6 text-muted-foreground group-hover:text-primary"
+                                weight="regular"
+                            />
                         </div>
                     </div>
                     <div class="p-3">
-                        <h3 class="truncate text-sm font-medium text-foreground">
+                        <h2
+                            class="truncate text-sm font-medium text-foreground"
+                        >
                             Start from scratch
-                        </h3>
+                        </h2>
                         <p class="mt-1 text-xs text-muted-foreground">
-                            Empty template with a content slot and unsubscribe footer.
+                            Empty template with a content slot and unsubscribe
+                            footer.
                         </p>
                     </div>
                 </button>
@@ -103,9 +114,11 @@ const contentPlaceholder = '{{ content }}';
                         <HtmlPreview :html="template.html_content" />
                     </div>
                     <div class="p-3">
-                        <h3 class="truncate text-sm font-medium text-foreground">
+                        <h2
+                            class="truncate text-sm font-medium text-foreground"
+                        >
                             {{ template.name }}
-                        </h3>
+                        </h2>
                         <p class="mt-1 text-xs text-muted-foreground">
                             Click to start editing a copy.
                         </p>

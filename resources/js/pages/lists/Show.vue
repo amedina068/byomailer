@@ -210,7 +210,7 @@ const getStatusConfig = (status: string) => ({
                             Edit
                         </Link>
                         <Link
-                            class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90"
+                            class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:bg-(--bm-accent-hover)"
                             :href="
                                 contactsIndex({ query: { lists: list.id } }).url
                             "
@@ -276,7 +276,9 @@ const getStatusConfig = (status: string) => ({
                                 >
                                     Subscribers
                                 </th>
-                                <th class="py-2 whitespace-nowrap"></th>
+                                <th class="py-2 whitespace-nowrap">
+                                    <span class="sr-only">Actions</span>
+                                </th>
                             </tr>
                         </thead>
                         <tbody>
@@ -329,6 +331,9 @@ const getStatusConfig = (status: string) => ({
 
                 <div
                     class="mt-6 overflow-x-auto rounded-lg border border-border"
+                    role="region"
+                    aria-label="Imports"
+                    tabindex="0"
                 >
                     <table class="min-w-full divide-y divide-border text-sm">
                         <thead
@@ -380,7 +385,7 @@ const getStatusConfig = (status: string) => ({
                                     </span>
                                     <p
                                         v-if="importItem.error_message"
-                                        class="mt-1 text-xs text-red-600 dark:text-red-400"
+                                        class="mt-1 text-xs text-red-700 dark:text-red-400"
                                     >
                                         {{ importItem.error_message }}
                                     </p>

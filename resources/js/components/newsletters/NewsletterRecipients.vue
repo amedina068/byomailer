@@ -248,18 +248,20 @@ const openContact = (id: number): void => {
                     <tr
                         v-for="recipient in recipients.data"
                         :key="recipient.id"
-                        class="cursor-pointer border-b border-(--bm-border) transition-colors hover:bg-(--bm-surface-2) focus-visible:outline-none"
-                        role="button"
-                        tabindex="0"
+                        class="cursor-pointer border-b border-(--bm-border) transition-colors hover:bg-(--bm-surface-2) has-[a:focus-visible]:bg-(--bm-surface-2)"
                         @click="openContact(recipient.id)"
-                        @keydown.enter.prevent="openContact(recipient.id)"
-                        @keydown.space.prevent="openContact(recipient.id)"
                     >
                         <td class="px-5 py-3">
                             <p
                                 class="truncate text-[13px] font-medium text-(--bm-text-1)"
                             >
-                                {{ recipient.email }}
+                                <Link
+                                    :href="contactShow(recipient.id).url"
+                                    class="rounded-sm focus-visible:outline-2 focus-visible:outline-(--bm-accent)"
+                                    @click.stop
+                                >
+                                    {{ recipient.email }}
+                                </Link>
                             </p>
                             <p
                                 v-if="recipient.name"

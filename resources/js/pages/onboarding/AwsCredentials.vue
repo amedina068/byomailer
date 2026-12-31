@@ -261,6 +261,7 @@ const copyToClipboard = async (text: string): Promise<void> => {
                         </div>
                         <div class="relative mt-2">
                             <pre
+                                tabindex="0"
                                 class="max-h-64 overflow-auto rounded-lg bg-muted p-4 text-xs"
                             ><code>{{ iamPolicyJson }}</code></pre>
                             <Button

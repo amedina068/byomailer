@@ -88,6 +88,7 @@ The tests need no `.env` file and no secret. The script keeps the `APP_KEY` of a
 You can change the defaults with these variables:
 
 - `E2E_PORT`: the port of the app. The default is `8123`.
+- `E2E_SETUP_PORT`: the port of the second server, for the setup page. The default is the next port after `E2E_PORT`.
 - `E2E_PHP`: the PHP binary. The default is `php`.
 - `E2E_DATABASE`: the path of the SQLite file.
 - `E2E_BROWSER_CHANNEL`: set it to `chrome` to use the installed Google Chrome instead of the Chromium of Playwright.
@@ -104,7 +105,9 @@ CI=true npm run test:e2e
 
 If a test fails, Playwright writes a trace to `test-results/`. With `CI` set, it also writes an HTML report to `playwright-report/`. When the CI job fails, it uploads the two folders as the `playwright-report` artifact.
 
-The tests do not cover the setup page and the sign-up page. The seeder makes the owner, so the setup page is closed. Registration is off by default. One test makes sure that the setup page answers 404.
+`tests/e2e/accessibility.spec.ts` runs [axe](https://github.com/dequelabs/axe-core) on the public pages, the login, the setup page and the dashboard. It scans each page at desktop width with a light and with a dark operating system, and at phone width. A new fault fails the test. If you add a page, add its address to that file. Do not switch off a rule. If a fault must stay, name it in `KnownFault` with its reason.
+
+The setup page closes when a user exists. For this reason, Playwright starts a second server with an empty database for the scan of the setup page. The tests do not create the owner there. The tests do not cover the sign-up page, because registration is off by default.
 
 ## Code style and checks
 

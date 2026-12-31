@@ -54,7 +54,12 @@ const copyToClipboard = async (
 <template>
     <div class="overflow-hidden rounded-lg border">
         <span class="sr-only" aria-live="polite">{{ announcement }}</span>
-        <div class="overflow-x-auto">
+        <div
+            class="overflow-x-auto"
+            role="region"
+            aria-label="DNS records"
+            tabindex="0"
+        >
             <table class="w-full text-sm">
                 <thead class="bg-muted/50">
                     <tr>
@@ -156,8 +161,8 @@ const copyToClipboard = async (
                             <span
                                 :class="[
                                     record.verified_at
-                                        ? 'text-green-600 dark:text-green-400'
-                                        : 'text-amber-600 dark:text-amber-400',
+                                        ? 'text-green-700 dark:text-green-400'
+                                        : 'text-amber-700 dark:text-amber-400',
                                 ]"
                             >
                                 {{
@@ -173,11 +178,11 @@ const copyToClipboard = async (
             v-if="showStatus"
             class="border-t bg-muted/30 px-4 py-2 text-xs text-muted-foreground"
         >
-            <span class="font-medium text-green-600 dark:text-green-400"
+            <span class="font-medium text-green-700 dark:text-green-400"
                 >Verified</span
             >
             records have been detected by SES. Records marked as
-            <span class="font-medium text-amber-600 dark:text-amber-400"
+            <span class="font-medium text-amber-700 dark:text-amber-400"
                 >Pending</span
             >
             still need to propagate.

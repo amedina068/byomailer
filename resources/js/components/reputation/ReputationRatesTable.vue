@@ -93,7 +93,12 @@ const notes = [
                     and delete them or remove them from your lists.
                 </p>
             </div>
-            <div class="overflow-x-auto">
+            <div
+                class="overflow-x-auto"
+                role="region"
+                aria-label="Bounce and complaint rates table"
+                tabindex="0"
+            >
                 <table class="min-w-full text-sm">
                     <thead
                         class="border-b border-(--bm-border-strong) bg-(--bm-surface-2) text-[10px] tracking-wide text-(--bm-text-3) uppercase"

@@ -164,7 +164,7 @@ const formatNumber = (value: number | null | undefined): string => {
 <template>
     <Head title="Dashboard" />
 
-    <AppLayout :breadcrumbs="breadcrumbs">
+    <AppLayout :breadcrumbs="breadcrumbs" title="Dashboard">
         <section class="space-y-6">
             <!-- First run: the SES steps come first. -->
             <SesSetupSteps
