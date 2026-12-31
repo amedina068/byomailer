@@ -1452,7 +1452,8 @@ export const tools: McpTool[] = [
                 name: 'email',
                 type: 'string',
                 required: true,
-                description: 'Full email address to look up in this account, in any letter case.',
+                description:
+                    'Full email address to look up in this account, in any letter case.',
             },
         ],
         returns: [

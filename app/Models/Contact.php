@@ -624,7 +624,7 @@ class Contact extends Model
     {
         $query->where('contacts.client_id', $clientId)
             ->mailable()
-            ->when($query->getConnection()->getDriverName() === 'sqlite', fn (Builder $query) => $query->whereNotExists(fn (QueryBuilder $copies) => $copies
+            ->when($query->getModel()->getConnection()->getDriverName() === 'sqlite', fn (Builder $query) => $query->whereNotExists(fn (QueryBuilder $copies) => $copies
                 ->from('contacts as copies')
                 ->whereColumn('copies.client_id', 'contacts.client_id')
                 ->whereColumn('copies.email_key', 'contacts.email_key')
