@@ -10,6 +10,7 @@ use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Pagination\Cursor;
 
 #[Group('Email logs', 'An email log is one record of the email activity of your client, for example one send, one bounce or one complaint.', weight: 10)]
 class EmailLogController extends Controller
@@ -40,6 +41,15 @@ class EmailLogController extends Controller
 
         if ($request->filled('recipient')) {
             $query->where('recipient', 'like', '%'.$request->input('recipient').'%');
+        }
+
+        // SQLite needs a bound on `logged_at` to start at the cursor in the
+        // index. The cursor condition alone reads all the logs of the client.
+        $cursor = Cursor::fromEncoded($request->query('cursor'));
+        $loggedAt = $cursor?->toArray()['logged_at'] ?? null;
+
+        if (is_string($loggedAt)) {
+            $query->where('logged_at', $cursor->pointsToNextItems() ? '<=' : '>=', $loggedAt);
         }
 
         $logs = $query->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))))

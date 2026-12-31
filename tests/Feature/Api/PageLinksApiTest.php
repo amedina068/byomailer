@@ -93,6 +93,16 @@ class PageLinksApiTest extends TestCase
         $this->assertEqualsCanonicalizing($expected, $found);
     }
 
+    public function test_the_previous_page_of_the_email_logs_has_the_same_records(): void
+    {
+        EmailLog::factory()->count(5)->create(['client_id' => $this->user->client_id, 'logged_at' => now()]);
+
+        $first = $this->getJson('/api/v1/email-logs?per_page=2');
+        $second = $this->getJson($first->json('links.next'));
+
+        $this->assertSame($first->json('data'), $this->getJson($second->json('links.prev'))->assertOk()->json('data'));
+    }
+
     public function test_the_previous_link_keeps_the_filters_and_the_page_size(): void
     {
         [$url] = $this->contacts();
