@@ -64,7 +64,8 @@ class NewsletterController extends Controller
                 });
             })
             ->latest('id')
-            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))), ['id']);
+            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))), ['id'])
+            ->withQueryString();
 
         // The metrics count each mail of a newsletter. Without the ids of this
         // page, the query counts the mails of all the newsletters of the client.

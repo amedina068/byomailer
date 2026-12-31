@@ -35,7 +35,16 @@ class SequenceController extends Controller
 
         $search = trim((string) $request->input('search', ''));
 
+        // The cursor holds the value of each order column. It cannot hold a raw
+        // order, so a join makes a column for the "live first" order. The id
+        // makes the order unique, because two names can be the same.
+        $liveOrder = Sequence::query()
+            ->select('id as ordered_id')
+            ->selectRaw('CASE WHEN status = ? THEN 0 ELSE 1 END as live_order', [SequenceStatus::Live->value]);
+
         $sequences = Sequence::query()
+            ->select(['sequences.*', 'live_order'])
+            ->joinSub($liveOrder, 'sequence_order', 'ordered_id', '=', 'sequences.id')
             ->with('projects:projects.id')
             ->withCount('steps')
             ->withContactCounts()
@@ -45,9 +54,11 @@ class SequenceController extends Controller
                 fn ($projectQuery) => $projectQuery->where('projects.id', (int) $request->input('project')),
             ))
             ->when($search !== '', fn ($query) => $query->where('name', 'like', "%{$search}%"))
-            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [SequenceStatus::Live->value])
+            ->orderBy('live_order')
             ->orderBy('name')
-            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+            ->orderBy('id')
+            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))))
+            ->withQueryString();
 
         return SequenceSummaryResource::collection($sequences);
     }

@@ -29,7 +29,8 @@ class WebhookEndpointDeliveryController extends Controller
 
         $deliveries = $endpoint->deliveries()
             ->latest('id')
-            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))))
+            ->withQueryString();
 
         return WebhookDeliveryResource::collection($deliveries);
     }
