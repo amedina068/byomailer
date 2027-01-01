@@ -22,11 +22,11 @@ class VisualAutomationEmailTestMailController extends Controller
             ->firstOrFail();
 
         try {
-            $this->sender->handle($user, $email);
+            $contactMail = $this->sender->handle($user, $email);
         } catch (TestMailException $e) {
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', 'Test email sent to '.$user->email);
+        return back()->with('success', $this->sender->sentText($contactMail, $user->email));
     }
 }

@@ -47,14 +47,15 @@ class SesBulkEmailService
 
         $templateName = 'newsletter-'.$newsletter->id.'-'.Str::uuid();
         $client = $user->client;
+        $liquid = $message->usesLiquid();
 
         // Blocks must be expanded before the template reaches SES. SES resolves
         // `{{ }}` as handlebars against the per-recipient data, and block names
         // are never in that data, so an unexpanded `{{ block.footer }}` renders
         // as nothing — silently dropping the footer from every newsletter.
-        $htmlContent = EmailHtmlCleaner::clean($this->replaceBlockVariables($message->composedHtml(), $client));
-        $subject = $this->replaceBlockVariablesAsText((string) $message->subject, $client);
-        $previewText = $this->replaceBlockVariablesAsText((string) ($message->preview_text ?? ''), $client);
+        $htmlContent = EmailHtmlCleaner::clean($this->replaceBlockVariables($message->composedHtml(), $client), $liquid);
+        $subject = $this->replaceBlockVariablesAsText((string) $message->subject, $client, $liquid);
+        $previewText = $this->replaceBlockVariablesAsText((string) ($message->preview_text ?? ''), $client, $liquid);
 
         $htmlContent = self::addUtmParametersToHtml($htmlContent, self::defaultUtmParameters($newsletter));
 
@@ -68,8 +69,8 @@ class SesBulkEmailService
         // A stored plain body gets the text rendering of the block, never its
         // HTML. Otherwise `text/plain` ships with tags in it.
         $textContent = $message->currentTemplate() === null && $message->text_content
-            ? $this->replaceBlockVariablesAsText($message->text_content, $client)
-            : HtmlToText::convert($htmlContent);
+            ? $this->replaceBlockVariablesAsText($message->text_content, $client, $liquid)
+            : HtmlToText::convert($htmlContent, $liquid);
 
         $this->clients->v2ClientFor($user)->createEmailTemplate([
             'TemplateName' => $templateName,

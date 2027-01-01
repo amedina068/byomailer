@@ -120,4 +120,18 @@ class VisualAutomationEmailToolsTest extends TestCase
             'subject' => 'Blocked',
         ])->assertHasErrors();
     }
+
+    public function test_save_refuses_broken_liquid(): void
+    {
+        ['user' => $user, 'automation' => $automation, 'email' => $email] = $this->automationWithEmail(VisualAutomation::STATUS_DRAFT);
+        $html = $email->message->html_content;
+
+        ByoMailerServer::actingAs($user)->tool(SaveVisualAutomationEmailTool::class, [
+            'visual_automation_id' => $automation->id,
+            'node_id' => 'email-1',
+            'html_content' => '<p>{% if name %}x</p>',
+        ])->assertHasErrors()->assertSee('No change was saved.');
+
+        $this->assertSame($html, $email->fresh()->message->html_content);
+    }
 }

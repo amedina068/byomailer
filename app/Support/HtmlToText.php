@@ -22,7 +22,7 @@ class HtmlToText
      * `ignore_errors => true` stops one malformed tag from the editor from
      * failing a whole send.
      */
-    public static function convert(?string $html): string
+    public static function convert(?string $html, bool $liquid = true): string
     {
         $html = trim((string) $html);
 
@@ -35,7 +35,7 @@ class HtmlToText
                 self::rewriteLinks($document);
                 self::flattenListItems($document);
                 self::shortenRules($document);
-            });
+            }, $liquid);
         }
 
         return Html2Text::convert($html, ['ignore_errors' => true]);

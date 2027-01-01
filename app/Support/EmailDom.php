@@ -14,11 +14,12 @@ class EmailDom
     /**
      * Load an HTML fragment, run the callback on its body, and return the new
      * HTML. Each `{{ variable }}` placeholder stays as it is. If the parser
-     * cannot read the HTML, the result is the original HTML.
+     * cannot read the HTML, the result is the original HTML. For `$liquid`, see
+     * TemplatePlaceholders::shield().
      *
      * @param  Closure(DOMElement, DOMDocument): void  $change
      */
-    public static function transform(string $html, Closure $change): string
+    public static function transform(string $html, Closure $change, bool $liquid = true): string
     {
         if (trim($html) === '') {
             return $html;
@@ -41,7 +42,7 @@ class EmailDom
             }
 
             return $result;
-        });
+        }, $liquid);
     }
 
     private static function load(string $html): ?DOMDocument

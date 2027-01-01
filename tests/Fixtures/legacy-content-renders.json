@@ -285,6 +285,50 @@
                 "preferences_url": "{PREFERENCES_LINK}",
                 "unsubscribe_url": "{UNSUBSCRIBE_LINK}"
             }
+        },
+        "Liquid code: a tag alone in a paragraph": {
+            "subject": "Sale",
+            "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <meta name=\"x-apple-disable-message-reformatting\">\n    <meta name=\"color-scheme\" content=\"light\">\n    <meta name=\"supported-color-schemes\" content=\"light\">\n    <style>\n        :root { color-scheme: light; supported-color-schemes: light; }\n        body { margin: 0; padding: 0; background-color: #ffffff; }\n        img { max-width: 100%; height: auto; }\n    </style>\n    <!--[if mso]><style>body, table, td { font-family: Arial, Helvetica, sans-serif; }</style><![endif]-->\n</head>\n<body style=\"margin:0;padding:0;background-color:#ffffff;\">\n\n<!--[if mso]><table role=\"presentation\" width=\"640\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td><![endif]-->\n<div style=\"max-width:640px;margin:0 auto;padding:16px 20px;box-sizing:border-box;font-family:Arial, Helvetica, sans-serif;font-size:16px;line-height:1.5;color:#1f2937;\">\n<p style=\"color:red\">{% 50 off %}</p><p>{% if vip %}</p><p>Hello Ann &lt;b&gt;&amp;&lt;/b&gt; \"Q\"</p><p>{% endif %}</p>\n</div>\n<!--[if mso]></td></tr></table><![endif]-->\n</body>\n</html>\n",
+            "text": "{% 50 off %}\n\n{% if vip %}\n\nHello Ann <b>&</b> \"Q\"\n\n{% endif %}\n",
+            "template_data": {
+                "city_label": "your city",
+                "name": "Ann <b>&</b> \"Q\"",
+                "preferences_url": "{PREFERENCES_LINK}",
+                "unsubscribe_url": "{UNSUBSCRIBE_LINK}"
+            }
+        },
+        "Liquid code: a tag in a link and a less-than sign": {
+            "subject": "Promo",
+            "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <meta name=\"x-apple-disable-message-reformatting\">\n    <meta name=\"color-scheme\" content=\"light\">\n    <meta name=\"supported-color-schemes\" content=\"light\">\n    <style>\n        :root { color-scheme: light; supported-color-schemes: light; }\n        body { margin: 0; padding: 0; background-color: #ffffff; }\n        img { max-width: 100%; height: auto; }\n    </style>\n    <!--[if mso]><style>body, table, td { font-family: Arial, Helvetica, sans-serif; }</style><![endif]-->\n</head>\n<body style=\"margin:0;padding:0;background-color:#ffffff;\">\n<div style=\"display:none;font-size:1px;color:transparent;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;\">Now {% promo %}&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;</div>\n<!--[if mso]><table role=\"presentation\" width=\"640\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td><![endif]-->\n<div style=\"max-width:640px;margin:0 auto;padding:16px 20px;box-sizing:border-box;font-family:Arial, Helvetica, sans-serif;font-size:16px;line-height:1.5;color:#1f2937;\">\n<p><a href=\"https://x.example.com/{%%20promo%20%}?utm_medium=mail&utm_source=promo&utm_campaign=newsletter&a=1\">Go</a> {% a &lt; b %} end</p>\n</div>\n<!--[if mso]></td></tr></table><![endif]-->\n</body>\n</html>\n",
+            "text": "Go (https://x.example.com/{%%20promo%20%}?a=1) {% a < b %} end\n",
+            "template_data": {
+                "city_label": "your city",
+                "name": "Friend",
+                "preferences_url": "{PREFERENCES_LINK}",
+                "unsubscribe_url": "{UNSUBSCRIBE_LINK}"
+            }
+        },
+        "Liquid code: a template with tags alone in a paragraph": {
+            "subject": "Templated {% block tag %}\n\nB (https://x.example.com/{% b %})",
+            "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <meta name=\"x-apple-disable-message-reformatting\">\n    <meta name=\"color-scheme\" content=\"light\">\n    <meta name=\"supported-color-schemes\" content=\"light\">\n    <style>\n        :root { color-scheme: light; supported-color-schemes: light; }\n        body { margin: 0; padding: 0; background-color: #ffffff; }\n        img { max-width: 100%; height: auto; }\n    </style>\n    <!--[if mso]><style>body, table, td { font-family: Arial, Helvetica, sans-serif; }</style><![endif]-->\n</head>\n<body style=\"margin:0;padding:0;background-color:#ffffff;\">\n\n<!--[if mso]><table role=\"presentation\" width=\"640\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td><![endif]-->\n<div style=\"max-width:640px;margin:0 auto;padding:16px 20px;box-sizing:border-box;font-family:Arial, Helvetica, sans-serif;font-size:16px;line-height:1.5;color:#1f2937;\">\n<table><tr><td><p class=\"x\">{% if vip %}</p><p>Slot </p><p>{% block tag %}</p><p><a href=\"https://x.example.com/{%%20b%20%}?utm_medium=mail&utm_source=templated-blockpromo&utm_campaign=newsletter\">B</a></p><p>{% endif %}</p></td></tr></table>\n</div>\n<!--[if mso]></td></tr></table><![endif]-->\n</body>\n</html>\n",
+            "text": "{% if vip %}\n\nSlot\n\n{% block tag %}\n\nB (https://x.example.com/{%%20b%20%})\n\n{% endif %}\n",
+            "template_data": {
+                "city_label": "your city",
+                "name": "Friend",
+                "preferences_url": "{PREFERENCES_LINK}",
+                "unsubscribe_url": "{UNSUBSCRIBE_LINK}"
+            }
+        },
+        "Liquid code: a stored text with a block": {
+            "subject": "Text",
+            "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <meta name=\"x-apple-disable-message-reformatting\">\n    <meta name=\"color-scheme\" content=\"light\">\n    <meta name=\"supported-color-schemes\" content=\"light\">\n    <style>\n        :root { color-scheme: light; supported-color-schemes: light; }\n        body { margin: 0; padding: 0; background-color: #ffffff; }\n        img { max-width: 100%; height: auto; }\n    </style>\n    <!--[if mso]><style>body, table, td { font-family: Arial, Helvetica, sans-serif; }</style><![endif]-->\n</head>\n<body style=\"margin:0;padding:0;background-color:#ffffff;\">\n\n<!--[if mso]><table role=\"presentation\" width=\"640\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td><![endif]-->\n<div style=\"max-width:640px;margin:0 auto;padding:16px 20px;box-sizing:border-box;font-family:Arial, Helvetica, sans-serif;font-size:16px;line-height:1.5;color:#1f2937;\">\n<p>{% tag %}</p><p>{% block tag %}</p><p><a href=\"https://x.example.com/{%%20b%20%}?utm_medium=mail&utm_source=text&utm_campaign=newsletter\">B</a></p>\n</div>\n<!--[if mso]></td></tr></table><![endif]-->\n</body>\n</html>\n",
+            "text": "{% tag %}\n{% block tag %}\n\nB (https://x.example.com/{% b %})\n",
+            "template_data": {
+                "city_label": "your city",
+                "name": "Friend",
+                "preferences_url": "{PREFERENCES_LINK}",
+                "unsubscribe_url": "{UNSUBSCRIBE_LINK}"
+            }
         }
     },
     "ses": {
@@ -988,6 +1032,106 @@
             },
             "template_data": {
                 "5": "",
+                "city_label": "your city",
+                "name": "Friend",
+                "preferences_url": "{PREFERENCES_LINK}",
+                "unsubscribe_url": "{UNSUBSCRIBE_LINK}"
+            }
+        },
+        "Liquid code: a tag alone in a paragraph": {
+            "subject": "Sale",
+            "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <meta name=\"x-apple-disable-message-reformatting\">\n    <meta name=\"color-scheme\" content=\"light\">\n    <meta name=\"supported-color-schemes\" content=\"light\">\n    <title>Sale</title>\n    <style>\n        :root { color-scheme: light; supported-color-schemes: light; }\n        body { margin: 0; padding: 0; background-color: #ffffff; }\n        img { max-width: 100%; height: auto; }\n    </style>\n    <!--[if mso]><style>body, table, td { font-family: Arial, Helvetica, sans-serif; }</style><![endif]-->\n</head>\n<body style=\"margin:0;padding:0;background-color:#ffffff;\">\n\n<!--[if mso]><table role=\"presentation\" width=\"640\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td><![endif]-->\n<div style=\"max-width:640px;margin:0 auto;padding:16px 20px;box-sizing:border-box;font-family:Arial, Helvetica, sans-serif;font-size:16px;line-height:1.5;color:#1f2937;\">\n<p style=\"color:red\">{% 50 off %}</p><p>{% if vip %}</p><p>Hello {{ name }}</p><p>{% endif %}</p>\n</div>\n<!--[if mso]></td></tr></table><![endif]-->\n</body>\n</html>\n",
+            "text": "{% 50 off %}\n\n{% if vip %}\n\nHello {{{ name }}}\n\n{% endif %}",
+            "data": {
+                "city_label": "your city",
+                "city_label__qs": "?",
+                "city_label__utm": "your%20city",
+                "city_label__utm__qs": "?",
+                "name": "Ann <b>&</b> \"Q\"",
+                "name__qs": "?",
+                "name__utm": "Ann%20%3Cb%3E&%3C/b%3E%20%22Q%22",
+                "name__utm__qs": "?",
+                "preferences_url": "{PREFERENCES_LINK}",
+                "preferences_url__qs": "&",
+                "unsubscribe_url": "{UNSUBSCRIBE_LINK}",
+                "unsubscribe_url__qs": "?"
+            },
+            "template_data": {
+                "city_label": "your city",
+                "name": "Ann <b>&</b> \"Q\"",
+                "preferences_url": "{PREFERENCES_LINK}",
+                "unsubscribe_url": "{UNSUBSCRIBE_LINK}"
+            }
+        },
+        "Liquid code: a tag in a link and a less-than sign": {
+            "subject": "Promo",
+            "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <meta name=\"x-apple-disable-message-reformatting\">\n    <meta name=\"color-scheme\" content=\"light\">\n    <meta name=\"supported-color-schemes\" content=\"light\">\n    <title>Promo</title>\n    <style>\n        :root { color-scheme: light; supported-color-schemes: light; }\n        body { margin: 0; padding: 0; background-color: #ffffff; }\n        img { max-width: 100%; height: auto; }\n    </style>\n    <!--[if mso]><style>body, table, td { font-family: Arial, Helvetica, sans-serif; }</style><![endif]-->\n</head>\n<body style=\"margin:0;padding:0;background-color:#ffffff;\">\n<div style=\"display:none;font-size:1px;color:transparent;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;\">Now {% promo %}&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;</div>\n<!--[if mso]><table role=\"presentation\" width=\"640\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td><![endif]-->\n<div style=\"max-width:640px;margin:0 auto;padding:16px 20px;box-sizing:border-box;font-family:Arial, Helvetica, sans-serif;font-size:16px;line-height:1.5;color:#1f2937;\">\n<p><a href=\"https://x.example.com/{%%20promo%20%}?utm_medium=mail&utm_source=promo&utm_campaign=newsletter&a=1\">Go</a> {% a &lt; b %} end</p>\n</div>\n<!--[if mso]></td></tr></table><![endif]-->\n</body>\n</html>\n",
+            "text": "Go (https://x.example.com/{%%20promo%20%}?utm_medium=mail&utm_source=promo&utm_campaign=newsletter&a=1) {% a < b %} end",
+            "data": {
+                "city_label": "your city",
+                "city_label__qs": "?",
+                "city_label__utm": "your%20city",
+                "city_label__utm__qs": "?",
+                "name": "Friend",
+                "name__qs": "?",
+                "name__utm": "Friend",
+                "name__utm__qs": "?",
+                "preferences_url": "{PREFERENCES_LINK}",
+                "preferences_url__qs": "&",
+                "unsubscribe_url": "{UNSUBSCRIBE_LINK}",
+                "unsubscribe_url__qs": "?"
+            },
+            "template_data": {
+                "city_label": "your city",
+                "name": "Friend",
+                "preferences_url": "{PREFERENCES_LINK}",
+                "unsubscribe_url": "{UNSUBSCRIBE_LINK}"
+            }
+        },
+        "Liquid code: a template with tags alone in a paragraph": {
+            "subject": "Templated {% block tag %}\n\nB (https://x.example.com/{% b %})",
+            "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <meta name=\"x-apple-disable-message-reformatting\">\n    <meta name=\"color-scheme\" content=\"light\">\n    <meta name=\"supported-color-schemes\" content=\"light\">\n    <title>Templated {% block tag %}\n\nB (https://x.example.com/{% b %})</title>\n    <style>\n        :root { color-scheme: light; supported-color-schemes: light; }\n        body { margin: 0; padding: 0; background-color: #ffffff; }\n        img { max-width: 100%; height: auto; }\n    </style>\n    <!--[if mso]><style>body, table, td { font-family: Arial, Helvetica, sans-serif; }</style><![endif]-->\n</head>\n<body style=\"margin:0;padding:0;background-color:#ffffff;\">\n\n<!--[if mso]><table role=\"presentation\" width=\"640\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td><![endif]-->\n<div style=\"max-width:640px;margin:0 auto;padding:16px 20px;box-sizing:border-box;font-family:Arial, Helvetica, sans-serif;font-size:16px;line-height:1.5;color:#1f2937;\">\n<table><tr><td><p class=\"x\">{% if vip %}</p><p>Slot </p><p>{% block tag %}</p><p><a href=\"https://x.example.com/{%%20b%20%}?utm_medium=mail&utm_source=templated-blockpromo&utm_campaign=newsletter\">B</a></p><p>{% endif %}</p></td></tr></table>\n</div>\n<!--[if mso]></td></tr></table><![endif]-->\n</body>\n</html>\n",
+            "text": "{% if vip %}\n\nSlot\n\n{% block tag %}\n\nB (https://x.example.com/{%%20b%20%}?utm_medium=mail&utm_source=templated-blockpromo&utm_campaign=newsletter)\n\n{% endif %}",
+            "data": {
+                "city_label": "your city",
+                "city_label__qs": "?",
+                "city_label__utm": "your%20city",
+                "city_label__utm__qs": "?",
+                "name": "Friend",
+                "name__qs": "?",
+                "name__utm": "Friend",
+                "name__utm__qs": "?",
+                "preferences_url": "{PREFERENCES_LINK}",
+                "preferences_url__qs": "&",
+                "unsubscribe_url": "{UNSUBSCRIBE_LINK}",
+                "unsubscribe_url__qs": "?"
+            },
+            "template_data": {
+                "city_label": "your city",
+                "name": "Friend",
+                "preferences_url": "{PREFERENCES_LINK}",
+                "unsubscribe_url": "{UNSUBSCRIBE_LINK}"
+            }
+        },
+        "Liquid code: a stored text with a block": {
+            "subject": "Text",
+            "html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <meta name=\"x-apple-disable-message-reformatting\">\n    <meta name=\"color-scheme\" content=\"light\">\n    <meta name=\"supported-color-schemes\" content=\"light\">\n    <title>Text</title>\n    <style>\n        :root { color-scheme: light; supported-color-schemes: light; }\n        body { margin: 0; padding: 0; background-color: #ffffff; }\n        img { max-width: 100%; height: auto; }\n    </style>\n    <!--[if mso]><style>body, table, td { font-family: Arial, Helvetica, sans-serif; }</style><![endif]-->\n</head>\n<body style=\"margin:0;padding:0;background-color:#ffffff;\">\n\n<!--[if mso]><table role=\"presentation\" width=\"640\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td><![endif]-->\n<div style=\"max-width:640px;margin:0 auto;padding:16px 20px;box-sizing:border-box;font-family:Arial, Helvetica, sans-serif;font-size:16px;line-height:1.5;color:#1f2937;\">\n<p>{% tag %}</p><p>{% block tag %}</p><p><a href=\"https://x.example.com/{%%20b%20%}?utm_medium=mail&utm_source=text&utm_campaign=newsletter\">B</a></p>\n</div>\n<!--[if mso]></td></tr></table><![endif]-->\n</body>\n</html>\n",
+            "text": "{% tag %}\n{% block tag %}\n\nB (https://x.example.com/{% b %})",
+            "data": {
+                "city_label": "your city",
+                "city_label__qs": "?",
+                "city_label__utm": "your%20city",
+                "city_label__utm__qs": "?",
+                "name": "Friend",
+                "name__qs": "?",
+                "name__utm": "Friend",
+                "name__utm__qs": "?",
+                "preferences_url": "{PREFERENCES_LINK}",
+                "preferences_url__qs": "&",
+                "unsubscribe_url": "{UNSUBSCRIBE_LINK}",
+                "unsubscribe_url__qs": "?"
+            },
+            "template_data": {
                 "city_label": "your city",
                 "name": "Friend",
                 "preferences_url": "{PREFERENCES_LINK}",

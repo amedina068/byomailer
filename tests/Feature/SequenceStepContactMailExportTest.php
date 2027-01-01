@@ -253,4 +253,25 @@ class SequenceStepContactMailExportTest extends TestCase
 
         return $rows;
     }
+
+    public function test_a_liquid_filter_cannot_show_the_private_part_of_a_link(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $sequence = Sequence::factory()->for($user)->create();
+        $step = SequenceStep::factory()->for($sequence)->create();
+        $step->message->update([
+            'text_content' => null,
+            'html_content' => '<p>{{ unsubscribe_url | split: "/" | last }}</p>',
+        ]);
+        $contactMail = ContactMail::factory()->for(Contact::factory()->for($user)->create())->forSequenceStep($step)->create();
+
+        $response = $this->actingAs($user)->get(route('sequences.steps.contact-mails.export', [
+            'sequence' => $sequence->id, 'sequenceStep' => $step->id,
+        ]))->assertOk();
+        $body = $this->csvRows($response->streamedContent())[1][17];
+
+        $this->assertStringNotContainsString($contactMail->uuid, $body);
+        $this->assertStringContainsString('[hidden]', $body);
+    }
 }

@@ -19,15 +19,18 @@ class TemplatePlaceholders
      * `{% if %}` on its own line then leaves no empty paragraph in either
      * branch. A placeholder alone in a `<p>` keeps the `<p>`.
      *
+     * With `$liquid` false, a `{% %}` tag is only text, as before Liquid. An
+     * email that does not use Liquid then renders the same as before.
+     *
      * @param  Closure(string): string  $transform
      */
-    public static function shield(string $content, Closure $transform): string
+    public static function shield(string $content, Closure $transform, bool $liquid = true): string
     {
         $nonce = bin2hex(random_bytes(6));
         $originals = [];
 
         $shielded = (string) preg_replace_callback(
-            '/\{%.*?%\}|\{\{\{?[^{}]*\}\}\}?/s',
+            $liquid ? '/\{%.*?%\}|\{\{\{?[^{}]*\}\}\}?/s' : '/\{\{\{?[^{}]*\}\}\}?/',
             function (array $match) use ($nonce, &$originals): string {
                 $token = (str_starts_with($match[0], '{%') ? 'byotag' : 'byoph').$nonce.count($originals).'x';
                 $originals[$token] = $match[0];

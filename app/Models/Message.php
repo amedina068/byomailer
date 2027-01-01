@@ -89,8 +89,10 @@ class Message extends Model
     /**
      * A message from before Liquid keeps the old replacement until an author
      * changes its content. A send and `messages:resync-templates` also write
-     * the HTML and the text of a message with a template. That is not a change
-     * of an author, so those two columns count only with no template.
+     * the HTML of a message with a template. That is not a change of an author,
+     * so the HTML counts only with no template. Each save makes the text from
+     * the HTML again, so the text alone is never a change. An old message keeps
+     * its stored text when its HTML stays the same.
      */
     protected static function booted(): void
     {
@@ -98,11 +100,17 @@ class Message extends Model
             $authorColumns = ['subject', 'preview_text', 'markdown_content', 'template_slot_content', 'email_template_id'];
 
             if ($message->email_template_id === null) {
-                array_push($authorColumns, 'html_content', 'text_content');
+                $authorColumns[] = 'html_content';
             }
 
-            if ($message->legacy_placeholders && $message->isDirty($authorColumns)) {
+            if (! $message->legacy_placeholders) {
+                return;
+            }
+
+            if ($message->isDirty($authorColumns)) {
                 $message->legacy_placeholders = false;
+            } elseif ($message->email_template_id === null) {
+                $message->text_content = $message->getOriginal('text_content');
             }
         });
     }
@@ -384,6 +392,6 @@ class Message extends Model
             return (string) $this->text_content;
         }
 
-        return HtmlToText::convert(ContentSlot::unwrap($this->composedHtml()));
+        return HtmlToText::convert(ContentSlot::unwrap($this->composedHtml()), ! $this->legacy_placeholders);
     }
 }

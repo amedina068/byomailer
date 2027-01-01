@@ -127,7 +127,8 @@ class ContactMailExport
     /**
      * Stored template data plus the per-recipient links, as `NewsletterMail`
      * builds it. A plain placeholder takes a scalar only, so nested values are
-     * dropped. Liquid content keeps them for its loops.
+     * dropped. Liquid content keeps them for its loops. The links are hidden
+     * before the render, because a Liquid filter can cut a link into parts.
      *
      * @return array<string, mixed>
      */
@@ -139,9 +140,9 @@ class ContactMailExport
         );
 
         $data = [
-            ...$stored,
-            'unsubscribe_url' => $contactMail->unsubscribe_link ?? '',
-            'preferences_url' => $contactMail->preferences_link ?? '',
+            ...ContactLinkMask::data($stored),
+            'unsubscribe_url' => ContactLinkMask::text($contactMail->unsubscribe_link ?? ''),
+            'preferences_url' => ContactLinkMask::text($contactMail->preferences_link ?? ''),
         ];
 
         return $liquid ? $data : array_map(fn (mixed $value): string => (string) $value, $data);
@@ -205,8 +206,8 @@ class ContactMailExport
     private function expandedBody(Message $message): string
     {
         return $this->expandedBodies[$message->id] ??= $message->text_content === null
-            ? HtmlToText::convert($this->replaceBlockVariables((string) $message->html_content, $this->client))
-            : $this->replaceBlockVariablesAsText($message->text_content, $this->client);
+            ? HtmlToText::convert($this->replaceBlockVariables((string) $message->html_content, $this->client), $message->usesLiquid())
+            : $this->replaceBlockVariablesAsText($message->text_content, $this->client, $message->usesLiquid());
     }
 
     private function timestamp(?CarbonInterface $value): string

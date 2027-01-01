@@ -27,16 +27,16 @@ trait ReplacesBlockVariables
      * `<p>` tags in front of the reader and is a spam signal, so the block is
      * converted to text first.
      */
-    public function replaceBlockVariablesAsText(string $content, Client $client): string
+    public function replaceBlockVariablesAsText(string $content, Client $client, bool $liquid = true): string
     {
-        return $this->substituteBlocks($content, $client, asText: true);
+        return $this->substituteBlocks($content, $client, asText: true, liquid: $liquid);
     }
 
     /**
      * A send loads the blocks of the client one time for a chunk of mails.
      * When the client has them loaded, this reads no row.
      */
-    private function substituteBlocks(string $content, Client $client, bool $asText): string
+    private function substituteBlocks(string $content, Client $client, bool $asText, bool $liquid = true): string
     {
         if ($content === '') {
             return $content;
@@ -61,7 +61,7 @@ trait ReplacesBlockVariables
             $replacement = (string) $blocks->get($name, '');
 
             if ($asText) {
-                $replacement = trim(HtmlToText::convert($replacement));
+                $replacement = trim(HtmlToText::convert($replacement, $liquid));
             }
 
             // A callback, not a replacement string: block HTML can contain `$1`

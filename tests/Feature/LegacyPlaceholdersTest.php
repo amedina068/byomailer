@@ -117,4 +117,18 @@ class LegacyPlaceholdersTest extends TestCase
 
         return $message->fresh();
     }
+
+    /**
+     * Each save makes the text from the HTML again, and an older version made
+     * a different text from the same HTML.
+     */
+    public function test_a_new_text_from_the_same_html_does_not_turn_on_liquid(): void
+    {
+        $message = $this->storedMessage(['html_content' => self::LIQUID, 'text_content' => '[Go](https://x.example.com)']);
+
+        $message->update(['html_content' => self::LIQUID, 'text_content' => 'Go (https://x.example.com)']);
+
+        $this->assertTrue($message->fresh()->legacy_placeholders);
+        $this->assertSame('[Go](https://x.example.com)', $message->fresh()->text_content);
+    }
 }

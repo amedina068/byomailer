@@ -133,6 +133,25 @@ class LegacyContentRenderTest extends TestCase
             'Liquid code: if' => ['subject' => 'Hi', 'html' => '<p>{% if name %}YES{% else %}NO{% endif %}</p>'],
             'Liquid code: default' => ['subject' => 'Hi {{ nickname | default: "friend" }}', 'html' => '<p>x</p>'],
             'Liquid code: quoted literal' => ['subject' => 'Hi', 'html' => '<p>{{ "text" }} {{ 5 }}</p>'],
+            'Liquid code: a tag alone in a paragraph' => [
+                'subject' => 'Sale',
+                'html' => '<p style="color:red">{% 50 off %}</p><p>{% if vip %}</p><p>Hello {{ name }}</p><p>{% endif %}</p>',
+            ],
+            'Liquid code: a tag in a link and a less-than sign' => [
+                'subject' => 'Promo',
+                'preview' => 'Now {% promo %}',
+                'html' => '<p><a href="https://x.example.com/{% promo %}?a=1">Go</a> {% a < b %} end</p>',
+            ],
+            'Liquid code: a template with tags alone in a paragraph' => [
+                'subject' => 'Templated {{ block.promo }}',
+                'html' => '<p>Slot {{ block.promo }}</p>',
+                'template' => '<table><tr><td><p class="x">{% if vip %}</p>{{ content }}<p>{% endif %}</p></td></tr></table>',
+            ],
+            'Liquid code: a stored text with a block' => [
+                'subject' => 'Text',
+                'html' => '<p>{% tag %}</p>{{ block.promo }}',
+                'text' => "{% tag %}\n{{ block.promo }}",
+            ],
         ];
     }
 
@@ -258,6 +277,7 @@ class LegacyContentRenderTest extends TestCase
         $identity = EmailIdentity::factory()->for($user)->create(['configuration_set_name' => 'cs-golden']);
         ContactAttribute::factory()->for($user)->create(['name' => 'company', 'default_value' => 'Acme & Sons']);
         Block::factory()->for($user)->create(['name' => 'footer', 'html_content' => '<p>Bye {{ name }}, see <a href="https://example.com/blog">the blog</a></p>']);
+        Block::factory()->for($user)->create(['name' => 'promo', 'html_content' => '<p>{% block tag %}</p><p><a href="https://x.example.com/{% b %}">B</a></p>']);
         Block::factory()->for($user)->create(['name' => 'signature', 'html_content' => '<p>The <b>team</b></p>']);
 
         $template = isset($case['template'])
@@ -284,6 +304,8 @@ class LegacyContentRenderTest extends TestCase
         (require database_path('migrations/2027_01_01_000001_add_legacy_placeholders_to_messages_table.php'))->up();
 
         $contact = Contact::factory()->for($user)->create([
+            // The fixture has the id of the contact. MySQL does not start each test at 1.
+            'id' => 1,
             'email' => 'ann@example.com',
             'name' => 'Ann <b>&</b> "Q"',
             'extra_attributes' => [

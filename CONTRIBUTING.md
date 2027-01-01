@@ -208,15 +208,14 @@ The commands of these steps ship with this release. This release changes who an 
 5. Fix each listed record. For an audience line, open the segment, sequence or newsletter and fix the filter. For a message line, do what the line says.
 6. Start the queue workers and the scheduler.
 
-If you run the one-container image, the queue worker and the scheduler start with the container. Run the checks first in a one-off container of the new image, before you replace the running container. Give it the same `/data` volume and the same `-e` options as the running container. Skip the image entrypoint, so that no worker, scheduler or migration starts:
+If you run the one-container image, the queue worker and the scheduler start with the container. Run the audience check first in a one-off container of the new image, before you replace the running container. Give it the same `/data` volume and the same `-e` options as the running container. Skip the image entrypoint, so that no worker, scheduler or migration starts:
 
 ```bash
 docker pull ghcr.io/amedina068/byomailer
 docker run --rm --entrypoint php -v byomailer:/data ghcr.io/amedina068/byomailer /var/www/html/artisan audience-filters:check
-docker run --rm --entrypoint php -v byomailer:/data ghcr.io/amedina068/byomailer /var/www/html/artisan messages:liquid-check
 ```
 
-Fix each listed record. Then replace the running container as the Upgrade section of the README shows.
+Fix each listed record. Then replace the running container as the Upgrade section of the README shows. Run `messages:liquid-check` in the new container after it starts, because the command reads a mark that the migration writes. An old email sends the same as before, so this check can wait.
 
 The two commands change nothing. There is no new setting.
 
@@ -229,6 +228,8 @@ New saves already refuse these filters, so only old stored data changes. Steps 3
 #### Rollback
 
 Do this step before you roll back to a release without Liquid and sections. Pause or unschedule each newsletter and sequence that uses sections or Liquid. The older release shows each section to each contact. A pending mail with stored section results also fails to send on the older release.
+
+If you also roll back the migrations and update again later, the migration marks the messages a second time. An email with Liquid from the first update then sends its code as text. Open each such email, change its content and save it.
 
 ## API changes
 

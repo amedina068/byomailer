@@ -108,25 +108,28 @@ trait BuildsFromContactMail
         $previewText = (string) ($message?->preview_text ?? '');
 
         $client = $this->resolveClient();
+        $liquid = $message?->usesLiquid() ?? false;
 
         // Expand the blocks in the HTML first. The plain part is derived from
         // the expanded HTML, so a block cannot land in `text/plain` with its
         // tags intact. A stored text body gets the text rendering of the block.
-        $htmlContent = EmailHtmlCleaner::clean($this->replaceBlockVariables($htmlContent, $client));
-        $previewText = $this->replaceBlockVariablesAsText($previewText, $client);
+        $htmlContent = $this->replaceBlockVariables($htmlContent, $client);
+        $previewText = $this->replaceBlockVariablesAsText($previewText, $client, $liquid);
 
         $storedText = $message?->currentTemplate() === null && $message?->text_content !== null && ! $message->hasConditionalSections()
-            ? $this->replaceBlockVariablesAsText($message->text_content, $client)
+            ? $this->replaceBlockVariablesAsText($message->text_content, $client, $liquid)
             : null;
 
-        if ($message?->usesLiquid()) {
-            // Liquid code can sit between table rows, where the HTML to text
-            // conversion moves it. The text part comes from the rendered HTML.
-            $htmlContent = $this->renderPart($message, 'content', $htmlContent, $templateData);
+        if ($message !== null && $liquid) {
+            // The HTML parser moves Liquid code between table rows and closes an
+            // open section. So the cleaner and the text conversion read the
+            // rendered HTML.
+            $htmlContent = EmailHtmlCleaner::clean($this->renderPart($message, 'content', $htmlContent, $templateData), liquid: false);
             $textContent = $storedText === null ? HtmlToText::convert($htmlContent) : $this->renderPart($message, 'content', $storedText, $templateData, html: false);
             $previewText = $this->renderPart($message, 'preview text', $previewText, $templateData, html: false);
         } else {
-            $textContent = $storedText ?? HtmlToText::convert($htmlContent);
+            $htmlContent = EmailHtmlCleaner::clean($htmlContent, liquid: false);
+            $textContent = $storedText ?? HtmlToText::convert($htmlContent, liquid: false);
 
             // Replace contact template variables ({{ name }}, {{ email }}, etc.)
             // The HTML part gets escaped values. The text part keeps raw values.
@@ -162,7 +165,7 @@ trait BuildsFromContactMail
 
         // A subject line is plain text, so a block resolves to its text form.
         $client = $this->resolveClient();
-        $subject = $this->replaceBlockVariablesAsText($subject, $client);
+        $subject = $this->replaceBlockVariablesAsText($subject, $client, $message?->usesLiquid() ?? false);
 
         return $message ? $this->renderPart($message, 'subject', $subject, $templateData, html: false) : $subject;
     }

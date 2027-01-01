@@ -7,6 +7,7 @@ use App\Models\MailList;
 use App\Models\Message;
 use App\Models\Newsletter;
 use App\Models\SequenceStep;
+use App\Models\VisualAutomationEmail;
 use App\Support\Liquid;
 use App\Support\Tenant;
 use Illuminate\Console\Command;
@@ -34,7 +35,7 @@ class LiquidCheckCommand extends Command
                     Newsletter::class,
                     fn (Builder $newsletter): Builder => $newsletter->withoutGlobalScopes()
                         ->whereNotIn('status', [NewsletterStatus::Sent, NewsletterStatus::Failed]),
-                )->orWhereIn('messageable_type', [SequenceStep::class, MailList::class]);
+                )->orWhereIn('messageable_type', [SequenceStep::class, MailList::class, VisualAutomationEmail::class]);
             })
             ->lazyById(200)
             ->each(function (Message $message) use (&$found): void {
