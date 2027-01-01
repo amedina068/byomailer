@@ -12,6 +12,7 @@ use App\Support\EmailHtmlCleaner;
 use App\Support\HtmlToText;
 use App\Support\Liquid\LiquidException;
 use App\Support\ReplacesBlockVariables;
+use App\Support\TemplatePlaceholders;
 use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Mail\Mailables\Headers;
@@ -124,7 +125,7 @@ trait BuildsFromContactMail
             // The HTML parser moves Liquid code between table rows and closes an
             // open section. So the cleaner and the text conversion read the
             // rendered HTML.
-            $htmlContent = EmailHtmlCleaner::clean($this->renderPart($message, 'content', $htmlContent, $templateData), liquid: false);
+            $htmlContent = EmailHtmlCleaner::clean($this->renderPart($message, 'content', TemplatePlaceholders::unwrapTags($htmlContent), $templateData), liquid: false);
             $textContent = $storedText === null ? HtmlToText::convert($htmlContent) : $this->renderPart($message, 'content', $storedText, $templateData, html: false);
             $previewText = $this->renderPart($message, 'preview text', $previewText, $templateData, html: false);
         } else {

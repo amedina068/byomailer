@@ -50,4 +50,13 @@ class TemplatePlaceholders
 
         return strtr($result, $originals);
     }
+
+    /**
+     * Remove the `<p>` around each Liquid tag that is alone in it. The render
+     * removes the tag, and an empty paragraph would stay in the email.
+     */
+    public static function unwrapTags(string $html): string
+    {
+        return preg_replace('/<p\b[^>]*>\s*(\{%(?:(?!%\}).)*%\})\s*<\/p>/s', '$1', $html) ?? $html;
+    }
 }
