@@ -4,6 +4,7 @@ use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LogoutDeactivatedUser;
+use App\Http\Middleware\RedirectLoopbackHost;
 use App\Http\Middleware\RedirectToSetup;
 use App\Http\Middleware\RestrictHostToLinkRoutes;
 use App\Http\Middleware\TrustProxies;
@@ -37,6 +38,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->replace(BaseTrustProxies::class, TrustProxies::class);
 
         $middleware->prepend(RestrictHostToLinkRoutes::class);
+
+        // 127.0.0.1 and [::1] go to the APP_URL host, before the host check
+        // above answers 404.
+        $middleware->prepend(RedirectLoopbackHost::class);
 
         // Refuse frames from other sites and MIME sniffing on each response.
         $middleware->append(AddSecurityHeaders::class);
@@ -74,12 +79,25 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // A form with an error keeps its input in the session, in plain text.
+        // Laravel leaves out only the passwords.
+        $exceptions->dontFlash(['secret_access_key', 'secret_key', 'token', 'code', 'recovery_code']);
+
         // The API and the MCP server always answer errors with JSON. Without
         // this, a client that does not send `Accept: application/json` gets
         // a redirect to the login page or an HTML error page.
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request): bool => $request->is('api/*', 'mcp') || $request->expectsJson(),
         );
+
+        // A cursor of another list, or of an old version, does not have the
+        // order columns of this list.
+        $exceptions->render(fn (UnexpectedValueException $exception, Request $request): ?JsonResponse => $request->is('api/*') && $request->query('cursor') !== null && str_contains($exception->getMessage(), 'in pagination item')
+            ? response()->json([
+                'message' => 'The cursor is not from this list. Start again from the first page.',
+                'errors' => ['cursor' => ['The cursor is not from this list. Start again from the first page.']],
+            ], 422)
+            : null);
 
         // Name the missing record, not the PHP model class.
         $exceptions->render(function (NotFoundHttpException $exception, Request $request): ?JsonResponse {

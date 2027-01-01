@@ -9,6 +9,7 @@ use App\Models\SequenceStep;
 use App\Models\User;
 use App\Services\SequenceAnalyticsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class SequenceAnalyticsServiceTest extends TestCase
@@ -25,9 +26,13 @@ class SequenceAnalyticsServiceTest extends TestCase
 
     public function test_step_stats_returns_empty_array_when_no_steps(): void
     {
-        $result = $this->service->stepStats(collect());
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
 
-        $this->assertSame([], $result);
+        $result = $this->pageStats(Sequence::factory()->for($user)->create());
+
+        $this->assertSame([], $result['steps']);
+        $this->assertSame([], $result['stepMails']);
     }
 
     public function test_step_stats_counts_contacts_with_no_progression(): void
@@ -44,8 +49,7 @@ class SequenceAnalyticsServiceTest extends TestCase
         ContactMail::factory()->sent()->for($contact1)->forSequenceStep($step1)->create();
         ContactMail::factory()->sent()->for($contact2)->forSequenceStep($step2)->create();
 
-        $steps = $sequence->steps()->get();
-        $result = $this->service->stepStats($steps);
+        $result = $this->pageStats($sequence)['steps'];
 
         $this->assertSame(1, $result[$step1->id]['contacts']);
         $this->assertSame(1, $result[$step2->id]['contacts']);
@@ -76,8 +80,7 @@ class SequenceAnalyticsServiceTest extends TestCase
         ContactMail::factory()->sent()->for($contact3)->forSequenceStep($step2)->create();
         ContactMail::factory()->sent()->for($contact3)->forSequenceStep($step3)->create();
 
-        $steps = $sequence->steps()->get();
-        $result = $this->service->stepStats($steps);
+        $result = $this->pageStats($sequence)['steps'];
 
         // Only contact1 is still at step 1
         $this->assertSame(1, $result[$step1->id]['contacts']);
@@ -106,7 +109,7 @@ class SequenceAnalyticsServiceTest extends TestCase
         $finished->sequences()->attach($sequence->id, ['completed_at' => now()]);
         $stillAtLastStep->sequences()->attach($sequence->id);
 
-        $result = $this->service->stepStats($sequence->steps()->get());
+        $result = $this->pageStats($sequence)['steps'];
 
         // Final step only counts the contact who hasn't completed yet.
         $this->assertSame(1, $result[$step2->id]['contacts']);
@@ -146,8 +149,7 @@ class SequenceAnalyticsServiceTest extends TestCase
         ContactMail::factory()->clicked()->for($contact)->forSequenceStep($step1)->create();
         ContactMail::factory()->unsubscribed()->for($contact)->forSequenceStep($step2)->create();
 
-        $steps = $sequence->steps()->get();
-        $result = $this->service->stepStats($steps);
+        $result = $this->pageStats($sequence)['steps'];
 
         // contact progressed to step2 so not counted in step1's contacts
         $this->assertSame(0, $result[$step1->id]['contacts']);
@@ -193,7 +195,7 @@ class SequenceAnalyticsServiceTest extends TestCase
         ContactMail::factory()->sent()->for($c2)->forSequenceStep($step1)->create();
         ContactMail::factory()->sent()->for($c2)->forSequenceStep($step2)->create();
 
-        $aggregate = $this->service->stepStats($sequence->steps()->get());
+        $aggregate = $this->pageStats($sequence)['steps'];
         $single1 = $this->service->statsForStep($step1);
         $single2 = $this->service->statsForStep($step2);
 
@@ -246,7 +248,7 @@ class SequenceAnalyticsServiceTest extends TestCase
         ContactMail::factory()->pending()->for(Contact::factory()->for($user))->forSequenceStep($step)->create();
 
         $stepMetrics = $this->service->mailMetricsForStep($step);
-        $stepsMetrics = $this->service->mailMetricsForSteps(collect([$step]));
+        $stepsMetrics = $this->pageStats($sequence)['stepMails'];
 
         $this->assertSame(1, $stepMetrics['skipped']);
         $this->assertSame(1, $stepMetrics['pending']);
@@ -305,7 +307,7 @@ class SequenceAnalyticsServiceTest extends TestCase
         $c1 = Contact::factory()->for($user)->create();
         ContactMail::factory()->delivered()->for($c1)->forSequenceStep($step1)->create();
 
-        $map = $this->service->mailMetricsForSteps($sequence->steps()->get());
+        $map = $this->pageStats($sequence)['stepMails'];
 
         $this->assertArrayHasKey($step1->id, $map);
         $this->assertArrayHasKey($step2->id, $map);
@@ -326,12 +328,35 @@ class SequenceAnalyticsServiceTest extends TestCase
         $contact = Contact::factory()->for($user)->create();
         ContactMail::factory()->sent()->for($contact)->forSequenceStep($step1)->create();
 
-        $steps = $sequence->steps()->get();
-        $result = $this->service->stepStats($steps);
+        $result = $this->pageStats($sequence)['steps'];
 
         $this->assertSame(1, $result[$step1->id]['contacts']);
         $this->assertSame(0, $result[$step2->id]['contacts']);
         $this->assertSame(0, $result[$step2->id]['unsubscribed']);
         $this->assertSame(0, $result[$step2->id]['clicked']);
+    }
+
+    public function test_page_stats_read_the_mails_two_times_for_any_number_of_steps(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAsTenant($user->client_id);
+        $sequence = Sequence::factory()->for($user)->create();
+        $steps = SequenceStep::factory()->count(5)->for($sequence)->create();
+        $contact = Contact::factory()->for($user)->create();
+        $steps->each(fn (SequenceStep $step) => ContactMail::factory()->sent()->for($contact)->forSequenceStep($step)->create());
+
+        DB::enableQueryLog();
+        $this->pageStats($sequence);
+        $queries = array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $sql): bool => str_contains($sql, 'contact_mails'));
+
+        $this->assertCount(2, $queries, implode("\n", $queries));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function pageStats(Sequence $sequence): array
+    {
+        return $this->service->pageStats($sequence->load('steps')->loadCount('contacts'));
     }
 }

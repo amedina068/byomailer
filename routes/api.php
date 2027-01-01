@@ -10,6 +10,8 @@ use App\Http\Controllers\Api\MailListController;
 use App\Http\Controllers\Api\NewsletterAbWinnerController;
 use App\Http\Controllers\Api\NewsletterContactsPreviewController;
 use App\Http\Controllers\Api\NewsletterController;
+use App\Http\Controllers\Api\NewsletterLinkContactController;
+use App\Http\Controllers\Api\NewsletterLinkController;
 use App\Http\Controllers\Api\NewsletterTestMailController;
 use App\Http\Controllers\Api\NewsletterVariablesController;
 use App\Http\Controllers\Api\ProjectController;
@@ -17,10 +19,16 @@ use App\Http\Controllers\Api\SequenceController;
 use App\Http\Controllers\Api\SequenceStatsController;
 use App\Http\Controllers\Api\SequenceStepController;
 use App\Http\Controllers\Api\SequenceStepFiltersController;
+use App\Http\Controllers\Api\SequenceStepLinkContactController;
+use App\Http\Controllers\Api\SequenceStepLinkController;
 use App\Http\Controllers\Api\SequenceStepStatsController;
 use App\Http\Controllers\Api\SequenceVariablesController;
 use App\Http\Controllers\Api\TagController;
 use App\Http\Controllers\Api\TopicController;
+use App\Http\Controllers\Api\VisualAutomationController;
+use App\Http\Controllers\Api\VisualAutomationEmailController;
+use App\Http\Controllers\Api\VisualAutomationStatusController;
+use App\Http\Controllers\Api\VisualAutomationTriggerController;
 use App\Http\Controllers\Api\WebhookEndpointController;
 use App\Http\Controllers\Api\WebhookEndpointDeliveryController;
 use App\Http\Controllers\Api\WebhookEndpointSecretController;
@@ -28,6 +36,7 @@ use App\Http\Controllers\Api\WebhookEndpointTestController;
 use App\Http\Controllers\SequenceStepContactMailExportController;
 use App\Http\Middleware\EnforceAccessLevel;
 use App\Http\Middleware\EnforceReadAccess;
+use App\Http\Middleware\RefuseUnreadableApiInput;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -43,8 +52,9 @@ Route::pattern('emailLogId', '[0-9]+');
 Route::pattern('sequenceId', '[0-9]+');
 Route::pattern('sequenceStepId', '[0-9]+');
 Route::pattern('projectId', '[0-9]+');
+Route::pattern('visualAutomationId', '[0-9]+');
 
-Route::middleware(['auth:sanctum', EnforceAccessLevel::class, 'throttle:api'])
+Route::middleware(['auth:sanctum', EnforceAccessLevel::class, 'throttle:api', RefuseUnreadableApiInput::class])
     ->prefix('v1')
     ->name('api.v1.')
     ->group(function (): void {
@@ -94,6 +104,8 @@ Route::middleware(['auth:sanctum', EnforceAccessLevel::class, 'throttle:api'])
             ->middleware([EnforceReadAccess::class, 'throttle:newsletter-preview'])
             ->name('newsletters.contacts.preview');
         Route::get('newsletters/{newsletterId}', [NewsletterController::class, 'show'])->name('newsletters.show');
+        Route::get('newsletters/{newsletterId}/links', NewsletterLinkController::class)->name('newsletters.links.index');
+        Route::get('newsletters/{newsletterId}/links/contacts', NewsletterLinkContactController::class)->name('newsletters.links.contacts.index');
         Route::post('newsletters', [NewsletterController::class, 'store'])->name('newsletters.store');
         Route::patch('newsletters/{newsletterId}', [NewsletterController::class, 'update'])->name('newsletters.update');
         Route::delete('newsletters/{newsletterId}', [NewsletterController::class, 'destroy'])->name('newsletters.destroy');
@@ -120,6 +132,8 @@ Route::middleware(['auth:sanctum', EnforceAccessLevel::class, 'throttle:api'])
         Route::patch('sequences/{sequenceId}/variables', [SequenceVariablesController::class, 'update'])->name('sequences.variables.update');
         Route::get('sequences/{sequenceId}/steps/{sequenceStepId}', [SequenceStepController::class, 'show'])->name('sequences.steps.show');
         Route::get('sequences/{sequenceId}/steps/{sequenceStepId}/stats', SequenceStepStatsController::class)->name('sequences.steps.stats');
+        Route::get('sequences/{sequenceId}/steps/{sequenceStepId}/links', SequenceStepLinkController::class)->name('sequences.steps.links.index');
+        Route::get('sequences/{sequenceId}/steps/{sequenceStepId}/links/contacts', SequenceStepLinkContactController::class)->name('sequences.steps.links.contacts.index');
         Route::patch('sequences/{sequenceId}/steps/{sequenceStepId}/filters', SequenceStepFiltersController::class)->name('sequences.steps.filters.update');
 
         Route::get('webhook-endpoints', [WebhookEndpointController::class, 'index'])->name('webhook-endpoints.index');
@@ -131,6 +145,23 @@ Route::middleware(['auth:sanctum', EnforceAccessLevel::class, 'throttle:api'])
         Route::post('webhook-endpoints/{webhookEndpointId}/test', WebhookEndpointTestController::class)
             ->middleware('throttle:webhook-test-ping')->name('webhook-endpoints.test');
         Route::post('webhook-endpoints/{webhookEndpointId}/secret', WebhookEndpointSecretController::class)->name('webhook-endpoints.secret');
+
+        // Visual automation API trigger.
+        Route::post('visual-automations/{visualAutomationId}/trigger', VisualAutomationTriggerController::class)
+            ->middleware('throttle:visual-automation-trigger')
+            ->name('visual-automations.trigger');
+
+        // Visual automations.
+        Route::get('visual-automations', [VisualAutomationController::class, 'index'])->name('visual-automations.index');
+        Route::post('visual-automations', [VisualAutomationController::class, 'store'])->name('visual-automations.store');
+        Route::get('visual-automations/{visualAutomationId}', [VisualAutomationController::class, 'show'])->name('visual-automations.show');
+        Route::patch('visual-automations/{visualAutomationId}', [VisualAutomationController::class, 'update'])->name('visual-automations.update');
+        Route::delete('visual-automations/{visualAutomationId}', [VisualAutomationController::class, 'destroy'])->name('visual-automations.destroy');
+        Route::patch('visual-automations/{visualAutomationId}/status', VisualAutomationStatusController::class)->name('visual-automations.status');
+        Route::get('visual-automations/{visualAutomationId}/emails', [VisualAutomationEmailController::class, 'index'])->name('visual-automations.emails.index');
+        Route::put('visual-automations/{visualAutomationId}/emails/{nodeId}', [VisualAutomationEmailController::class, 'update'])
+            ->where('nodeId', '[A-Za-z0-9_.:-]+')
+            ->name('visual-automations.emails.update');
     });
 
 // Laravel 13.40 added QUERY to `Route::any()`. Wayfinder has no type for

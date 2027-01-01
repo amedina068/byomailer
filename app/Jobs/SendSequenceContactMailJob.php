@@ -15,6 +15,7 @@ use App\Services\SendDecision;
 use App\Services\SequenceStepScheduler;
 use App\Services\SesPermissionChecker;
 use App\Services\UserMailerFactory;
+use App\Support\SesSendingLimit;
 use App\Support\Tenant;
 use Aws\Exception\AwsException;
 use Carbon\CarbonInterface;
@@ -23,7 +24,6 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Queue\Middleware\RateLimitedWithRedis;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -73,7 +73,7 @@ class SendSequenceContactMailJob implements ShouldQueue
      */
     public function middleware(): array
     {
-        return [(new RateLimitedWithRedis('ses-sending'))->releaseAfter(1)];
+        return [SesSendingLimit::middleware()];
     }
 
     public function handle(
@@ -171,10 +171,10 @@ class SendSequenceContactMailJob implements ShouldQueue
             return;
         }
 
-        // The contact can unsubscribe, or the sweep can mark it sunset, after
-        // the cron claimed the row.
+        // The contact or a copy of it can unsubscribe, or the sweep can mark
+        // it sunset, after the cron claimed the row.
         if ($contact->isExcludedFromSending()) {
-            $this->markFailed($mail, $contact->unsubscribed_at !== null ? 'unsubscribed' : 'sunset');
+            $this->markFailed($mail, $contact->sunset_at !== null && $contact->unsubscribed_at === null ? 'sunset' : 'unsubscribed');
 
             return;
         }
@@ -333,10 +333,16 @@ class SendSequenceContactMailJob implements ShouldQueue
     {
         try {
             DB::transaction(function () use ($mail, $sequenceStepScheduler): void {
-                $mail->forceFill(['status' => 'skipped', 'reserved_at' => null])->save();
+                $currentMail = $mail->lockWithContact();
 
-                $sequenceStepScheduler->scheduleNextStep($mail);
-            });
+                if (! $currentMail) {
+                    return;
+                }
+
+                $currentMail->forceFill(['status' => 'skipped', 'reserved_at' => null])->save();
+
+                $sequenceStepScheduler->scheduleNextStep($currentMail);
+            }, attempts: 3);
         } catch (Throwable $e) {
             $this->markFailed($mail, mb_substr($e->getMessage(), 0, 500));
 

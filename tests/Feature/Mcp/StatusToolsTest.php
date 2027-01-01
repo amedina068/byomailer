@@ -9,6 +9,7 @@ use App\Mcp\Tools\ScheduleNewsletterTool;
 use App\Mcp\Tools\SetAutomationStatusTool;
 use App\Mcp\Tools\SetSequenceStatusTool;
 use App\Mcp\Tools\SetSequenceStepStatusTool;
+use App\Mcp\Tools\UpdateAccountProfileTool;
 use App\Models\Automation;
 use App\Models\Contact;
 use App\Models\ContactMail;
@@ -17,6 +18,7 @@ use App\Models\Newsletter;
 use App\Models\Sequence;
 use App\Models\SequenceStep;
 use App\Models\User;
+use App\Models\VisualAutomation;
 use App\Rules\SequenceMustBeLive;
 use App\Services\EmailSendingGate;
 use App\Services\SendableContentCheck;
@@ -125,6 +127,31 @@ class StatusToolsTest extends TestCase
         ])->assertOk()->assertStructuredContent(fn ($json) => $json
             ->where('live_automation_ids', [$automation->id])
             ->etc());
+    }
+
+    public function test_set_sequence_status_pause_preview_warns_about_live_visual_automations(): void
+    {
+        $user = User::factory()->create();
+        $list = MailList::factory()->for($user)->create();
+        $sequence = Sequence::factory()->for($user)->create(['status' => 'live']);
+        $workflow = [
+            'nodes' => [
+                ['id' => 'trigger-1', 'type' => 'trigger', 'data' => ['trigger_type' => 'contact_added_to_list', 'value' => $list->id]],
+                ['id' => 'action-1', 'type' => 'action', 'data' => ['action_type' => 'add_sequence', 'value' => $sequence->id]],
+            ],
+            'edges' => [['id' => 'e1', 'source' => 'trigger-1', 'target' => 'action-1']],
+        ];
+        $automation = VisualAutomation::factory()->for($user)->live()->create(['workflow' => $workflow]);
+        VisualAutomation::factory()->for($user)->create(['workflow' => $workflow]);
+
+        ByoMailerServer::actingAs($user)->tool(SetSequenceStatusTool::class, [
+            'sequence_id' => $sequence->id,
+            'status' => 'paused',
+        ])->assertOk()->assertStructuredContent(fn ($json) => $json
+            ->where('live_automation_ids', [])
+            ->where('live_visual_automation_ids', [$automation->id])
+            ->etc())
+            ->assertSee("Live visual automations {$automation->id} add contacts to this sequence.");
     }
 
     public function test_set_sequence_status_pauses_after_confirmation_with_the_dashboard_value(): void
@@ -524,7 +551,7 @@ class StatusToolsTest extends TestCase
         $newsletter = Newsletter::factory()->for($user)->create(['status' => 'draft']);
         $newsletter->message->update(['html_content' => '<p>No link here</p>', 'text_content' => 'No link here']);
         $sendAt = now()->addDay()->startOfMinute()->toIso8601String();
-        $expectedWarnings = [SendableContentCheck::UNSUBSCRIBE_WARNING, SendableContentCheck::POSTAL_ADDRESS_WARNING];
+        $expectedWarnings = [SendableContentCheck::UNSUBSCRIBE_WARNING, UpdateAccountProfileTool::POSTAL_ADDRESS_WARNING];
 
         ByoMailerServer::actingAs($user)->tool(ScheduleNewsletterTool::class, [
             'newsletter_id' => $newsletter->id,
@@ -571,7 +598,7 @@ class StatusToolsTest extends TestCase
         $sequence = Sequence::factory()->for($user)->create(['status' => 'live']);
         $step = SequenceStep::factory()->for($sequence)->create(['status' => 'draft']);
         $step->message->update(['html_content' => '<p>Welcome</p>', 'text_content' => 'Welcome']);
-        $expectedWarnings = [SendableContentCheck::UNSUBSCRIBE_WARNING, SendableContentCheck::POSTAL_ADDRESS_WARNING];
+        $expectedWarnings = [SendableContentCheck::UNSUBSCRIBE_WARNING, UpdateAccountProfileTool::POSTAL_ADDRESS_WARNING];
 
         ByoMailerServer::actingAs($user)->tool(SetSequenceStepStatusTool::class, [
             'sequence_step_id' => $step->id,
@@ -607,7 +634,7 @@ class StatusToolsTest extends TestCase
         SequenceStep::factory()->for($sequence)->create(['status' => 'live', 'delay_days' => 3]);
         $expectedWarnings = [
             "Step #{$withoutLink->id}: ".SendableContentCheck::UNSUBSCRIBE_WARNING,
-            SendableContentCheck::POSTAL_ADDRESS_WARNING,
+            UpdateAccountProfileTool::POSTAL_ADDRESS_WARNING,
         ];
 
         ByoMailerServer::actingAs($user)->tool(SetSequenceStatusTool::class, [

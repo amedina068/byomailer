@@ -199,8 +199,7 @@ const allPermissionsGranted = computed(() =>
                             Region:
                             <span class="font-medium">{{
                                 credential.region
-                            }}</span
-                            >. Last updated:
+                            }}</span>. Last updated:
                             <span class="font-medium">
                                 {{
                                     credential.updated_at
@@ -446,8 +445,8 @@ const allPermissionsGranted = computed(() =>
                                         class="text-sm font-medium"
                                         :class="
                                             permission.granted
-                                                ? 'text-green-600 dark:text-green-400'
-                                                : 'text-red-600 dark:text-red-400'
+                                                ? 'text-green-700 dark:text-green-400'
+                                                : 'text-red-700 dark:text-red-400'
                                         "
                                     >
                                         {{

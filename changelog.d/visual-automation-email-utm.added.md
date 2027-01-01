@@ -1,0 +1,1 @@
+- Visual automation emails now get UTM parameters on their links, like sequence emails. `utm_campaign` is the automation name and `utm_content` is the id of the email step.

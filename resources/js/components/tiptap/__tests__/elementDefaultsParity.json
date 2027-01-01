@@ -1,0 +1,32 @@
+[
+    {
+        "name": "adds every default to each block element and link",
+        "input": "<h1>Title</h1><h2>Sub</h2><h3>Small</h3><p>Text <a href=\"https://example.com/?a=1&amp;b=2\">link</a></p><ul><li>one</li></ul><ol><li>two</li></ol><blockquote><p>quote</p></blockquote>",
+        "expected": "<h1 style=\"font-family: Georgia, &quot;Times New Roman&quot;, serif; font-size: 32px; color: #111827; font-weight: 700; margin-top: 24px; margin-bottom: 12px\">Title</h1><h2 style=\"font-family: Georgia, &quot;Times New Roman&quot;, serif; font-size: 24px; color: #111827; font-weight: 700; margin-top: 20px; margin-bottom: 10px\">Sub</h2><h3 style=\"font-family: Georgia, &quot;Times New Roman&quot;, serif; font-size: 20px; color: #111827; font-weight: 600; margin-top: 16px; margin-bottom: 8px\">Small</h3><p style=\"font-family: Arial, Helvetica, sans-serif; font-size: 16px; color: #1f2937; font-weight: 400; margin-top: 0; margin-bottom: 16px\">Text <a href=\"https://example.com/?a=1&amp;b=2\" style=\"color: #2563eb; text-decoration: underline\">link</a></p><ul style=\"font-family: Arial, Helvetica, sans-serif; font-size: 16px; color: #1f2937; font-weight: 400; margin-top: 0; margin-bottom: 16px\"><li>one</li></ul><ol style=\"font-family: Arial, Helvetica, sans-serif; font-size: 16px; color: #1f2937; font-weight: 400; margin-top: 0; margin-bottom: 16px\"><li>two</li></ol><blockquote style=\"font-family: Georgia, &quot;Times New Roman&quot;, serif; font-size: 16px; color: #4b5563; font-weight: 400; margin-top: 16px; margin-bottom: 16px\"><p style=\"font-family: Arial, Helvetica, sans-serif; font-size: 16px; color: #1f2937; font-weight: 400; margin-top: 0; margin-bottom: 16px\">quote</p></blockquote>"
+    },
+    {
+        "name": "keeps a property that the style attribute sets, in any case",
+        "input": "<p style=\"color: red;\">a</p><h2 style=\"FONT-SIZE: 10px\">b</h2><a href=\"https://example.com\" style=\"text-decoration: none\">c</a>",
+        "expected": "<p style=\"color: red; font-family: Arial, Helvetica, sans-serif; font-size: 16px; font-weight: 400; margin-top: 0; margin-bottom: 16px\">a</p><h2 style=\"FONT-SIZE: 10px; font-family: Georgia, &quot;Times New Roman&quot;, serif; color: #111827; font-weight: 700; margin-top: 20px; margin-bottom: 10px\">b</h2><a href=\"https://example.com\" style=\"text-decoration: none; color: #2563eb\">c</a>"
+    },
+    {
+        "name": "changes no style when the element sets every property",
+        "input": "<a href=\"https://example.com\" style=\"color: green; text-decoration: none\">x</a>",
+        "expected": "<a href=\"https://example.com\" style=\"color: green; text-decoration: none\">x</a>"
+    },
+    {
+        "name": "styles nested lists and keeps the list items",
+        "input": "<ul><li>one<ul><li>nested</li></ul></li></ul>",
+        "expected": "<ul style=\"font-family: Arial, Helvetica, sans-serif; font-size: 16px; color: #1f2937; font-weight: 400; margin-top: 0; margin-bottom: 16px\"><li>one<ul style=\"font-family: Arial, Helvetica, sans-serif; font-size: 16px; color: #1f2937; font-weight: 400; margin-top: 0; margin-bottom: 16px\"><li>nested</li></ul></li></ul>"
+    },
+    {
+        "name": "keeps placeholders, dollar signs, backslashes and UTF-8 text",
+        "input": "<p>Hi {{ first_name }}, only $70 or \\1 — café</p><a href=\"{{ unsubscribe_url }}\">Unsubscribe</a>",
+        "expected": "<p style=\"font-family: Arial, Helvetica, sans-serif; font-size: 16px; color: #1f2937; font-weight: 400; margin-top: 0; margin-bottom: 16px\">Hi {{ first_name }}, only $70 or \\1 — café</p><a href=\"{{ unsubscribe_url }}\" style=\"color: #2563eb; text-decoration: underline\">Unsubscribe</a>"
+    },
+    {
+        "name": "leaves other elements as they are",
+        "input": "<div><span style=\"color: red\">x</span><strong>y</strong><br><img src=\"https://example.com/a.png\" alt=\"a\"></div>",
+        "expected": "<div><span style=\"color: red\">x</span><strong>y</strong><br><img src=\"https://example.com/a.png\" alt=\"a\"></div>"
+    }
+]

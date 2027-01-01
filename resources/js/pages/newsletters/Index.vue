@@ -3,18 +3,21 @@ import { Head, Link } from '@inertiajs/vue3';
 import { PhMagnifyingGlass, PhPlus } from '@phosphor-icons/vue';
 import { computed } from 'vue';
 
-import NewsletterRow from '@/components/newsletters/NewsletterRow.vue';
+import NewsletterRow, {
+    type NewsletterMetrics,
+} from '@/components/newsletters/NewsletterRow.vue';
 import ProjectFilterDropdown from '@/components/projects/ProjectFilterDropdown.vue';
 import SesPermissionBanner from '@/components/SesPermissionBanner.vue';
 import { Button } from '@/components/ui/button';
+import { useCanWrite } from '@/composables/useCanWrite';
 import { useProjectFilter } from '@/composables/useProjectFilter';
 import { useUrlQueryParam } from '@/composables/useUrlQueryParam';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { matchesProjectFilter } from '@/lib/filterByProject';
 import {
-    create as newsletterCreate,
     show as newsletterShow,
     index as newslettersIndex,
+    store as newsletterStore,
 } from '@/routes/newsletters';
 import { sync as newsletterProjectsSync } from '@/routes/newsletters/projects';
 import type { BreadcrumbItem } from '@/types';
@@ -30,20 +33,6 @@ interface ProjectOption {
     name: string;
 }
 
-interface NewsletterMetrics {
-    total: number;
-    sent: number;
-    pending: number;
-    opened: number;
-    clicked: number;
-    bounced: number;
-    unsubscribed: number;
-    complained: number;
-    open_rate: number | null;
-    click_rate: number | null;
-    unsubscribe_rate: number | null;
-}
-
 interface Newsletter {
     id: number;
     title?: string | null;
@@ -51,19 +40,20 @@ interface Newsletter {
     status: string;
     scheduled_at?: string | null;
     sent_at?: string | null;
-    created_at?: string | null;
     list?: NewsletterList | null;
     ab_test_enabled?: boolean | null;
     project_ids?: number[];
-    metrics: NewsletterMetrics;
 }
 
 const props = defineProps<{
     newsletters: Newsletter[];
+    metrics?: Record<number, NewsletterMetrics>;
     newsletterStatuses: NewsletterStatusOption[];
     projects: ProjectOption[];
     missingPermissions: string[];
 }>();
+
+const canWrite = useCanWrite();
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -78,14 +68,33 @@ const statusTabs = computed((): NewsletterStatusOption[] => [
 ]);
 
 const statusFilter = useUrlQueryParam<string>('status', 'all', {
-    validate: (raw) => (statusTabs.value.some((tab) => tab.value === raw) ? raw : null),
+    validate: (raw) =>
+        statusTabs.value.some((tab) => tab.value === raw) ? raw : null,
 });
 
 const searchQuery = useUrlQueryParam('search', '', { debounceMs: 200 });
 
 const projectFilter = useUrlQueryParam<string>('project', 'all');
 
-const { validProjectIds } = useProjectFilter(() => props.projects, projectFilter);
+const { validProjectIds } = useProjectFilter(
+    () => props.projects,
+    projectFilter,
+);
+
+const NO_METRICS: NewsletterMetrics = {
+    total: 0,
+    sent: 0,
+    open_rate: null,
+    click_rate: null,
+    unsubscribe_rate: null,
+};
+
+/**
+ * The metrics load after the list. A project change reloads the list only, so
+ * a newsletter that is new since then has no metrics yet.
+ */
+const metricsFor = (id: number): NewsletterMetrics | undefined =>
+    props.metrics && (props.metrics[id] ?? NO_METRICS);
 
 const statusCounts = computed(() => {
     const counts: Record<string, number> = { all: props.newsletters.length };
@@ -99,16 +108,29 @@ const filteredNewsletters = computed(() => {
     const q = searchQuery.value.trim().toLowerCase();
     return props.newsletters
         .filter((n) => {
-            if (statusFilter.value !== 'all' && n.status !== statusFilter.value) {
+            if (
+                statusFilter.value !== 'all' &&
+                n.status !== statusFilter.value
+            ) {
                 return false;
             }
-            if (!matchesProjectFilter(n.project_ids, projectFilter.value, validProjectIds.value)) {
+            if (
+                !matchesProjectFilter(
+                    n.project_ids,
+                    projectFilter.value,
+                    validProjectIds.value,
+                )
+            ) {
                 return false;
             }
             if (!q) {
                 return true;
             }
-            const haystack = [n.title ?? '', n.subject ?? '', n.list?.name ?? '']
+            const haystack = [
+                n.title ?? '',
+                n.subject ?? '',
+                n.list?.name ?? '',
+            ]
                 .join(' ')
                 .toLowerCase();
             return haystack.includes(q);
@@ -133,16 +155,22 @@ const filteredNewsletters = computed(() => {
                 <div>
                     <h1
                         class="text-2xl font-semibold"
-                        style="color: var(--bm-text-1);"
+                        style="color: var(--bm-text-1)"
                     >
                         Newsletters
                     </h1>
-                    <p class="mt-1 text-sm" style="color: var(--bm-text-3);">
-                        Broadcast campaigns sent through your own SES. Search, filter, and track every send.
+                    <p class="mt-1 text-sm" style="color: var(--bm-text-3)">
+                        Broadcast campaigns sent through your own SES. Search,
+                        filter, and track every send.
                     </p>
                 </div>
-                <Button as-child size="sm">
-                    <Link :href="newsletterCreate().url" class="inline-flex items-center gap-1.5">
+                <Button v-if="canWrite" as-child size="sm">
+                    <Link
+                        :href="newsletterStore().url"
+                        method="post"
+                        as="button"
+                        class="inline-flex items-center gap-1.5"
+                    >
                         <PhPlus :size="14" weight="bold" />
                         New newsletter
                     </Link>
@@ -152,7 +180,11 @@ const filteredNewsletters = computed(() => {
             <!-- Toolbar -->
             <div
                 class="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between"
-                style="background-color: var(--bm-surface); border: 1px solid var(--bm-border); border-radius: var(--bm-radius-md);"
+                style="
+                    background-color: var(--bm-surface);
+                    border: 1px solid var(--bm-border);
+                    border-radius: var(--bm-radius-md);
+                "
             >
                 <div class="flex flex-wrap items-center gap-1">
                     <button
@@ -177,7 +209,11 @@ const filteredNewsletters = computed(() => {
                         {{ tab.label }}
                         <span
                             class="tabular-nums"
-                            style="font-family: var(--bm-font-mono); font-size: 10px; color: var(--bm-text-4);"
+                            style="
+                                font-family: var(--bm-font-mono);
+                                font-size: 10px;
+                                color: var(--bm-text-4);
+                            "
                         >
                             {{ statusCounts[tab.value] ?? 0 }}
                         </span>
@@ -193,7 +229,11 @@ const filteredNewsletters = computed(() => {
 
                     <div
                         class="relative flex items-center sm:w-72"
-                        style="background-color: var(--bm-base); border: 1px solid var(--bm-border); border-radius: var(--bm-radius);"
+                        style="
+                            background-color: var(--bm-base);
+                            border: 1px solid var(--bm-border);
+                            border-radius: var(--bm-radius);
+                        "
                     >
                         <PhMagnifyingGlass
                             :size="14"
@@ -206,7 +246,7 @@ const filteredNewsletters = computed(() => {
                             placeholder="Search subject, title, list…"
                             aria-label="Search newsletters"
                             class="w-full bg-transparent px-2.5 py-1.5 text-sm focus-visible:outline-none"
-                            style="color: var(--bm-text-1);"
+                            style="color: var(--bm-text-1)"
                         />
                     </div>
                 </div>
@@ -214,21 +254,41 @@ const filteredNewsletters = computed(() => {
 
             <!-- Table -->
             <div
-                style="background-color: var(--bm-surface); border: 1px solid var(--bm-border); border-radius: var(--bm-radius-md); box-shadow: var(--bm-shadow-xs); overflow-x: auto;"
+                style="
+                    background-color: var(--bm-surface);
+                    border: 1px solid var(--bm-border);
+                    border-radius: var(--bm-radius-md);
+                    box-shadow: var(--bm-shadow-xs);
+                    overflow-x: auto;
+                "
             >
                 <div
-                    v-if="filteredNewsletters.length === 0 && props.newsletters.length === 0"
+                    v-if="
+                        filteredNewsletters.length === 0 &&
+                        props.newsletters.length === 0
+                    "
                     class="p-6"
                 >
                     <div
                         class="flex flex-col items-center gap-4 px-6 py-10 text-center"
-                        style="border: 1px dashed var(--bm-border); border-radius: var(--bm-radius-md);"
+                        style="
+                            border: 1px dashed var(--bm-border);
+                            border-radius: var(--bm-radius-md);
+                        "
                     >
-                        <p class="text-sm" style="color: var(--bm-text-3);">
-                            No newsletters yet. Draft one to start sending.
+                        <p class="text-sm" style="color: var(--bm-text-3)">
+                            No newsletters yet.
+                            <template v-if="canWrite">
+                                Draft one to start sending.
+                            </template>
                         </p>
-                        <Button as-child size="sm">
-                            <Link :href="newsletterCreate().url" class="inline-flex items-center gap-1.5">
+                        <Button v-if="canWrite" as-child size="sm">
+                            <Link
+                                :href="newsletterStore().url"
+                                method="post"
+                                as="button"
+                                class="inline-flex items-center gap-1.5"
+                            >
                                 <PhPlus :size="14" weight="bold" />
                                 Create newsletter
                             </Link>
@@ -239,7 +299,7 @@ const filteredNewsletters = computed(() => {
                 <div
                     v-else-if="filteredNewsletters.length === 0"
                     class="px-6 py-10 text-center text-sm"
-                    style="color: var(--bm-text-3);"
+                    style="color: var(--bm-text-3)"
                 >
                     No newsletters match these filters.
                 </div>
@@ -253,48 +313,51 @@ const filteredNewsletters = computed(() => {
                             "
                         >
                             <th
-                                class="px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-widest"
-                                style="color: var(--bm-text-3);"
+                                class="px-4 py-2.5 text-left text-[10px] font-semibold tracking-widest uppercase"
+                                style="color: var(--bm-text-3)"
                             >
                                 Newsletter
                             </th>
                             <th
-                                class="px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-widest"
-                                style="color: var(--bm-text-3);"
+                                class="px-4 py-2.5 text-left text-[10px] font-semibold tracking-widest uppercase"
+                                style="color: var(--bm-text-3)"
                             >
                                 Status
                             </th>
                             <th
-                                class="px-4 py-2.5 text-right text-[10px] font-semibold uppercase tracking-widest"
-                                style="color: var(--bm-text-3);"
+                                class="px-4 py-2.5 text-right text-[10px] font-semibold tracking-widest uppercase"
+                                style="color: var(--bm-text-3)"
                             >
                                 Recipients
                             </th>
                             <th
-                                class="px-4 py-2.5 text-right text-[10px] font-semibold uppercase tracking-widest"
-                                style="color: var(--bm-text-3);"
+                                class="px-4 py-2.5 text-right text-[10px] font-semibold tracking-widest uppercase"
+                                style="color: var(--bm-text-3)"
                             >
                                 Sent
                             </th>
                             <th
-                                class="px-4 py-2.5 text-right text-[10px] font-semibold uppercase tracking-widest"
-                                style="color: var(--bm-text-3);"
+                                class="px-4 py-2.5 text-right text-[10px] font-semibold tracking-widest uppercase"
+                                style="color: var(--bm-text-3)"
                             >
                                 Open
                             </th>
                             <th
-                                class="px-4 py-2.5 text-right text-[10px] font-semibold uppercase tracking-widest"
-                                style="color: var(--bm-text-3);"
+                                class="px-4 py-2.5 text-right text-[10px] font-semibold tracking-widest uppercase"
+                                style="color: var(--bm-text-3)"
                             >
                                 Click
                             </th>
                             <th
-                                class="px-4 py-2.5 text-right text-[10px] font-semibold uppercase tracking-widest"
-                                style="color: var(--bm-text-3);"
+                                class="px-4 py-2.5 text-right text-[10px] font-semibold tracking-widest uppercase"
+                                style="color: var(--bm-text-3)"
                             >
                                 Unsub
                             </th>
-                            <th v-if="props.projects.length > 0" class="px-2 py-2.5">
+                            <th
+                                v-if="props.projects.length > 0"
+                                class="px-2 py-2.5"
+                            >
                                 <span class="sr-only">Projects</span>
                             </th>
                         </tr>
@@ -303,12 +366,17 @@ const filteredNewsletters = computed(() => {
                         <NewsletterRow
                             v-for="newsletter in filteredNewsletters"
                             :key="newsletter.id"
-                            :newsletter="newsletter"
+                            :newsletter="{
+                                ...newsletter,
+                                metrics: metricsFor(newsletter.id),
+                            }"
                             :statuses="props.newsletterStatuses"
                             :view-url="newsletterShow(newsletter.id).url"
                             :project-ids="newsletter.project_ids ?? []"
                             :projects="props.projects"
-                            :sync-url="newsletterProjectsSync(newsletter.id).url"
+                            :sync-url="
+                                newsletterProjectsSync(newsletter.id).url
+                            "
                         />
                     </tbody>
                 </table>

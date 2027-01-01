@@ -8,7 +8,7 @@ This guide tells you how to run BYOMailer on your computer, how to test a change
 - Inertia 3, Vue 3.5, Tailwind CSS 4, and Vite 7
 - Laravel Fortify for authentication, Sanctum for API tokens, Horizon for queues, and Laravel MCP for the MCP server
 - PHPUnit 12 for the PHP tests and Vitest 4 for the JavaScript tests
-- MySQL in production. The tests and local development use SQLite.
+- SQLite by default, and MySQL 8.4 with Redis and Horizon as an option. The tests and local development use SQLite.
 
 ## Local setup
 
@@ -77,7 +77,7 @@ npm run test:e2e
 
 `npm run test:e2e` starts the app itself. It does these steps:
 
-1. `tests/e2e/prepare-env.mjs` writes `.env.e2e` from `.env.example`. The file sets a new SQLite file in the temporary folder, the `array` mailer, the `sync` queue, no SSR, and an AWS endpoint on a closed local port.
+1. `tests/e2e/prepare-env.mjs` writes `.env.e2e` from `.env.example`. The file sets a new SQLite file in the temporary folder, the `array` mailer, the `sync` queue, and an AWS endpoint on a closed local port.
 2. `php artisan migrate:fresh --env=e2e --seed --seeder="Database\Seeders\E2eSeeder"` makes a known state. The seeder makes the owner `e2e@example.com` with the password `password`, one tag, and one contact.
 3. `php artisan serve --env=e2e` serves the app on port 8123.
 
@@ -88,6 +88,7 @@ The tests need no `.env` file and no secret. The script keeps the `APP_KEY` of a
 You can change the defaults with these variables:
 
 - `E2E_PORT`: the port of the app. The default is `8123`.
+- `E2E_SETUP_PORT`: the port of the second server, for the setup page. The default is the next port after `E2E_PORT`.
 - `E2E_PHP`: the PHP binary. The default is `php`.
 - `E2E_DATABASE`: the path of the SQLite file.
 - `E2E_BROWSER_CHANNEL`: set it to `chrome` to use the installed Google Chrome instead of the Chromium of Playwright.
@@ -104,7 +105,9 @@ CI=true npm run test:e2e
 
 If a test fails, Playwright writes a trace to `test-results/`. With `CI` set, it also writes an HTML report to `playwright-report/`. When the CI job fails, it uploads the two folders as the `playwright-report` artifact.
 
-The tests do not cover the setup page and the sign-up page. The seeder makes the owner, so the setup page is closed. Registration is off by default. One test makes sure that the setup page answers 404.
+`tests/e2e/accessibility.spec.ts` runs [axe](https://github.com/dequelabs/axe-core) on the public pages, the login, the setup page and the dashboard. It scans each page at desktop width with a light and with a dark operating system, and at phone width. A new fault fails the test. If you add a page, add its address to that file. Do not switch off a rule. If a fault must stay, name it in `KnownFault` with its reason.
+
+The setup page closes when a user exists. For this reason, Playwright starts a second server with an empty database for the scan of the setup page. The tests do not create the owner there. The tests do not cover the sign-up page, because registration is off by default.
 
 ## Code style and checks
 
@@ -132,13 +135,19 @@ npm run lint:changed
 
 CI runs Pint, Larastan, the PHP tests, the type check, ESLint and Prettier on the changed files, the JavaScript tests, a production build, the API documentation check, and the end-to-end tests on each pull request.
 
-CI also runs `composer audit --locked`. The audit reads `composer.lock` and reports the packages that have security advisories. At the moment the lock file has known advisories, so a failed audit shows a warning and does not fail the run. Run the same check on your computer:
+CI also runs `composer audit --locked`. The audit reads `composer.lock` and reports the packages that have security advisories. If a package has a known advisory, the audit fails the run. Update the package before you merge. Run the same check on your computer:
 
 ```bash
 composer audit --locked
 ```
 
+If you change the `Dockerfile` or a file in `deploy/docker/`, build the image and run `bash tests/docker/image-test.sh byomailer:test 1.2.3`. The test starts the image on an empty volume, and then runs the status and doctor commands. It needs Docker and `jq`. CI runs it on each pull request. To test the upgrade from the last release, run `bash tests/docker/upgrade-test.sh byomailer:test 1.2.3`.
+
 A new push to a pull request cancels the CI run of the old commit. Each push to `main` runs to the end.
+
+If you change `install.sh`, run `shellcheck install.sh` and `bash tests/install/installer-test.sh`. The tests use stub commands, so they need no Docker. The installer keeps all its code in functions, and its last line calls `main`. A partial download then runs nothing. Before you open the pull request, run the installer with `--dry-run`.
+
+If you change the install steps or a `byomailer:` command, also change `README.md` and `INSTALL.md`. `INSTALL.md` gives the steps to an AI agent, so each command and each JSON field in it must be correct.
 
 ## Rules for PHP code
 
@@ -166,6 +175,7 @@ A `Client` has many users. Each resource model uses the `BelongsToClient` trait,
 - Send each campaign email through `UserMailerFactory::mailerFor($user)`, so it uses the SES credentials of the account. Do not use `Mail::to()` for campaign email.
 - Gate each new send path with `EmailSendingGate::evaluate()`. Check the content with `SendableContentCheck::problems()` before a newsletter or a sequence step goes live. That check blocks a blank subject or a blank body.
 - Show the result of `SendableContentCheck::warnings()` to the user. It reports content without `{{ unsubscribe_url }}` and accounts without a postal address. These are the responsibility of the sender, so they never block a send.
+- Pass the HTML of each send path through `EmailHtmlCleaner::clean()`. It removes the slot marker and the styles that repeat the base style of `emails.newsletter`. Make the plain text part with `HtmlToText::convert()`.
 - If you add a route that a contact opens from an email, add its path to `RestrictHostToLinkRoutes::ALLOWED_PATHS`. Build its URL through `ContactMail::linkDomainHost()`, so it works on custom link domains.
 - Content uses `{{ variable }}` placeholders. The `DetectsTemplateVariables` and `ReplacesTemplateVariables` traits in `app/Support/` find and replace them. The mailable adds `unsubscribe_url` and `opt_in_url` when it renders the email.
 
@@ -204,7 +214,7 @@ CI runs `composer api-docs` and fails when `docs/api/` or `public/docs/openapi.j
 ## Frontend rules
 
 - Use Node 24. Vite 7 and Vitest 4 fail on older versions.
-- Follow `STYLE_GUIDE.md`: Phosphor icons in the regular weight, the `bm-*` CSS variables, a maximum radius of 6px, and JetBrains Mono for numbers.
+- Read `DESIGN_SYSTEM.md` for the short version of the design rules. Follow `STYLE_GUIDE.md`: Phosphor icons in the regular weight, the `bm-*` CSS variables, a maximum radius of 6px, and JetBrains Mono for numbers.
 - `npm run build` does not check types. Run `npm run types` and `npm run lint:changed`.
 - When a deferred prop loads on a page, show a skeleton until it arrives.
 
@@ -234,6 +244,22 @@ At release time, `scripts/changelog-release.sh` moves the fragments into `CHANGE
 4. Write or update a test for each change.
 5. Run Pint and the tests for the code that you changed.
 6. Open a pull request. Fill in the pull request template. Tell what changed and why.
+
+## Pull request titles
+
+The title of each pull request must follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). The `PR title` check fails when the title does not follow the format. Examples:
+
+- `feat: add a CSV export of the sequence stats`
+- `fix(newsletters): start one send only`
+- `docs: explain the SES event queue`
+
+Use one of these types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` or `revert`. The scope in parentheses is optional.
+
+GitHub makes the release notes from the titles of the merged pull requests. Write each title for a person who reads the release notes.
+
+## Triage
+
+Each issue form adds a type label and the `needs-triage` label to a new issue. The maintainer reads each new issue, removes `needs-triage` and sets the correct type label: `bug`, `enhancement`, `documentation` or `question`.
 
 ## Security
 

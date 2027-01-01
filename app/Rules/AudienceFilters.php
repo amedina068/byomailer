@@ -29,7 +29,7 @@ class AudienceFilters implements ValidationRule, ValidatorAwareRule
 {
     private Validator $validator;
 
-    public function setValidator($validator): static
+    public function setValidator(Validator $validator): static
     {
         $this->validator = $validator;
 

@@ -106,7 +106,7 @@ class AwsRoleConnectTest extends TestCase
         $this->fakeAwsRole();
         $user = User::factory()->create();
         $keys = EmailCredential::factory()->for($user)->create(['aws_account_id' => self::ACCOUNT_ID]);
-        $teammate = User::factory()->teammateOf($user)->create();
+        $teammate = User::factory()->teammateOf($user)->create(['role' => UserRole::Admin]);
         $this->fakeAccountChecks();
         $this->fakeAwsSetup();
 
@@ -118,6 +118,18 @@ class AwsRoleConnectTest extends TestCase
         $this->assertSame($keys->id, $credential->id);
         $this->assertSame(self::ROLE_ARN, $credential->role_arn);
         $this->assertNull($credential->access_key);
+    }
+
+    public function test_an_editor_cannot_connect_a_role(): void
+    {
+        $sts = $this->fakeAwsRole();
+        $editor = User::factory()->teammateOf(User::factory()->create())->create();
+
+        $this->actingAs($editor)
+            ->post(route('onboarding.aws.role'), ['aws_account_id' => self::ACCOUNT_ID, 'region' => 'eu-west-1'])
+            ->assertForbidden();
+
+        $sts->shouldNotHaveReceived('assumeRole');
     }
 
     public function test_an_account_id_must_have_12_digits(): void

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Client;
 use App\Models\ContactMail;
 use App\Models\Message;
+use App\Support\ContactLinkMask;
 use App\Support\HtmlToText;
 use App\Support\ReplacesBlockVariables;
 use App\Support\SpreadsheetCell;
@@ -17,6 +18,9 @@ use Carbon\CarbonInterface;
  * The body follows the same steps as `BuildsFromContactMail::resolveMessageContent`.
  * The block expansion runs one time per message, not one time per row, so a
  * large export does not run a block query for each recipient.
+ *
+ * The export hides the personal links of the contact, because a team member
+ * reads the file.
  */
 class ContactMailExport
 {
@@ -72,7 +76,7 @@ class ContactMailExport
         $message = $contactMail->message ?? $this->fallbackMessage;
         $templateData = $this->templateData($contactMail);
 
-        return array_map(SpreadsheetCell::escapeFormula(...), [
+        return array_map(fn (string $cell): string => SpreadsheetCell::escapeFormula(ContactLinkMask::text($cell)), [
             (string) $contactMail->contact?->email,
             (string) $contactMail->contact?->name,
             (string) $contactMail->status,

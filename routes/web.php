@@ -36,6 +36,7 @@ use App\Http\Controllers\EmailTemplateController;
 use App\Http\Controllers\EmailTemplateListController;
 use App\Http\Controllers\GalleryImageController;
 use App\Http\Controllers\InviteController;
+use App\Http\Controllers\LoginLinkController;
 use App\Http\Controllers\MailListController;
 use App\Http\Controllers\MailListImportController;
 use App\Http\Controllers\NewsletterAbWinnerController;
@@ -74,12 +75,15 @@ use App\Http\Controllers\TopicController;
 use App\Http\Controllers\UnsubscribeController;
 use App\Http\Controllers\VisualAutomationContactController;
 use App\Http\Controllers\VisualAutomationController;
+use App\Http\Controllers\VisualAutomationEmailController;
+use App\Http\Controllers\VisualAutomationEmailTestMailController;
 use App\Http\Controllers\VisualAutomationNodeContactController;
 use App\Http\Controllers\VisualAutomationProjectController;
 use App\Http\Controllers\VisualAutomationStatusController;
 use App\Http\Middleware\EnforceAccessLevel;
 use App\Http\Middleware\EnforceReadAccess;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EnsureUserIsOwner;
 use App\Http\Middleware\SetTenantFromContactMailLink;
 use Illuminate\Support\Facades\Route;
@@ -96,6 +100,12 @@ Route::middleware(['guest', 'throttle:10,1'])->group(function () {
     Route::post('setup', [SetupController::class, 'store'])->name('setup.store');
 });
 
+// The one-time login link that `byomailer:install` returns.
+Route::get('login/link/{user}/{nonce}', LoginLinkController::class)
+    ->whereNumber('user')
+    ->middleware('throttle:10,1')
+    ->name('login.link');
+
 Route::get('tls/ask', TlsAskController::class)
     ->middleware('throttle:tls-ask')
     ->name('tls.ask');
@@ -110,12 +120,14 @@ Route::prefix('documentation/api')->name('documentation.api.')->group(function (
     Route::get('blocks', [DocumentationApiController::class, 'blocks'])->name('blocks');
     Route::get('newsletters', [DocumentationApiController::class, 'newsletters'])->name('newsletters');
     Route::get('sequences', [DocumentationApiController::class, 'sequences'])->name('sequences');
+    Route::get('link-clicks', [DocumentationApiController::class, 'linkClicks'])->name('link-clicks');
     Route::get('projects', [DocumentationApiController::class, 'projects'])->name('projects');
     Route::get('filters', [DocumentationApiController::class, 'filters'])->name('filters');
     Route::get('email-identities', [DocumentationApiController::class, 'emailIdentities'])->name('email-identities');
     Route::get('email-templates', [DocumentationApiController::class, 'emailTemplates'])->name('email-templates');
     Route::get('email-logs', [DocumentationApiController::class, 'emailLogs'])->name('email-logs');
     Route::get('webhooks', [DocumentationApiController::class, 'webhooks'])->name('webhooks');
+    Route::get('visual-automations', [DocumentationApiController::class, 'visualAutomations'])->name('visual-automations');
 });
 Route::get('documentation/postman', DocumentationPostmanController::class)->name('documentation.postman');
 Route::get('documentation/openapi', DocumentationOpenApiController::class)->name('documentation.openapi');
@@ -277,7 +289,9 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'verified', EnforceAccessL
     Route::get('email-logs/{emailLogId}', [EmailLogController::class, 'show'])->name('email-logs.show');
 
     Route::get('newsletters', [NewsletterController::class, 'index'])->name('newsletters.index');
+    // A GET makes no draft. An old link to this page opens the list.
     Route::get('newsletters/create', [NewsletterController::class, 'create'])->name('newsletters.create');
+    Route::post('newsletters', [NewsletterController::class, 'store'])->name('newsletters.store');
     Route::post('newsletters/contacts/preview', [NewsletterController::class, 'previewContacts'])
         ->withoutMiddleware(EnforceAccessLevel::class)
         ->middleware(EnforceReadAccess::class)
@@ -331,6 +345,11 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'verified', EnforceAccessL
         ->name('visual-automations.contacts.index');
     Route::get('visual-automations/{visualAutomation}/nodes/{nodeId}/contacts', [VisualAutomationNodeContactController::class, 'index'])
         ->name('visual-automations.nodes.contacts.index');
+    Route::put('visual-automations/{visualAutomation}/emails/{nodeId}', [VisualAutomationEmailController::class, 'update'])
+        ->name('visual-automations.emails.update');
+    Route::post('visual-automations/{visualAutomation}/emails/{nodeId}/test-mail', VisualAutomationEmailTestMailController::class)
+        ->middleware('throttle:newsletter-test-mail')
+        ->name('visual-automations.emails.test-mail');
     Route::post('visual-automations/{visualAutomation}/projects', [VisualAutomationProjectController::class, 'sync'])->name('visual-automations.projects.sync');
     Route::patch('visual-automations/{visualAutomation}/status', VisualAutomationStatusController::class)->name('visual-automations.status.update');
     Route::delete('visual-automations/{visualAutomation}', [VisualAutomationController::class, 'destroy'])->name('visual-automations.destroy');
@@ -369,7 +388,7 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'verified', EnforceAccessL
     Route::get('contact-imports/{contactImport}/status', ContactImportStatusController::class)
         ->name('contact-imports.status');
 
-    Route::prefix('onboarding')->name('onboarding.')->group(function () {
+    Route::prefix('onboarding')->name('onboarding.')->middleware(EnsureUserIsAdmin::class)->group(function () {
         Route::get('aws', [AwsOnboardingController::class, 'show'])->name('aws');
         Route::post('aws/credentials', [AwsOnboardingController::class, 'storeCredentials'])->name('aws.credentials');
         Route::post('aws/role', ConnectAwsRoleController::class)->middleware('throttle:6,1')->name('aws.role');

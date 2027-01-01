@@ -6,12 +6,13 @@ use App\Concerns\AppliesUtmParameters;
 use App\Models\Message;
 use App\Models\Newsletter;
 use App\Models\User;
-use App\Support\ContentSlot;
+use App\Support\EmailHtmlCleaner;
 use App\Support\HtmlToText;
-use App\Support\Preheader;
+use App\Support\NamedLink;
 use App\Support\QueryStringJoiner;
 use App\Support\ReplacesBlockVariables;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use JsonException;
 use RuntimeException;
@@ -42,7 +43,7 @@ class SesBulkEmailService
         // `{{ }}` as handlebars against the per-recipient data, and block names
         // are never in that data, so an unexpanded `{{ block.footer }}` renders
         // as nothing — silently dropping the footer from every newsletter.
-        $htmlContent = $this->replaceBlockVariables(ContentSlot::unwrap($message->composedHtml()), $client);
+        $htmlContent = EmailHtmlCleaner::clean($this->replaceBlockVariables($message->composedHtml(), $client));
         $subject = $this->replaceBlockVariablesAsText((string) $message->subject, $client);
         $previewText = $this->replaceBlockVariablesAsText((string) ($message->preview_text ?? ''), $client);
 
@@ -51,6 +52,9 @@ class SesBulkEmailService
         // A link that starts with a variable gets its UTM parameters from the
         // per-recipient data, because SES fills the variable at send time.
         $htmlContent = self::pointVariableLinksAtUtmValues($htmlContent);
+
+        // SES returns the link tag of each anchor in the Click event.
+        $htmlContent = NamedLink::toSesTags($htmlContent);
 
         // A stored plain body gets the text rendering of the block, never its
         // HTML. Otherwise `text/plain` ships with tags in it.
@@ -252,28 +256,17 @@ class SesBulkEmailService
         ];
     }
 
+    /**
+     * Wrap the content in the same HTML document that the mailer path sends.
+     * The `{{ var }}` placeholders stay raw for the SES template engine.
+     */
     private function buildHtmlTemplate(string $content, string $subject, string $previewText = ''): string
     {
-        $body = trim($content);
-        $escapedSubject = htmlspecialchars($subject, ENT_QUOTES, 'UTF-8');
-        $preheader = Preheader::html($previewText);
-
-        if ($preheader !== '') {
-            $preheader .= "\n";
-        }
-
-        return <<<HTML
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>{$escapedSubject}</title>
-</head>
-<body>
-{$preheader}{$body}
-</body>
-</html>
-HTML;
+        return view('emails.newsletter', [
+            'htmlContent' => new HtmlString(trim($content)),
+            'previewText' => $previewText,
+            'subject' => $subject,
+        ])->render();
     }
 
     /**

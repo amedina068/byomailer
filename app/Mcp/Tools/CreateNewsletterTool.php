@@ -5,12 +5,14 @@ namespace App\Mcp\Tools;
 use App\Actions\UpdateNewsletterContent;
 use App\Enums\NewsletterStatus;
 use App\Mcp\Concerns\BuildsNewsletterFilters;
+use App\Mcp\Concerns\DescribesMarkdownContent;
 use App\Mcp\Concerns\HandlesContentVariables;
 use App\Models\Newsletter;
 use App\Models\User;
 use App\Rules\SafeHtml;
 use App\Rules\SafeTemplatedHtml;
 use App\Support\ContentVariables;
+use App\Support\EmailMarkdown;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -21,10 +23,11 @@ use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 
-#[Description('Create a draft newsletter for the authenticated account. Drafts are never sent. Schedule a draft with schedule-newsletter after the user confirms. Optionally attach a sender (email_identity_id), template (email_template_id), audience filters and content_variables (the default value of each {{ variable }}). Use view-newsletter-filters-tool to build the filters array and calculate-newsletter-contacts-tool to preview the audience size first. Returns the new newsletter id and status.')]
+#[Description('Create a draft newsletter for the authenticated account. Drafts are never sent. Schedule a draft with schedule-newsletter after the user confirms. Write the body as markdown_content (preferred: the server converts it to styled HTML) or as html_content. Optionally attach a sender (email_identity_id), template (email_template_id), audience filters and content_variables (the default value of each {{ variable }}). Use view-newsletter-filters-tool to build the filters array and calculate-newsletter-contacts-tool to preview the audience size first. Returns the new newsletter id and status.')]
 class CreateNewsletterTool extends Tool
 {
     use BuildsNewsletterFilters;
+    use DescribesMarkdownContent;
     use HandlesContentVariables;
 
     public function handle(Request $request, UpdateNewsletterContent $updateNewsletterContent): Response|ResponseFactory
@@ -32,11 +35,12 @@ class CreateNewsletterTool extends Tool
         /** @var User $user */
         $user = $request->user();
 
-        $validated = $request->validate([
+        $validated = EmailMarkdown::resolve($request->validate([
             'title' => ['sometimes', 'nullable', 'string', 'max:255'],
             'subject' => ['sometimes', 'nullable', 'string', 'max:255'],
             'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml],
             'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml],
+            'markdown_content' => EmailMarkdown::rules('markdown_content'),
             'email_identity_id' => [
                 'sometimes', 'nullable', 'integer',
                 Rule::exists('email_identities', 'id')->where('client_id', $user->client_id),
@@ -47,7 +51,7 @@ class CreateNewsletterTool extends Tool
             ],
             ...ContentVariables::rules(),
             ...$this->filterValidationRules(),
-        ]);
+        ]));
 
         $newsletter = DB::transaction(function () use ($user, $validated, $updateNewsletterContent): Newsletter {
             $newsletter = Newsletter::create([
@@ -77,7 +81,8 @@ class CreateNewsletterTool extends Tool
             'title' => $schema->string()->description('Internal title for the newsletter. Defaults to "Untitled newsletter".'),
             'subject' => $schema->string()->description('Email subject line. Supports {{ variable }} template tags.'),
             'preview_text' => $schema->string()->description('Inbox preview / preheader text.'),
-            'html_content' => $schema->string()->description('HTML body of the email. Plain-text is derived automatically.'),
+            'html_content' => $schema->string()->description('HTML body of the email. Plain-text is derived automatically. Send html_content or markdown_content, not both.'),
+            'markdown_content' => $this->markdownContentSchema($schema),
             'email_identity_id' => $schema->integer()->description('Verified sender identity id to send from. Required before the draft can be scheduled or test-mailed.'),
             'email_template_id' => $schema->integer()->description('Optional email template id to wrap the content.'),
             ...$this->filtersSchema($schema),

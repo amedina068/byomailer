@@ -8,6 +8,7 @@ use App\Models\ContactMail;
 use App\Services\GeoIpService;
 use App\Services\SequenceStepScheduler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Mockery;
 use Tests\Concerns\BuildsSesNotifications;
 use Tests\TestCase;
@@ -32,6 +33,23 @@ class ProcessSesOpenGeoTrackingTest extends TestCase
         $this->assertSame('America/Chicago', $contactMail->open_timezone);
         $this->assertSame('US', $contactMail->open_country);
         $this->assertSame('Chicago', $contactMail->open_city);
+    }
+
+    public function test_the_first_open_updates_the_mail_with_one_query(): void
+    {
+        $contactMail = ContactMail::factory()->sent()->create();
+        $this->mockGeoIpService('America/Chicago', 'US', 'Chicago');
+        DB::enableQueryLog();
+
+        $this->dispatchOpenEvent($contactMail, '203.0.113.50');
+
+        $updates = array_filter(
+            array_column(DB::getQueryLog(), 'query'),
+            fn (string $query): bool => str_starts_with(str_replace('`', '"', $query), 'update "contact_mails"'),
+        );
+        $this->assertCount(1, $updates);
+        $this->assertSame('opened', $contactMail->refresh()->status);
+        $this->assertSame('203.0.113.50', $contactMail->open_ip_address);
     }
 
     public function test_open_event_propagates_timezone_to_contact(): void

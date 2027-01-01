@@ -30,7 +30,7 @@ defineProps<{
         <div class="mx-auto w-full max-w-sm">
             <div
                 v-if="status"
-                class="mb-4 text-center text-sm font-medium text-green-600"
+                class="mb-4 text-center text-sm font-medium text-green-700"
             >
                 {{ status }}
             </div>
@@ -51,34 +51,30 @@ defineProps<{
                             name="email"
                             required
                             autofocus
-                            :tabindex="1"
                             autocomplete="email"
                             placeholder="email@example.com"
                         />
                         <InputError :message="errors.email" />
                     </div>
 
-                    <div class="grid gap-2">
-                        <div class="flex items-center justify-between">
-                            <Label for="password">Password</Label>
-                            <TextLink
-                                v-if="canResetPassword"
-                                :href="request()"
-                                class="text-sm"
-                                :tabindex="5"
-                            >
-                                Forgot password?
-                            </TextLink>
-                        </div>
+                    <div class="relative grid gap-2">
+                        <Label for="password">Password</Label>
                         <Input
                             id="password"
                             type="password"
                             name="password"
                             required
-                            :tabindex="2"
                             autocomplete="current-password"
                             placeholder="Password"
                         />
+                        <!-- After the field, so that Tab goes from the email address to the password. -->
+                        <TextLink
+                            v-if="canResetPassword"
+                            :href="request()"
+                            class="absolute -top-1 right-0 text-sm"
+                        >
+                            Forgot password?
+                        </TextLink>
                         <InputError :message="errors.password" />
                     </div>
 
@@ -87,11 +83,7 @@ defineProps<{
                             for="remember"
                             class="flex items-center space-x-3"
                         >
-                            <Checkbox
-                                id="remember"
-                                name="remember"
-                                :tabindex="3"
-                            />
+                            <Checkbox id="remember" name="remember" />
                             <span>Remember me</span>
                         </Label>
                     </div>
@@ -99,7 +91,6 @@ defineProps<{
                     <Button
                         type="submit"
                         class="mt-4 w-full"
-                        :tabindex="4"
                         :disabled="processing"
                         data-test="login-button"
                     >
@@ -116,7 +107,6 @@ defineProps<{
                     <TextLink
                         :href="register()"
                         class="underline underline-offset-4"
-                        :tabindex="6"
                         >Sign up</TextLink
                     >
                 </div>

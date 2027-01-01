@@ -34,7 +34,7 @@ class NewsletterMailExportTest extends TestCase
             'text_content' => "Hi {{ name }},\nLeave: {{ unsubscribe_url }}",
         ])->save();
         $contact = Contact::factory()->for($user)->create(['email' => 'alice@example.com', 'name' => 'Alice']);
-        $mail = ContactMail::factory()->forNewsletter($newsletter)->for($contact)->create([
+        ContactMail::factory()->forNewsletter($newsletter)->for($contact)->create([
             'message_id' => $newsletter->message->id,
             'subject' => 'Hello {{ name }}',
             'template_data' => ['name' => 'Alice'],
@@ -57,7 +57,7 @@ class NewsletterMailExportTest extends TestCase
         $this->assertSame('Hello Alice', $rows[0]['subject']);
         $this->assertSame('2026-09-01 10:00:00', $rows[0]['delivered_at']);
         $this->assertStringContainsString('Hi Alice,', $rows[0]['body']);
-        $this->assertStringContainsString('/unsubscribe/'.$mail->uuid, $rows[0]['body']);
+        $this->assertStringContainsString('/unsubscribe/[hidden]', $rows[0]['body']);
         $this->assertStringNotContainsString('{{', $rows[0]['body']);
     }
 

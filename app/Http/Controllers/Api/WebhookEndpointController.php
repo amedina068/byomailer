@@ -34,7 +34,8 @@ class WebhookEndpointController extends Controller
 
         $endpoints = WebhookEndpoint::query()
             ->latest('id')
-            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))))
+            ->withQueryString();
 
         return WebhookEndpointResource::collection($endpoints);
     }

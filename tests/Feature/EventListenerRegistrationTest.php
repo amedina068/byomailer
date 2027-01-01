@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Events\ContactAttributesChanged;
+use App\Events\ContactClickedLink;
 use App\Events\ContactListsSynced;
 use App\Events\ContactResubscribed;
 use App\Events\ContactSequenceFinished;
@@ -15,6 +16,7 @@ use App\Events\SequenceStepSent;
 use App\Listeners\RunAutomationsForSyncedTags;
 use App\Listeners\WebhookEventListener;
 use App\Models\Contact;
+use App\Models\WebhookEndpoint;
 use Illuminate\Auth\Events\Authenticated;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Events\CallQueuedListener;
@@ -47,10 +49,11 @@ class EventListenerRegistrationTest extends TestCase
             'tags synced' => [ContactTagsSynced::class, 3],
             'sequences synced' => [ContactSequencesSynced::class, 3],
             'sequence finished' => [ContactSequenceFinished::class, 4],
-            'attributes changed' => [ContactAttributesChanged::class, 1],
-            'subscribed' => [ContactSubscribed::class, 1],
+            'attributes changed' => [ContactAttributesChanged::class, 2],
+            'link clicked' => [ContactClickedLink::class, 2],
+            'subscribed' => [ContactSubscribed::class, 2],
             'unsubscribed' => [ContactUnsubscribed::class, 1],
-            'resubscribed' => [ContactResubscribed::class, 1],
+            'resubscribed' => [ContactResubscribed::class, 2],
             'newsletter sent' => [NewsletterSent::class, 1],
             'sequence step sent' => [SequenceStepSent::class, 1],
             'session authenticated' => [Authenticated::class, 1],
@@ -83,6 +86,7 @@ class EventListenerRegistrationTest extends TestCase
     public function test_a_subscribe_queues_one_webhook_delivery(): void
     {
         $contact = Contact::factory()->create();
+        WebhookEndpoint::factory()->create(['client_id' => $contact->client_id]);
 
         Queue::fake();
 

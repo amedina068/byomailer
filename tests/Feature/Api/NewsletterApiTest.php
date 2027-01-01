@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Services\SendableContentCheck;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -1046,6 +1047,78 @@ class NewsletterApiTest extends TestCase
                 'data',
                 'meta' => ['path', 'per_page', 'next_cursor', 'prev_cursor'],
             ]);
+    }
+
+    public function test_index_gives_each_newsletter_its_own_metrics_on_each_page(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user, ['*']);
+        $newsletters = Newsletter::factory()->for($user)->count(3)->create();
+
+        foreach ($newsletters as $index => $newsletter) {
+            ContactMail::factory()->forNewsletter($newsletter)->opened()->count($index + 1)->create(['client_id' => $user->client_id]);
+            ContactMail::factory()->forNewsletter($newsletter)->pending()->create(['client_id' => $user->client_id]);
+        }
+
+        $firstPage = $this->getJson('/api/v1/newsletters?per_page=2')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $newsletters[2]->id)
+            ->assertJsonPath('data.0.metrics.total', 4)
+            ->assertJsonPath('data.0.metrics.opened', 3)
+            ->assertJsonPath('data.0.metrics.pending', 1)
+            ->assertJsonPath('data.1.id', $newsletters[1]->id)
+            ->assertJsonPath('data.1.metrics.total', 3)
+            ->assertJsonPath('meta.prev_cursor', null);
+
+        $secondPage = $this->getJson('/api/v1/newsletters?per_page=2&cursor='.$firstPage->json('meta.next_cursor'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $newsletters[0]->id)
+            ->assertJsonPath('data.0.metrics.total', 2)
+            ->assertJsonPath('data.0.metrics.open_rate', 100)
+            ->assertJsonPath('meta.next_cursor', null);
+
+        $this->getJson('/api/v1/newsletters?per_page=2&cursor='.$secondPage->json('meta.prev_cursor'))
+            ->assertOk()
+            ->assertExactJson($firstPage->json());
+    }
+
+    public function test_index_counts_only_the_mails_of_the_newsletters_on_the_page(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user, ['*']);
+        [$older, $newer] = Newsletter::factory()->for($user)->count(2)->create()->all();
+        ContactMail::factory()->forNewsletter($older)->sent()->create(['client_id' => $user->client_id]);
+        ContactMail::factory()->forNewsletter($newer)->sent()->create(['client_id' => $user->client_id]);
+        DB::enableQueryLog();
+
+        $this->getJson('/api/v1/newsletters?per_page=1')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $newer->id)
+            ->assertJsonPath('data.0.metrics.sent', 1);
+
+        // MySQL quotes the names with backticks, and SQLite with double quotes.
+        $mailQueries = array_values(array_filter(
+            DB::getQueryLog(),
+            fn (array $query): bool => preg_match('/from [`"]contact_mails[`"]/', $query['query']) === 1,
+        ));
+        $this->assertCount(1, $mailQueries);
+        $this->assertMatchesRegularExpression('/[`"]mailable_id[`"] in \(\?\)/', $mailQueries[0]['query']);
+        $this->assertContains($newer->id, $mailQueries[0]['bindings']);
+    }
+
+    public function test_index_with_no_match_returns_an_empty_page(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user, ['*']);
+        Newsletter::factory()->for($user)->create(['title' => 'Spring sale']);
+
+        $this->getJson('/api/v1/newsletters?search=winter')
+            ->assertOk()
+            ->assertJsonCount(0, 'data')
+            ->assertJsonPath('meta.next_cursor', null)
+            ->assertJsonPath('meta.prev_cursor', null);
     }
 
     public function test_filters_max_count_is_enforced(): void

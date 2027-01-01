@@ -32,7 +32,10 @@ const emit = defineEmits<{
 const { formatRelative } = useRelativeTime();
 
 const createdLabel = computed(() =>
-    formatRelative(props.project.created_at, { emptyLabel: '—', withYear: true }),
+    formatRelative(props.project.created_at, {
+        emptyLabel: '—',
+        withYear: true,
+    }),
 );
 
 const resourceLinks = computed(
@@ -86,12 +89,12 @@ const onHover = (event: Event, on: boolean): void => {
                 >
                     {{ project.name }}
                 </span>
-                <span class="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                <span class="flex flex-wrap items-center gap-x-3">
                     <Link
                         v-for="entry in resourceLinks"
                         :key="entry.label"
                         :href="entry.href"
-                        class="text-[11px] tabular-nums transition-colors hover:underline"
+                        class="inline-flex min-h-6 items-center text-[11px] tabular-nums transition-colors hover:underline"
                         :style="{
                             fontFamily: 'var(--bm-font-mono)',
                             color:

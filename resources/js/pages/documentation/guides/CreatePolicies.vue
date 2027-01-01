@@ -4,17 +4,13 @@ import { Copy, Check, ExternalLink } from 'lucide-vue-next';
 import { ref } from 'vue';
 
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useDocumentationSidebar } from '@/composables/useDocumentationSidebar';
 import { iamPermissions, iamPolicyJson } from '@/composables/useIamPolicy';
 import DocumentationLayout from '@/layouts/documentation/DocumentationLayout.vue';
 
-const { activeSection, sidebarItems } = useDocumentationSidebar('create-policies');
+const { activeSection, sidebarItems } =
+    useDocumentationSidebar('create-policies');
 
 const copied = ref(false);
 
@@ -38,11 +34,18 @@ const permissions = iamPermissions;
         />
     </Head>
 
-    <DocumentationLayout :active-section="activeSection" :sidebar-items="sidebarItems">
+    <DocumentationLayout
+        :active-section="activeSection"
+        :sidebar-items="sidebarItems"
+    >
         <div class="mb-8">
-            <h1 class="text-4xl font-bold tracking-tight">Create IAM Policies</h1>
+            <h1 class="text-4xl font-bold tracking-tight">
+                Create IAM Policies
+            </h1>
             <p class="mt-4 text-lg text-muted-foreground">
-                IAM policies define what actions a user can perform. You'll create a custom policy with the exact permissions BYOMailer needs to operate.
+                IAM policies define what actions a user can perform. You'll
+                create a custom policy with the exact permissions BYOMailer
+                needs to operate.
             </p>
         </div>
 
@@ -52,13 +55,21 @@ const permissions = iamPermissions;
                 <Card>
                     <CardHeader>
                         <div class="flex items-center gap-3">
-                            <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">1</div>
-                            <CardTitle class="text-base">Open the IAM Policies Page</CardTitle>
+                            <div
+                                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+                            >
+                                1
+                            </div>
+                            <CardTitle class="text-base"
+                                >Open the IAM Policies Page</CardTitle
+                            >
                         </div>
                     </CardHeader>
                     <CardContent class="space-y-3">
                         <p class="text-sm text-muted-foreground">
-                            In the AWS Console, navigate to <strong>IAM &rarr; Policies</strong> and click <strong>Create policy</strong>.
+                            In the AWS Console, navigate to
+                            <strong>IAM &rarr; Policies</strong> and click
+                            <strong>Create policy</strong>.
                         </p>
                         <Button
                             as="a"
@@ -76,13 +87,21 @@ const permissions = iamPermissions;
                 <Card>
                     <CardHeader>
                         <div class="flex items-center gap-3">
-                            <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">2</div>
-                            <CardTitle class="text-base">Switch to JSON Editor</CardTitle>
+                            <div
+                                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+                            >
+                                2
+                            </div>
+                            <CardTitle class="text-base"
+                                >Switch to JSON Editor</CardTitle
+                            >
                         </div>
                     </CardHeader>
                     <CardContent>
                         <p class="text-sm text-muted-foreground">
-                            Click the <strong>JSON</strong> tab in the policy editor, clear the default content, and paste the policy below.
+                            Click the <strong>JSON</strong> tab in the policy
+                            editor, clear the default content, and paste the
+                            policy below.
                         </p>
                     </CardContent>
                 </Card>
@@ -90,17 +109,26 @@ const permissions = iamPermissions;
                 <Card>
                     <CardHeader>
                         <div class="flex items-center gap-3">
-                            <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">3</div>
-                            <CardTitle class="text-base">Paste the Policy JSON</CardTitle>
+                            <div
+                                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+                            >
+                                3
+                            </div>
+                            <CardTitle class="text-base"
+                                >Paste the Policy JSON</CardTitle
+                            >
                         </div>
                     </CardHeader>
                     <CardContent>
                         <div class="relative">
-                            <pre class="max-h-80 overflow-auto rounded-lg bg-zinc-950 p-4 text-xs text-zinc-100"><code>{{ iamPolicyJson }}</code></pre>
+                            <pre
+                                tabindex="0"
+                                class="max-h-80 overflow-auto rounded-lg bg-zinc-950 p-4 text-xs text-zinc-100"
+                            ><code>{{ iamPolicyJson }}</code></pre>
                             <Button
                                 variant="outline"
                                 size="sm"
-                                class="absolute right-2 top-2"
+                                class="absolute top-2 right-2"
                                 @click="copyToClipboard"
                             >
                                 <Check v-if="copied" class="mr-1 h-3 w-3" />
@@ -114,13 +142,24 @@ const permissions = iamPermissions;
                 <Card>
                     <CardHeader>
                         <div class="flex items-center gap-3">
-                            <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">4</div>
-                            <CardTitle class="text-base">Name and Save the Policy</CardTitle>
+                            <div
+                                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+                            >
+                                4
+                            </div>
+                            <CardTitle class="text-base"
+                                >Name and Save the Policy</CardTitle
+                            >
                         </div>
                     </CardHeader>
                     <CardContent>
                         <p class="text-sm text-muted-foreground">
-                            Click <strong>Next</strong>, then name the policy (e.g., <code class="rounded bg-muted px-1.5 py-0.5">BYOMailerSESPolicy</code>). Optionally add a description, then click <strong>Create policy</strong>.
+                            Click <strong>Next</strong>, then name the policy
+                            (e.g.,
+                            <code class="rounded bg-muted px-1.5 py-0.5"
+                                >BYOMailerSESPolicy</code
+                            >). Optionally add a description, then click
+                            <strong>Create policy</strong>.
                         </p>
                     </CardContent>
                 </Card>
@@ -135,15 +174,21 @@ const permissions = iamPermissions;
 
             <div class="space-y-8">
                 <div v-for="group in permissions" :key="group.category">
-                    <h3 class="mb-3 text-lg font-semibold">{{ group.category }}</h3>
+                    <h3 class="mb-3 text-lg font-semibold">
+                        {{ group.category }}
+                    </h3>
                     <div class="space-y-2">
                         <div
                             v-for="item in group.items"
                             :key="item.action"
                             class="rounded-lg border p-4"
                         >
-                            <code class="text-sm font-medium text-primary">{{ item.action }}</code>
-                            <p class="mt-1 text-sm text-muted-foreground">{{ item.description }}</p>
+                            <code class="text-sm font-medium text-primary">{{
+                                item.action
+                            }}</code>
+                            <p class="mt-1 text-sm text-muted-foreground">
+                                {{ item.description }}
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -154,7 +199,11 @@ const permissions = iamPermissions;
             <h2 class="mb-2 text-2xl font-bold">Next Step</h2>
             <p class="text-muted-foreground">
                 Now proceed to
-                <a href="/documentation/guides/attach-policies" class="font-medium text-primary hover:underline">Attach Policies to Your IAM User</a>.
+                <a
+                    href="/documentation/guides/attach-policies"
+                    class="font-medium text-primary hover:underline"
+                    >Attach Policies to Your IAM User</a
+                >.
             </p>
         </section>
     </DocumentationLayout>

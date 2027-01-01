@@ -22,8 +22,22 @@ class ProfileUpdateRequest extends FormRequest
     {
         return [
             ...$this->profileRules($this->user()->id),
-            'sunset_inactive_days' => ['nullable', 'integer', 'min:30', 'max:730'],
-            'postal_address' => ['nullable', 'string', 'max:500'],
+            ...$this->accountSettingsRules(),
+            // The new address gets the password resets. So a stolen session
+            // must not be enough to change it.
+            'current_password' => $this->user()->isNewEmail($this->input('email'))
+                ? ['required', 'string', 'current_password']
+                : ['exclude'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'current_password.required' => 'Enter your current password to change the email address.',
         ];
     }
 

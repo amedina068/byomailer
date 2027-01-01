@@ -147,7 +147,7 @@ class EmailIdentityDeleteGuardTest extends TestCase
             ->delete(route('identities.destroy', $this->identity));
 
         $response->assertRedirect(route('identities.show', $this->identity));
-        $response->assertSessionHasErrors(['identity' => 'Live newsletters, sequences or list opt-in emails send from this email identity. Change their sender or stop them, then remove the email identity.']);
+        $response->assertSessionHasErrors(['identity' => 'Live newsletters, sequences, visual automations or list opt-in emails send from this email identity. Change their sender or stop them, then remove the email identity.']);
         $this->assertDatabaseHas('email_identities', ['id' => $this->identity->id]);
     }
 }

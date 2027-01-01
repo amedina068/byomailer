@@ -27,7 +27,8 @@ class EmailIdentityController extends Controller
         $identities = EmailIdentity::query()
             ->when($request->filled('identity_status'), fn ($query) => $query->where('identity_status', $request->input('identity_status')))
             ->latest('id')
-            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))))
+            ->withQueryString();
 
         return EmailIdentityResource::collection($identities);
     }

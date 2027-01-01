@@ -1,4 +1,3 @@
-@use('Inertia\Ssr\SsrState')
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
@@ -15,10 +14,7 @@
             }
         </style>
 
-        {{-- With SSR, @inertiaHead renders the page title. A second <title> would make search engines show the app name only. --}}
-        @unless (app(SsrState::class)->setPage($page)->dispatch())
-            <title data-inertia>{{ config('app.name', 'Laravel') }}</title>
-        @endunless
+        <title data-inertia>{{ config('app.name', 'Laravel') }}</title>
 
         <link rel="manifest" href="/manifest.json">
         <link rel="icon" href="/byomailer-favicon.png" type="image/png">

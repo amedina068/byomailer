@@ -38,7 +38,7 @@ class SequenceStepController extends Controller
     ): Response {
         $sequence = Sequence::query()
             ->with(['steps.message.emailIdentity', 'steps.message.template'])
-            ->withCount('contacts')
+            ->withPivotContactsCount()
             ->findOrFail($sequenceId);
 
         $step = $sequence->steps->firstWhere('id', $sequenceStepId);

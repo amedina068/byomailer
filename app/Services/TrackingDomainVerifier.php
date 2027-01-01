@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 class TrackingDomainVerifier
@@ -21,6 +22,8 @@ class TrackingDomainVerifier
     public function __construct(
         private SesConfigurationSetService $configService,
         private SesCredentials $credentials,
+        private SesTrackingProbe $probe,
+        private SsrfGuard $ssrfGuard,
     ) {}
 
     public static function tlsAllowCacheKey(string $domain): string
@@ -39,6 +42,9 @@ class TrackingDomainVerifier
     }
 
     /**
+     * A tracking domain has one of two records: an A record with the IP address
+     * of the Caddy proxy, or a CNAME record that reaches SES through a CDN.
+     *
      * @return array{verified: bool, error?: string}
      */
     public function verify(EmailIdentity $identity): array
@@ -49,29 +55,20 @@ class TrackingDomainVerifier
             return ['verified' => false, 'error' => 'No SES credentials found.'];
         }
 
-        $expectedIp = config('services.tracking_proxy.ip');
+        $domain = (string) $identity->custom_tracking_domain;
 
-        if (! $expectedIp) {
-            return ['verified' => false, 'error' => 'Tracking proxy IP not configured.'];
+        if ($domain === '') {
+            return ['verified' => false, 'error' => 'No tracking domain configured.'];
         }
 
-        $records = $this->resolveDns($identity->custom_tracking_domain, DNS_A);
+        $usesProxy = $this->pointsAtProxy($domain);
 
-        if (! $records) {
-            return ['verified' => false];
-        }
+        if (! $usesProxy) {
+            $direct = $this->checkDirect($domain, $credential->region);
 
-        $ipMatches = false;
-
-        foreach ($records as $record) {
-            if (isset($record['ip']) && $record['ip'] === $expectedIp) {
-                $ipMatches = true;
-                break;
+            if (! $direct['verified']) {
+                return $direct;
             }
-        }
-
-        if (! $ipMatches) {
-            return ['verified' => false];
         }
 
         if ($identity->custom_tracking_domain_verified_at) {
@@ -79,8 +76,68 @@ class TrackingDomainVerifier
         }
 
         return Cache::lock("tracking-domain-activate:{$identity->id}", 30)->get(
-            fn () => $this->activate($identity->fresh())
+            fn () => $this->activate($identity->fresh(), $domain, $usesProxy)
         ) ?: ['verified' => false, 'error' => 'Could not acquire lock. Another verification may be in progress.'];
+    }
+
+    private function pointsAtProxy(string $domain): bool
+    {
+        $proxyIp = config('services.tracking_proxy.ip');
+
+        if (! $proxyIp) {
+            return false;
+        }
+
+        return in_array($proxyIp, array_column($this->resolveDns($domain, DNS_A) ?: [], 'ip'), true);
+    }
+
+    /**
+     * The domain must reach SES over HTTPS in the region of the credential.
+     * A result with no error means that the domain waits for its DNS record.
+     *
+     * @return array{verified: bool, error?: string}
+     */
+    private function checkDirect(string $domain, string $region): array
+    {
+        $answer = $this->probe->probe($domain);
+
+        if ($answer['region'] === $region) {
+            return ['verified' => true];
+        }
+
+        if ($answer['region'] !== null) {
+            return [
+                'verified' => false,
+                'error' => "The domain reaches SES in {$answer['region']}, but your AWS region is {$region}. Change the value of the CNAME record to ".SesTrackingProbe::hostFor($region).'.',
+            ];
+        }
+
+        if ($answer['status'] === 403) {
+            return [
+                'verified' => false,
+                'error' => 'A firewall blocks the domain. In your CDN, add a rule that skips the firewall for this domain. Then try again.',
+            ];
+        }
+
+        if ($answer['status'] === null && $this->skipsCdn($domain)) {
+            return [
+                'verified' => false,
+                'error' => 'The record points straight at AWS, and AWS has no HTTPS certificate for your domain. In Cloudflare, turn on the proxy (orange cloud) for the record. Then try again.',
+            ];
+        }
+
+        return ['verified' => false];
+    }
+
+    /**
+     * A CDN that serves the domain hides the CNAME record behind its own IP
+     * addresses. A visible record to SES means that no CDN serves the domain.
+     */
+    private function skipsCdn(string $domain): bool
+    {
+        $targets = array_column($this->resolveDns($domain, DNS_CNAME) ?: [], 'target');
+
+        return Str::endsWith(strtolower(rtrim($targets[0] ?? '', '.')), '.awstrack.me');
     }
 
     /**
@@ -88,8 +145,12 @@ class TrackingDomainVerifier
      *
      * @return array{verified: bool, error?: string}
      */
-    private function activate(EmailIdentity $identity): array
+    private function activate(EmailIdentity $identity, string $domain, bool $usesProxy): array
     {
+        if ($identity->custom_tracking_domain !== $domain) {
+            return ['verified' => false];
+        }
+
         if ($identity->custom_tracking_domain_verified_at) {
             return ['verified' => true];
         }
@@ -101,23 +162,18 @@ class TrackingDomainVerifier
             ];
         }
 
-        if (! $identity->custom_tracking_domain) {
-            return [
-                'verified' => false,
-                'error' => 'No tracking domain configured.',
-            ];
-        }
-
         $credential = $identity->user->sesCredential;
 
         if (! $credential) {
             return ['verified' => false, 'error' => 'No SES credentials found.'];
         }
 
-        $warm = $this->warmTls($identity->custom_tracking_domain);
+        if ($usesProxy) {
+            $warm = $this->warmTls($domain);
 
-        if (! $warm['ok']) {
-            return ['verified' => false, 'error' => $warm['error']];
+            if (! $warm['ok']) {
+                return ['verified' => false, 'error' => $warm['error']];
+            }
         }
 
         try {
@@ -128,7 +184,7 @@ class TrackingDomainVerifier
 
         $result = $this->configService->putTrackingOptions(
             $identity->configuration_set_name,
-            $identity->custom_tracking_domain,
+            $domain,
             $aws->getAccessKeyId(),
             $aws->getSecretKey(),
             $credential->region,
@@ -136,7 +192,7 @@ class TrackingDomainVerifier
         );
 
         if (! $result['success']) {
-            Cache::forget(self::tlsAllowCacheKey($identity->custom_tracking_domain));
+            Cache::forget(self::tlsAllowCacheKey($domain));
 
             return [
                 'verified' => false,
@@ -157,19 +213,17 @@ class TrackingDomainVerifier
      */
     private function warmTls(string $domain): array
     {
-        if ($domain === '') {
-            return ['ok' => false, 'error' => 'No tracking domain configured.'];
-        }
-
         $cacheKey = self::tlsAllowCacheKey($domain);
+        $url = "https://{$domain}/healthz";
         Cache::put($cacheKey, true, self::TLS_ALLOW_CACHE_TTL_SECONDS);
 
         try {
             $response = Http::timeout(self::WARM_HTTP_TIMEOUT_SECONDS)
                 ->connectTimeout(10)
                 ->withoutRedirecting()
+                ->withOptions(['curl' => $this->ssrfGuard->pinnedCurlOptions($url)])
                 ->withHeaders(['User-Agent' => 'BYOMailer-TLS-Warmer/1.0'])
-                ->get("https://{$domain}/healthz");
+                ->get($url);
         } catch (Throwable $e) {
             Cache::forget($cacheKey);
 

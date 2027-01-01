@@ -22,11 +22,11 @@ trait ValidatesNewsletterFilters
         return [
             'filters.*' => ['array'],
             'filters.*.connector' => ['sometimes', Rule::enum(FilterConnector::class)],
-            'filters.*.category' => ['required_with:filters.*', Rule::enum(FilterCategory::class)],
+            'filters.*.category' => ['required', Rule::enum(FilterCategory::class)],
             'filters.*.mode' => ['sometimes', Rule::enum(FilterMode::class)],
             'filters.*.operator' => ['sometimes', 'string'],
             'filters.*.field' => ['sometimes', 'string'],
-            'filters.*.values' => ['required_with:filters.*', 'array'],
+            'filters.*.values' => ['required', 'array'],
         ];
     }
 
