@@ -888,6 +888,7 @@ CREATE TABLE `users` (
   `client_id` bigint unsigned NOT NULL,
   `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `google_id` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `role` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'customer',
   `is_owner` tinyint(1) NOT NULL DEFAULT '0',
   `invite_expires_at` timestamp NULL DEFAULT NULL,
@@ -904,6 +905,7 @@ CREATE TABLE `users` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `users_email_unique` (`email`),
   UNIQUE KEY `users_uuid_unique` (`uuid`),
+  UNIQUE KEY `users_google_id_unique` (`google_id`),
   KEY `users_role_index` (`role`),
   KEY `users_client_id_foreign` (`client_id`),
   CONSTRAINT `users_client_id_foreign` FOREIGN KEY (`client_id`) REFERENCES `clients` (`id`) ON DELETE CASCADE
@@ -1167,11 +1169,12 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (111,'2026_11_17_00
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (112,'2026_11_17_000003_add_deactivated_at_to_users_table',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (113,'2026_11_18_000001_add_client_foreign_keys',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (114,'2026_11_19_171019_add_last_dispatched_contact_id_to_newsletters_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (115,'2026_12_17_000001_add_next_check_at_to_visual_automation_contact_steps_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (116,'2026_12_17_100000_add_reentry_to_visual_automations',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (117,'2026_12_17_200000_create_visual_automation_emails_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (118,'2026_12_21_100000_add_link_name_and_client_details_to_contact_mail_clicks_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (119,'2026_12_22_042959_add_exit_reason_to_visual_automation_enrollments_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (120,'2026_12_22_120000_add_start_depth_to_visual_automation_enrollments_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (121,'2026_12_29_150000_add_record_indexes_to_contact_pivot_tables',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (122,'2026_12_31_000001_add_email_key_to_contacts_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (115,'2026_11_24_000001_add_google_id_to_users_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (116,'2026_12_17_000001_add_next_check_at_to_visual_automation_contact_steps_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (117,'2026_12_17_100000_add_reentry_to_visual_automations',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (118,'2026_12_17_200000_create_visual_automation_emails_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (119,'2026_12_21_100000_add_link_name_and_client_details_to_contact_mail_clicks_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (120,'2026_12_22_042959_add_exit_reason_to_visual_automation_enrollments_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (121,'2026_12_22_120000_add_start_depth_to_visual_automation_enrollments_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (122,'2026_12_29_150000_add_record_indexes_to_contact_pivot_tables',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (123,'2026_12_31_000001_add_email_key_to_contacts_table',1);
