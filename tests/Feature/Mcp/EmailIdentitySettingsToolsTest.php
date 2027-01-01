@@ -11,6 +11,7 @@ use App\Mcp\Tools\UpdateEmailIdentityReplyToTool;
 use App\Models\EmailIdentity;
 use App\Models\User;
 use App\Services\CloudflareClient;
+use App\Services\LinkDomainProbe;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery;
 use Mockery\MockInterface;
@@ -317,6 +318,8 @@ class EmailIdentitySettingsToolsTest extends TestCase
 
         $this->fakeCloudflare()->shouldReceive('getCustomHostname')->once()->with('cf-1')
             ->andReturn($this->hostname('cf-1', 'links.example.com', 'active'));
+        $this->mock(LinkDomainProbe::class)
+            ->shouldReceive('check')->once()->with('links.example.com')->andReturn(['healthy' => true]);
 
         ByoMailerServer::actingAs($user)->tool(CheckEmailIdentityLinkDomainTool::class, [
             'email_identity_id' => $identity->id,
