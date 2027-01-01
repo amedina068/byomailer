@@ -8,6 +8,51 @@ This file lists the changes to the code for each release. The release notes for 
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
+This version adds conditional sections and Liquid code to emails. The emails that you have now send the same as before.
+
+**An old audience filter that BYOMailer cannot read now reaches nobody.** Before, it reached every contact. Look for these filters before the first send:
+
+1. Make a backup.
+2. Run `php artisan audience-filters:check` with the new version, before the queue workers and the scheduler start. The [upgrade notes](https://github.com/amedina068/byomailer/blob/main/CONTRIBUTING.md#upgrade-notes) have the commands for Docker.
+3. Fix each segment, sequence or newsletter in the list.
+4. Start the queue workers and the scheduler.
+
+Before you go back to an older version, pause each newsletter and sequence that uses a section or Liquid code. The older version shows each section to each contact.
+
+Known limit: in an email with a section or Liquid code, a contact value that looks like code, for example `Data: Analytics`, makes the email of that contact fail. The report shows the failure.
+
+### Added
+
+- In the email editor, "Show only to…" puts the selected blocks in a section that only the contacts with the chosen attributes, tags, lists, topics or segment see. API and MCP authors write the same `<div data-bm-condition>` section, and a missing segment, or a missing value in mode all or none, hides the section.
+- Newsletters, sequence steps and opt-in emails can use Liquid conditions, loops and filters, and an email with Liquid sends one message to each contact. An email that you stored before the update sends the same as before, also when its text has `{% %}` or `{{ name | filter }}`. Liquid starts for that email after you change its content. To see these emails, run `php artisan messages:liquid-check`.
+- You can hide the setup guide with the new "Hide guide" button in the guide. BYOMailer keeps this choice for your user only, so it stays after a reload, in another browser and after you log in again. To open the guide again, select "Show setup guide" in the menu under your name.
+
+### Changed
+
+- "New newsletter" opens an empty editor and adds no draft to the newsletters list. The draft exists after the first save of the content step. Until then, the other steps stay closed. The page `/newsletters/create` opens the editor again and saves nothing. A Viewer can open the page but cannot save a draft.
+- A stored audience filter with no usable value, a date that is not YYYY-MM-DD, or a missing or foreign segment now reaches nobody, not every contact. A newsletter send with a missing or foreign segment stops and is marked failed. Other such filters reach no contact, and a live sequence with such a filter exits its contacts. After you deploy and before you start the queue workers and the scheduler, run `php artisan audience-filters:check` and fix each listed segment, sequence or newsletter.
+
+### Fixed
+
+- The Dark appearance setting now changes the whole dashboard. Before, only the setting was saved and the pages stayed light. The System setting follows the dark mode of the OS, and the first paint of a page already has the selected theme.
+- A dashboard URL with an id that is not a number, for example `/lists/abc`, now shows the 404 page. Before, some pages showed a 500 error.
+- Every page shows dates in one format, for example "Dec 17, 2026", in the time zone of the account, so the dashboard chart, Contacts and Admin users give the same day for the same record. The schedule step says "Times are in UTC", and the unsubscribe metric is "Unsubscribed" on every page.
+- On a phone, the switches, checkboxes, "Edit name" and "Edit title", the status filters, "Show only to…", "Use template" and the text fields are now 44 px or more. In "Who sees this section?", only the body scrolls, and Apply stays at the bottom of the dialog.
+- On a phone, buttons, links, switches and editor toolbar buttons are now at least 44 x 44 px. Long names of tokens, tags, lists and blocks now wrap, and a long segment name ends with an ellipsis, so the row actions stay visible.
+- The newsletter editor now says "Edit newsletter" for a saved newsletter. "Create newsletter" shows only for a new draft with no content. The SES setup steps, the main menu and each settings page now explain their technical words in plain English.
+- Five tests no longer fail under CPU load or in parallel runs. The admin MCP log test uses its own log folder, the parser speed test compares CPU times, and four Vitest files load slow code before the test timeout starts.
+- The error pages and the section headers in the email editor now follow the Dark appearance. Status colors, the topics table, the newsletter stat labels, the touch spacing and the token name error are more readable and consistent.
+- In the email editors, the browser Back button now closes an open editor dialog ("Who sees this section?", Insert link, Insert block, Image gallery, Choose a template) and keeps you on the page with your edits. Back on a page with unsaved changes now asks "Leave without saving?" before the page changes.
+- The newsletter wizard and the sequence step editor ask "Leave without saving?" before a sidebar link, a page link or the browser Back button removes unsaved changes. When a dialog is open, Back closes the dialog and keeps you on the page. A reload or a closed tab shows the browser prompt.
+- On a phone or in a nested section, the header of a conditional section puts its sentence above its buttons, and the button labels stay on one line. Each header button has a target of 24 pixels, and 44 pixels on a touch screen. In the "Who sees this section?" dialog, Apply and Cancel stay at the bottom of the screen when the content scrolls. Each "Remove" button of a filter value now says which value it removes, for example "Remove tag vip".
+- A Liquid error now names the part of the email in plain words (the subject, the preview text or the email content) and the tag that is wrong, for example "A {% if %} tag has no closing {% endif %} tag." The dashboard shows the error under the field with a "Learn about Liquid" link and scrolls to it after a failed save. The API and MCP keep the line number.
+- A Viewer sees a view-only banner, and the save buttons and editors of the edit pages are off. A refused save shows a toast instead of an error page. When the session ends, the next save or page visit opens the login page with the message "Your session ended. Log in again.", and the login goes back to the page.
+- Keyboard and screen reader users can use the dashboard more easily. The first Tab stop on each page is a "Skip to main content" link. The sidebar labels have a contrast of at least 4.5:1, and each page has one main heading.
+- Screen readers now announce a form error, and the field points to its error. The contact form and the API token form show their errors in the page and mark required fields with the same asterisk. The sequence list and the segment rows use valid list and link markup.
+- The floating setup guide no longer hides the end of a page. Pages keep empty space under the content while the guide shows, and on a phone the guide shows only its icon and count. The guide counts "setup tasks" and the dashboard card counts "SES steps", so each count says what it tracks.
+
 ## [0.4.0] - 2027-01-01
 
 Google sign-in and the AWS role connection are new and off by default. We tested them with automatic tests only, not with a real Google client or a real AWS account. If you turn one on, test it with one user before your team uses it.
@@ -298,7 +343,8 @@ The first public release.
 - Each response sends `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. Another site cannot show the app in a frame.
 - The WebAuthn libraries that Fortify loads (`web-auth/webauthn-lib`, `web-auth/cose-lib`, `spomky-labs/pki-framework`, `spomky-labs/cbor-php`) are updated to versions that fix 40 known security advisories.
 
-[Unreleased]: https://github.com/amedina068/byomailer/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/amedina068/byomailer/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/amedina068/byomailer/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/amedina068/byomailer/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/amedina068/byomailer/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/amedina068/byomailer/compare/v0.1.0...v0.2.0
