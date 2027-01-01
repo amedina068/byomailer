@@ -16,7 +16,8 @@ class SubscribeContact
 
     /**
      * Clear an unsubscribe that an admin made. An unsubscribe that the
-     * contact made stays. A complaint, a block of the server operator and a
+     * contact made stays, also when a copy of the contact in another letter
+     * case has it. A complaint, a block of the server operator and a
      * global suppression stay. The client can remove its own bounce
      * suppression, but only when the caller confirms it.
      *
@@ -24,7 +25,12 @@ class SubscribeContact
      */
     public function handle(User $user, Contact $contact, bool $removeSuppression = false): Contact
     {
-        if ($contact->unsubscribed_at !== null && $contact->unsubscribed_by_contact) {
+        $optedOutCopy = $contact->copies()
+            ->whereNotNull('unsubscribed_at')
+            ->where('unsubscribed_by_contact', true)
+            ->exists();
+
+        if ($optedOutCopy || ($contact->unsubscribed_at !== null && $contact->unsubscribed_by_contact)) {
             throw $this->optedOut();
         }
 
@@ -47,8 +53,11 @@ class SubscribeContact
                 $this->removeClientSuppressions($contact);
             }
 
-            if (! $this->membership->resubscribe($user, $contact)) {
-                throw $this->optedOut();
+            // An unsubscribed copy also stops the mail to this contact.
+            foreach ([...$contact->copies()->whereNotNull('unsubscribed_at')->get(), $contact] as $row) {
+                if (! $this->membership->resubscribe($user, $row)) {
+                    throw $this->optedOut();
+                }
             }
         });
 

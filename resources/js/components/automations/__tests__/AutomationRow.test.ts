@@ -4,7 +4,13 @@ import { defineComponent } from 'vue';
 
 const { visit } = vi.hoisted(() => ({ visit: vi.fn() }));
 
-vi.mock('@inertiajs/vue3', () => ({ router: { visit } }));
+vi.mock('@inertiajs/vue3', () => ({
+    Link: defineComponent({
+        props: ['href'],
+        template: '<a :href="href"><slot /></a>',
+    }),
+    router: { visit },
+}));
 
 vi.mock('@/components/projects/ProjectBadge.vue', () => ({
     default: defineComponent({ name: 'ProjectBadge', template: '<span />' }),
@@ -76,6 +82,38 @@ describe('AutomationRow attribute trigger chip', () => {
     });
 });
 
+describe('AutomationRow link trigger chip', () => {
+    it('labels a link_clicked condition with the link name', () => {
+        const wrapper = mount(AutomationRow, {
+            props: {
+                automation: {
+                    id: 2,
+                    name: 'Black Friday clickers',
+                    type: 'simple',
+                    condition: {
+                        type: 'link_clicked' as const,
+                        value: 'black-friday',
+                    },
+                    actions: [{ type: 'add_tag' as const, value: 2 }],
+                    is_live: true,
+                },
+                editUrl: '/automations/2/edit',
+                listNames: {},
+                tagNames: { '2': 'VIP' },
+                sequenceNames: {},
+            },
+        });
+
+        const chip = wrapper
+            .findAll('span')
+            .find((span) => span.text().startsWith('Clicks link'));
+
+        expect(
+            (chip?.findAll('span') ?? []).map((part) => part.text()).join(' '),
+        ).toBe('Clicks link "black-friday"');
+    });
+});
+
 describe('AutomationRow keyboard', () => {
     beforeEach(() => visit.mockReset());
 
@@ -100,12 +138,12 @@ describe('AutomationRow keyboard', () => {
             },
         });
 
-    it('opens the automation when Enter is pressed on the row', async () => {
+    it('has a link to the automation for the keyboard', () => {
         const wrapper = mountWithProjects();
 
-        await wrapper.find('[role="button"]').trigger('keydown.enter');
-
-        expect(visit).toHaveBeenCalledWith('/automations/1/edit');
+        expect(wrapper.get('h2 a').attributes('href')).toBe(
+            '/automations/1/edit',
+        );
     });
 
     it('does not open the automation when Enter is pressed on a nested control', async () => {
@@ -117,8 +155,8 @@ describe('AutomationRow keyboard', () => {
     });
 
     it('shows a visible focus ring', () => {
-        const row = mountWithProjects().find('[role="button"]');
+        const row = mountWithProjects();
 
-        expect(row.classes()).toContain('focus-visible:ring-2');
+        expect(row.classes()).toContain('has-[a:focus-visible]:ring-2');
     });
 });

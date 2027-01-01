@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DocumentationPostmanController extends Controller
@@ -13,7 +14,7 @@ class DocumentationPostmanController extends Controller
 
         $collection = [
             'info' => [
-                '_postman_id' => (string) uuid_create(),
+                '_postman_id' => (string) Str::uuid(),
                 'name' => $appName.' API',
                 'description' => 'API collection for '.$appName.'. Set the api_token variable to your generated API token before making requests.',
                 'schema' => 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
@@ -61,13 +62,134 @@ class DocumentationPostmanController extends Controller
             $this->tagsFolder(),
             $this->topicsFolder(),
             $this->blocksFolder(),
-            $this->newslettersFolder(),
-            $this->sequencesFolder(),
+            $this->withLinkRequests($this->newslettersFolder(), 'Newsletter', 'api/v1/newsletters/:newsletterId', 'a newsletter', 'black-friday', 'https://example.com/blog'),
+            $this->withLinkRequests($this->sequencesFolder(), 'Sequence Step', 'api/v1/sequences/:sequenceId/steps/:sequenceStepId', 'a sequence step', 'pricing', 'https://example.com/pricing'),
             $this->projectsFolder(),
             $this->emailIdentitiesFolder(),
             $this->emailTemplatesFolder(),
             $this->emailLogsFolder(),
             $this->webhooksFolder(),
+            $this->visualAutomationsFolder(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function visualAutomationsFolder(): array
+    {
+        return [
+            'name' => 'Visual Automations',
+            'description' => 'Build workflow automations: 1 to 5 triggers, then actions, delays and yes or no conditions. The re-entry setting decides if a contact can enter again. A new automation is a draft. A live automation cannot be changed. Pause it with the status endpoint first.',
+            'item' => [
+                $this->buildRequest(
+                    'List Visual Automations',
+                    'GET',
+                    'api/v1/visual-automations',
+                    'Retrieve the visual automations of the client, newest first. Cursor-paginated (per_page up to 100, cursor for the next or previous page). Filter with ?status=draft or ?status=live. Each item has enrollments_count (all contacts that entered it) and active_enrollments_count (the contacts in it now).'
+                ),
+                $this->buildRequest(
+                    'Get Visual Automation',
+                    'GET',
+                    'api/v1/visual-automations/:visualAutomationId',
+                    'Retrieve one visual automation with its whole workflow graph.'
+                ),
+                $this->buildRequest(
+                    'Create Visual Automation',
+                    'POST',
+                    'api/v1/visual-automations',
+                    'Create a draft visual automation. The workflow gets the same checks as in the dashboard. A draft enrolls no contact.',
+                    [
+                        'name' => 'Welcome flow',
+                        'workflow' => $this->exampleVisualAutomationWorkflow(),
+                        'reentry' => 'after_exit',
+                        'reentry_wait_days' => 30,
+                        'project_ids' => [1],
+                    ]
+                ),
+                $this->buildRequest(
+                    'Update Visual Automation',
+                    'PATCH',
+                    'api/v1/visual-automations/:visualAutomationId',
+                    'Change the name, the workflow, the re-entry setting or the projects of a draft. A field that you do not send keeps its value. A sent workflow replaces the whole stored workflow, with its goals and exit conditions. A live automation returns 422. Only project_ids can change on a live automation.',
+                    [
+                        'name' => 'Welcome flow v2',
+                    ]
+                ),
+                $this->buildRequest(
+                    'Change Visual Automation Status',
+                    'PATCH',
+                    'api/v1/visual-automations/:visualAutomationId/status',
+                    'Set status to live to switch the automation on, or to draft to pause it. If the activation check fails, the response is 422 and errors.status lists the problems.',
+                    [
+                        'status' => 'live',
+                    ]
+                ),
+                $this->buildRequest(
+                    'Delete Visual Automation',
+                    'DELETE',
+                    'api/v1/visual-automations/:visualAutomationId',
+                    'Delete the automation. The contacts in it stop at their current step. If another automation starts this automation, the response is 422.'
+                ),
+                ...$this->visualAutomationEmailRequests(),
+                $this->buildRequest(
+                    'Start Visual Automation For A Contact',
+                    'POST',
+                    'api/v1/visual-automations/:visualAutomationId/trigger',
+                    'Start a live automation for one contact through its first API trigger. Send contact_id or a full email, not both. 201 when the contact enters now. 200 with enrolled false when the contact is in the automation or the re-entry setting does not let it enter again.',
+                    [
+                        'contact_id' => 1,
+                    ]
+                ),
+            ],
+        ];
+    }
+
+    /**
+     * The requests of the emails of the send_email steps.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function visualAutomationEmailRequests(): array
+    {
+        return [
+            $this->buildRequest(
+                'List Visual Automation Emails',
+                'GET',
+                'api/v1/visual-automations/:visualAutomationId/emails',
+                'Retrieve the email of each send_email step with its content, its sender and its numbers: sent, delivered, opened, clicked, bounced, unsubscribed and failed. Each number counts distinct contacts.'
+            ),
+            $this->buildRequest(
+                'Save Visual Automation Email',
+                'PUT',
+                'api/v1/visual-automations/:visualAutomationId/emails/:nodeId',
+                'Create or change the email of the send_email step nodeId. Send html_content or markdown_content, not both. Then put the returned id in the value of the step and save the workflow. A live automation returns 422.',
+                [
+                    'subject' => 'Welcome, {{ name }}',
+                    'markdown_content' => "Hello\n\n[Unsubscribe]({{ unsubscribe_url }})",
+                    'email_identity_id' => 1,
+                ]
+            ),
+        ];
+    }
+
+    /**
+     * @return array{nodes: list<array<string, mixed>>, edges: list<array<string, string>>}
+     */
+    private function exampleVisualAutomationWorkflow(): array
+    {
+        return [
+            'nodes' => [
+                ['id' => 'trigger-1', 'type' => 'trigger', 'position' => ['x' => 0, 'y' => 0], 'data' => ['trigger_type' => 'contact_added_to_list', 'value' => 1]],
+                ['id' => 'delay-1', 'type' => 'delay', 'position' => ['x' => 0, 'y' => 200], 'data' => ['duration' => 2, 'unit' => 'days']],
+                ['id' => 'action-1', 'type' => 'action', 'position' => ['x' => 0, 'y' => 400], 'data' => ['action_type' => 'add_tag', 'value' => 1]],
+            ],
+            'edges' => [
+                ['id' => 'edge-1', 'source' => 'trigger-1', 'target' => 'delay-1'],
+                ['id' => 'edge-2', 'source' => 'delay-1', 'target' => 'action-1'],
+            ],
+            'goals' => [['type' => 'has_tag', 'value' => 2]],
+            'exit_conditions' => [['type' => 'in_list', 'value' => 2]],
         ];
     }
 
@@ -320,7 +442,7 @@ class DocumentationPostmanController extends Controller
                     'List Contacts',
                     'GET',
                     'api/v1/contacts',
-                    'List all contacts for the authenticated client. Cursor-paginated. Supports filters: lists[], tags[], topics[], search, include_unsubscribed, per_page, cursor.'
+                    'List all contacts for the authenticated client. Cursor-paginated. Supports filters: lists[], tags[], topics[], email, search, include_unsubscribed, per_page, cursor.'
                 ),
                 $this->buildRequest(
                     'Get Contact',
@@ -534,12 +656,12 @@ class DocumentationPostmanController extends Controller
                     'Create Newsletter — Simple Draft',
                     'POST',
                     'api/v1/newsletters',
-                    'Minimal draft creation. Title defaults to "Untitled newsletter" when omitted.',
+                    'Minimal draft creation. Title defaults to "Untitled newsletter" when omitted. Send the body as markdown_content or as html_content, not both. The server converts Markdown to HTML with the default styles of the dashboard editor and stores the HTML.',
                     [
                         'title' => 'March Product Update',
                         'subject' => 'What\'s new in March',
                         'preview_text' => 'Three new things, two hot takes, one demo',
-                        'html_content' => '<h1>March Update</h1><p>Here is what is new...</p>',
+                        'markdown_content' => "# March Update\n\nHere is what is new...\n\n[Unsubscribe]({{ unsubscribe_url }})",
                         'status' => 'draft',
                     ]
                 ),
@@ -583,7 +705,7 @@ class DocumentationPostmanController extends Controller
                     'Create Newsletter — With A/B Test',
                     'POST',
                     'api/v1/newsletters',
-                    'When ab_test_enabled is true, you must include subject_b and html_content_b for variant B. The system stores both variants as separate Message rows (variant=a and variant=b) and the dispatcher splits the audience for the test phase.',
+                    'When ab_test_enabled is true, you must include subject_b and html_content_b (or markdown_content_b) for variant B. The system stores both variants as separate Message rows (variant=a and variant=b) and the dispatcher splits the audience for the test phase.',
                     [
                         'title' => 'Subject Line Test',
                         'status' => 'draft',
@@ -658,7 +780,7 @@ class DocumentationPostmanController extends Controller
                     'Update Newsletter',
                     'PATCH',
                     'api/v1/newsletters/:newsletterId',
-                    'Update a draft or scheduled newsletter. Queued, sent, ab_testing, or failed newsletters return 422 with status validation error. All fields are optional but at least one must be provided. To go live, supply enough data so the result has subject, html_content, and a verified email_identity_id (from this request or already on record). scheduled_at is rejected unless status is "live".',
+                    'Update a draft or scheduled newsletter. Queued, sent, ab_testing, or failed newsletters return 422 with status validation error. All fields are optional but at least one must be provided. To go live, supply enough data so the result has subject, html_content (or markdown_content), and a verified email_identity_id (from this request or already on record). scheduled_at is rejected unless status is "live".',
                     [
                         'title' => 'Updated March Product Update',
                         'subject' => 'Updated: What\'s new in March',
@@ -718,6 +840,41 @@ class DocumentationPostmanController extends Controller
                 ),
             ],
         ];
+    }
+
+    /**
+     * Add the link report requests of a newsletter or a sequence step to its folder.
+     *
+     * @param  array<string, mixed>  $folder
+     * @return array<string, mixed>
+     */
+    private function withLinkRequests(array $folder, string $resource, string $path, string $subject, string $exampleName, string $exampleUrl): array
+    {
+        $folder['item'] = [
+            ...$folder['item'],
+            $this->buildRequest(
+                "Get {$resource} Links",
+                'GET',
+                "{$path}/links",
+                "List the links of {$subject} with their clicks: link key, link name, URL, unique contacts, total clicks and click rate (unique contacts / delivered * 100, null when no mail is delivered). A named link (data-bm-link attribute) groups by its link name. Any other link groups by its URL without utm_* parameters and without the #fragment. Clicks can include link scanners, for example Microsoft Safe Links."
+            ),
+            $this->buildRequest(
+                "List {$resource} Link Contacts (named link)",
+                'GET',
+                "{$path}/links/contacts",
+                "List the contacts who clicked one link of {$subject}, cursor-paginated (per_page 1-200, default 50, cursor). The link parameter is required and must be a link key from the link list. A named link has the key name:<link name>.",
+                query: ['link' => "name:{$exampleName}", 'per_page' => '50'],
+            ),
+            $this->buildRequest(
+                "List {$resource} Link Contacts (URL link)",
+                'GET',
+                "{$path}/links/contacts",
+                "List the contacts who clicked an unnamed link of {$subject}. An unnamed link has the key url:<url>, with the URL from the link list.",
+                query: ['link' => "url:{$exampleUrl}"],
+            ),
+        ];
+
+        return $folder;
     }
 
     /**
@@ -803,9 +960,10 @@ class DocumentationPostmanController extends Controller
 
     /**
      * @param  array<string, mixed>|null  $body
+     * @param  array<string, string>  $query
      * @return array<string, mixed>
      */
-    private function buildRequest(string $name, string $method, string $path, string $description, ?array $body = null): array
+    private function buildRequest(string $name, string $method, string $path, string $description, ?array $body = null, array $query = []): array
     {
         $pathSegments = explode('/', $path);
         $variables = [];
@@ -849,6 +1007,11 @@ class DocumentationPostmanController extends Controller
 
         if (! empty($variables)) {
             $request['request']['url']['variable'] = $variables;
+        }
+
+        if ($query !== []) {
+            $request['request']['url']['raw'] .= '?'.collect($query)->map(fn (string $value, string $key): string => "{$key}={$value}")->implode('&');
+            $request['request']['url']['query'] = collect($query)->map(fn (string $value, string $key): array => ['key' => $key, 'value' => $value])->values()->all();
         }
 
         if ($body !== null && in_array($method, ['POST', 'PUT', 'PATCH'])) {

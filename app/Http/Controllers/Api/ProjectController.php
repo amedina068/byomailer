@@ -35,7 +35,8 @@ class ProjectController extends Controller
         $projects = Project::query()
             ->withCount(['newsletters', 'sequences', 'automations', 'visualAutomations'])
             ->latest('id')
-            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))))
+            ->withQueryString();
 
         return ProjectResource::collection($projects);
     }

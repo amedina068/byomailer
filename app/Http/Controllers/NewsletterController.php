@@ -16,6 +16,7 @@ use App\Http\Resources\EmailIdentityResource;
 use App\Http\Resources\EmailTemplateResource;
 use App\Http\Resources\MailListResource;
 use App\Http\Resources\NewsletterResource;
+use App\Http\Resources\NewsletterSummaryResource;
 use App\Http\Resources\SegmentResource;
 use App\Http\Resources\TagResource;
 use App\Http\Resources\TopicResource;
@@ -26,6 +27,8 @@ use App\Models\Project;
 use App\Models\Topic;
 use App\Services\ContactFilterService;
 use App\Services\FilterPreparationService;
+use App\Services\LinkClickReport;
+use App\Services\NewsletterListMetrics;
 use App\Services\NewsletterScheduleService;
 use App\Services\SesPermissionChecker;
 use Illuminate\Http\JsonResponse;
@@ -48,27 +51,23 @@ class NewsletterController extends Controller
         private NewsletterScheduleService $newsletterScheduleService,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request, NewsletterListMetrics $newsletterListMetrics): Response
     {
-        $newsletters = Newsletter::query()
-            ->with(['message.template', 'messageB.template', 'emailIdentity', 'segment', 'projects:projects.id'])
-            ->withMetricsCounts()
-            ->latest('id')
-            ->get();
-
         $checker = app(SesPermissionChecker::class);
 
         return Inertia::render('newsletters/Index', [
-            'newsletters' => NewsletterResource::collection($newsletters)->resolve($request),
+            'newsletters' => fn (): array => $this->newsletterSummaries($request),
+            'metrics' => Inertia::defer(fn (): array => $newsletterListMetrics->forClient($request->user()->client_id)),
             'newsletterStatuses' => NewsletterStatus::options(),
             'projects' => Project::query()->orderBy('name')->get(['id', 'name']),
             'missingPermissions' => $checker->getMissing($request->user(), SesPermissionChecker::NEWSLETTER_BULK),
         ]);
     }
 
-    public function show(Request $request, $newsletterId): Response
+    public function show(Request $request, $newsletterId, LinkClickReport $linkClickReport): Response
     {
         $statusFilter = (string) $request->query('status', 'all');
+        $linkFilter = LinkClickReport::isValidKey($request->query('link')) ? (string) $request->query('link') : null;
 
         $newsletter = Newsletter::query()
             ->with(['message.template', 'messageB.template', 'emailIdentity', 'segment'])
@@ -82,6 +81,10 @@ class NewsletterController extends Controller
             $recipientQuery->where('status', $statusFilter);
         }
 
+        if ($linkFilter !== null) {
+            $linkClickReport->filterContactMails($recipientQuery->getQuery(), $newsletter, $linkFilter);
+        }
+
         $recipients = $recipientQuery
             ->latest('id')
             ->paginate(15)
@@ -90,6 +93,8 @@ class NewsletterController extends Controller
                 return [
                     ...ContactResource::make($contactMail->contact)->resolve($request),
                     'contact_mail_status' => $contactMail->status,
+                    'link_clicks_count' => $contactMail->getAttribute('link_clicks_count'),
+                    'link_first_clicked_at' => $contactMail->getAttribute('link_first_clicked_at'),
                 ];
             });
 
@@ -111,6 +116,8 @@ class NewsletterController extends Controller
             'recipients' => $recipients,
             'recipientStatusFilter' => $statusFilter,
             'recipientStatusOptions' => $statusOptions,
+            'recipientLinkFilter' => $linkFilter,
+            'linkClicks' => Inertia::defer(fn (): array => $linkClickReport->summary($newsletter)),
         ]);
     }
 
@@ -123,7 +130,12 @@ class NewsletterController extends Controller
         return back();
     }
 
-    public function create(Request $request): RedirectResponse
+    public function create(): RedirectResponse
+    {
+        return to_route('newsletters.index');
+    }
+
+    public function store(Request $request): RedirectResponse
     {
         $newsletter = $request->user()->newsletters()->create([
             'title' => Newsletter::DEFAULT_TITLE,
@@ -252,6 +264,19 @@ class NewsletterController extends Controller
         }
 
         return to_route('newsletters.index');
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function newsletterSummaries(Request $request): array
+    {
+        $newsletters = Newsletter::query()
+            ->with(['message:id,client_id,messageable_type,messageable_id,subject', 'projects:projects.id'])
+            ->latest('id')
+            ->get(['id', 'client_id', 'title', 'status', 'scheduled_at', 'sent_at', 'ab_test_enabled']);
+
+        return NewsletterSummaryResource::collection($newsletters)->resolve($request);
     }
 
     private function renderWizard(Request $request, Newsletter $newsletter, string $step = 'content'): Response

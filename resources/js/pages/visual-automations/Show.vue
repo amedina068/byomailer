@@ -1,15 +1,12 @@
 <script setup lang="ts">
-import '@vue-flow/core/dist/style.css';
-import '@vue-flow/core/dist/theme-default.css';
-
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { Background } from '@vue-flow/background';
+import { PhPlus } from '@phosphor-icons/vue';
 import type { Edge, Node, NodeTypesObject } from '@vue-flow/core';
-import { VueFlow } from '@vue-flow/core';
 import { computed, provide, ref, watchEffect } from 'vue';
 
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
     Dialog,
     DialogContent,
@@ -18,11 +15,15 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import BuilderCanvas from '@/components/visual-automations/BuilderCanvas.vue';
 import {
     type AddStepContext,
     type BuilderContext,
     builderKey,
 } from '@/components/visual-automations/builderContext';
+import { emailNodeContext } from '@/components/visual-automations/emailNode';
+import { useGoalRules } from '@/components/visual-automations/goalRules';
+import GoalRulesPanel from '@/components/visual-automations/GoalRulesPanel.vue';
 import {
     calculatePlaceholders,
     layoutWorkflow,
@@ -35,14 +36,43 @@ import ConditionNode from '@/components/visual-automations/nodes/ConditionNode.v
 import DelayNode from '@/components/visual-automations/nodes/DelayNode.vue';
 import InsertStepNode from '@/components/visual-automations/nodes/InsertStepNode.vue';
 import TriggerNode from '@/components/visual-automations/nodes/TriggerNode.vue';
+import ReentryPanel from '@/components/visual-automations/ReentryPanel.vue';
 import type {
     ActionType,
-    ConditionBranchType,
+    AutomationEmail,
+    EmailIdentityOption,
+    ReentryMode,
     SelectOption,
     WorkflowNodeType,
 } from '@/components/visual-automations/types';
+import {
+    ADDABLE_STEPS,
+    type AddableStep,
+    buildDefaultWorkflow,
+    createNode,
+    newEdgeId,
+} from '@/components/visual-automations/workflowDefaults';
+import {
+    addTrigger,
+    appendNode,
+    deleteImpact,
+    describeDelete,
+    insertNodeOnEdge,
+    removeNode,
+    triggerCount,
+    type Workflow,
+} from '@/components/visual-automations/workflowGraph';
+import {
+    clientWorkflowErrors,
+    mapWorkflowErrors,
+    MAX_TRIGGERS,
+    repairConditionHandles,
+} from '@/components/visual-automations/workflowRules';
 import { useStatusToggle } from '@/composables/useStatusToggle';
+import { toast } from '@/composables/useToast';
+import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { trigger as apiTriggerRoute } from '@/routes/api/v1/visual-automations';
 import {
     index as indexRoute,
     store as storeRoute,
@@ -60,6 +90,8 @@ interface Automation {
     status: string;
     workflow: { nodes: WorkflowNode[]; edges: WorkflowEdge[] };
     enrollments_count: number;
+    reentry?: ReentryMode;
+    reentry_wait_days?: number | null;
 }
 
 const props = defineProps<{
@@ -69,7 +101,13 @@ const props = defineProps<{
     tags: SelectOption[];
     topics?: SelectOption[];
     sequences: SelectOption[];
+    automations?: SelectOption[];
+    webhookSecret?: string | null;
+    segments?: SelectOption[];
+    attributes?: string[];
     nodeStepCounts?: Record<string, number>;
+    emails?: Record<string, AutomationEmail>;
+    emailIdentities?: EmailIdentityOption[];
 }>();
 
 const nodeTypes: NodeTypesObject = {
@@ -81,124 +119,92 @@ const nodeTypes: NodeTypesObject = {
     'insert-step': InsertStepNode,
 };
 
-// --- helpers for default data ---
-
-const pickFirst = (options: SelectOption[]): number | null =>
-    options.length ? options[0].id : null;
-
-const defaultTriggerType = (): string => {
-    if (props.lists.length) return 'contact_added_to_list';
-    if (props.tags.length) return 'tag_added';
-    if (props.sequences.length) return 'added_to_sequence';
-    return 'contact_added_to_list';
-};
-
-const triggerValueFor = (type: string): number | null => {
-    switch (type) {
-        case 'contact_added_to_list':
-        case 'removed_from_list':
-            return pickFirst(props.lists);
-        case 'tag_added':
-        case 'removed_tag':
-            return pickFirst(props.tags);
-        case 'added_to_sequence':
-        case 'sequence_finished':
-            return pickFirst(props.sequences);
-        default:
-            return null;
-    }
-};
-
-const defaultActionType = (): ActionType => {
-    if (props.tags.length) return 'add_tag';
-    if (props.lists.length) return 'add_list';
-    if (props.sequences.length) return 'add_sequence';
-    return 'unsubscribe_contact';
-};
-
-const actionValueFor = (type: ActionType): number | null => {
-    switch (type) {
-        case 'add_tag':
-        case 'remove_tag':
-            return pickFirst(props.tags);
-        case 'add_list':
-        case 'remove_list':
-            return pickFirst(props.lists);
-        case 'add_sequence':
-            return pickFirst(props.sequences);
-        default:
-            return null;
-    }
-};
-
-const defaultConditionType = (): ConditionBranchType => {
-    if (props.tags.length) return 'has_tag';
-    if (props.lists.length) return 'in_list';
-    if (props.topics?.length) return 'subscribed_to_topic';
-    if (props.sequences.length) return 'in_sequence';
-    return 'has_tag';
-};
-
-const conditionValueFor = (type: ConditionBranchType): number | null => {
-    switch (type) {
-        case 'has_tag':
-        case 'not_has_tag':
-            return pickFirst(props.tags);
-        case 'in_list':
-        case 'not_in_list':
-            return pickFirst(props.lists);
-        case 'subscribed_to_topic':
-        case 'not_subscribed_to_topic':
-            return pickFirst(props.topics ?? []);
-        case 'in_sequence':
-        case 'not_in_sequence':
-            return pickFirst(props.sequences);
-        default:
-            return null;
-    }
-};
+const catalogs = () => ({
+    lists: props.lists,
+    tags: props.tags,
+    topics: props.topics ?? [],
+    sequences: props.sequences,
+    automations: props.automations ?? [],
+    segments: props.segments ?? [],
+});
 
 // --- workflow state ---
 
-const buildDefaultWorkflow = (): {
-    nodes: WorkflowNode[];
-    edges: WorkflowEdge[];
-} => {
-    const tType = defaultTriggerType();
-    const aType = defaultActionType();
-    return {
-        nodes: [
-            {
-                id: 'trigger-1',
-                type: 'trigger',
-                position: { x: 0, y: 0 },
-                data: {
-                    trigger_type: tType,
-                    value: triggerValueFor(tType),
-                },
-            },
-            {
-                id: 'action-1',
-                type: 'action',
-                position: { x: 0, y: 0 },
-                data: {
-                    action_type: aType,
-                    value: actionValueFor(aType),
-                },
-            },
-        ],
-        edges: [{ id: 'edge-1', source: 'trigger-1', target: 'action-1' }],
-    };
+const initial: Workflow = JSON.parse(
+    JSON.stringify(
+        props.automation?.workflow ?? buildDefaultWorkflow(catalogs()),
+    ),
+);
+// An older bug saved condition edges with no handle. The repair is an
+// unsaved change, so a save or a go-live stores it.
+const repaired = repairConditionHandles(initial);
+
+const workflowNodes = ref<WorkflowNode[]>(repaired.nodes);
+const goalRules = useGoalRules(props.automation?.workflow);
+const workflowEdges = ref<WorkflowEdge[]>(repaired.edges);
+
+const currentWorkflow = (): Workflow => ({
+    nodes: workflowNodes.value,
+    edges: workflowEdges.value,
+});
+
+const canvas = ref<InstanceType<typeof BuilderCanvas> | null>(null);
+
+const setWorkflow = (next: Workflow) => {
+    workflowNodes.value = next.nodes;
+    workflowEdges.value = next.edges;
+    canvas.value?.requestFit();
 };
 
-const initial = props.automation?.workflow ?? buildDefaultWorkflow();
+// --- validation errors on the nodes ---
 
-const workflowNodes = ref<WorkflowNode[]>(
-    JSON.parse(JSON.stringify(initial.nodes)),
+const nodeErrors = ref<Record<string, string[]>>({});
+const generalErrors = ref<string[]>([]);
+const stepsWithErrors = computed(() => Object.keys(nodeErrors.value).length);
+
+const showErrors = (
+    errors: Record<string, string | undefined>,
+    sent: Workflow,
+) => {
+    const mapped = mapWorkflowErrors(errors, sent);
+    goalRules.showErrors(errors);
+    nodeErrors.value = mapped.byNode;
+    generalErrors.value = mapped.general;
+
+    if (mapped.firstNodeId) {
+        canvas.value?.focusNode(mapped.firstNodeId);
+    }
+};
+
+// Returns false and shows the errors when the browser finds a problem.
+const passesBrowserCheck = (): boolean => {
+    const errors = {
+        ...clientWorkflowErrors(currentWorkflow()),
+        ...goalRules.browserErrors(),
+    };
+
+    if (!Object.keys(errors).length) {
+        return true;
+    }
+
+    showErrors(errors, currentWorkflow());
+
+    return false;
+};
+
+// --- status ---
+
+const automationStatus = ref(props.automation?.status ?? 'draft');
+
+const isEditable = computed(
+    () => props.mode === 'create' || automationStatus.value !== 'live',
 );
-const workflowEdges = ref<WorkflowEdge[]>(
-    JSON.parse(JSON.stringify(initial.edges)),
-);
+
+// A stopped automation with enrollments ran before, so it is paused.
+const statusLabel = computed(() => {
+    if (automationStatus.value === 'live') return 'Live';
+    return (props.automation?.enrollments_count ?? 0) > 0 ? 'Paused' : 'Draft';
+});
 
 // --- layout computation ---
 
@@ -208,7 +214,10 @@ const renderedEdges = ref<Edge[]>([]);
 watchEffect(() => {
     const positioned = layoutWorkflow(workflowNodes.value, workflowEdges.value);
 
-    const placeholders = calculatePlaceholders(positioned, workflowEdges.value);
+    // A read-only canvas has no add or insert buttons.
+    const placeholders = isEditable.value
+        ? calculatePlaceholders(positioned, workflowEdges.value)
+        : [];
 
     // Separate endpoint placeholders (open handles) from insert placeholders (on existing edges)
     const endpointPlaceholders = placeholders.filter((p) => !p.insertOnEdgeId);
@@ -220,7 +229,11 @@ watchEffect(() => {
         id: n.id,
         type: n.type,
         position: n.position,
-        data: { ...n.data, contactCount: counts[n.id] ?? 0 },
+        data: {
+            ...n.data,
+            contactCount: counts[n.id] ?? 0,
+            errors: nodeErrors.value[n.id],
+        },
         draggable: false,
     }));
 
@@ -273,113 +286,49 @@ watchEffect(() => {
 
 // --- node CRUD ---
 
-const generateId = (prefix: string): string =>
-    `${prefix}-${crypto.randomUUID().slice(0, 12)}`;
+const addNode = (
+    type: WorkflowNodeType,
+    context: AddStepContext,
+    data?: Record<string, unknown>,
+) => {
+    if (!isEditable.value) return;
 
-const createNode = (type: WorkflowNodeType): WorkflowNode => {
-    switch (type) {
-        case 'trigger': {
-            const t = defaultTriggerType();
-            return {
-                id: generateId('trigger'),
-                type: 'trigger',
-                position: { x: 0, y: 0 },
-                data: { trigger_type: t, value: triggerValueFor(t) },
-            };
-        }
-        case 'action': {
-            const a = defaultActionType();
-            return {
-                id: generateId('action'),
-                type: 'action',
-                position: { x: 0, y: 0 },
-                data: { action_type: a, value: actionValueFor(a) },
-            };
-        }
-        case 'delay':
-            return {
-                id: generateId('delay'),
-                type: 'delay',
-                position: { x: 0, y: 0 },
-                data: { duration: 1, unit: 'days' },
-            };
-        case 'condition':
-        default: {
-            const c = defaultConditionType();
-            return {
-                id: generateId('condition'),
-                type: 'condition',
-                position: { x: 0, y: 0 },
-                data: { condition_type: c, value: conditionValueFor(c) },
-            };
-        }
+    const node = createNode(type, catalogs(), undefined, data);
+    const next = context.insertOnEdgeId
+        ? insertNodeOnEdge(
+              currentWorkflow(),
+              context.insertOnEdgeId,
+              node,
+              newEdgeId,
+          )
+        : appendNode(
+              currentWorkflow(),
+              context.sourceId,
+              context.sourceHandle,
+              node,
+              newEdgeId,
+          );
+
+    if (next) {
+        setWorkflow(next);
     }
 };
 
-// --- status toggle ---
+// --- entry points: each trigger starts its own path ---
 
-const automationStatus = ref(props.automation?.status ?? 'draft');
+const entryPointCount = computed(() => triggerCount(currentWorkflow()));
 
-const isEditable = computed(
-    () => props.mode === 'create' || automationStatus.value !== 'live',
-);
-
-const hasConnection = (nodeId: string, handle: string | null): boolean =>
-    workflowEdges.value.some(
-        (e) => e.source === nodeId && (e.sourceHandle ?? null) === handle,
-    );
-
-const addNode = (type: WorkflowNodeType, context: AddStepContext) => {
+const addEntryPoint = () => {
     if (!isEditable.value) return;
 
-    // Insert between existing nodes (splice into an edge)
-    if (context.insertOnEdgeId) {
-        const edgeIndex = workflowEdges.value.findIndex(
-            (e) => e.id === context.insertOnEdgeId,
-        );
-        if (edgeIndex === -1) return;
+    const next = addTrigger(
+        currentWorkflow(),
+        createNode('trigger', catalogs()),
+    );
 
-        const existingEdge = workflowEdges.value[edgeIndex];
-        const node = createNode(type);
-
-        workflowNodes.value = [...workflowNodes.value, node];
-
-        // Replace old edge with: source→newNode, newNode→oldTarget
-        const newEdges = [...workflowEdges.value];
-        newEdges.splice(edgeIndex, 1);
-        newEdges.push(
-            {
-                id: generateId('edge'),
-                source: existingEdge.source,
-                target: node.id,
-                sourceHandle: existingEdge.sourceHandle,
-            },
-            {
-                id: generateId('edge'),
-                source: node.id,
-                target: existingEdge.target,
-            },
-        );
-        workflowEdges.value = newEdges;
-        return;
+    if (next) {
+        setWorkflow(next);
     }
-
-    if (hasConnection(context.sourceId, context.sourceHandle)) {
-        return;
-    }
-
-    const node = createNode(type);
-
-    workflowNodes.value = [...workflowNodes.value, node];
-    workflowEdges.value = [
-        ...workflowEdges.value,
-        {
-            id: generateId('edge'),
-            source: context.sourceId,
-            target: node.id,
-            sourceHandle: context.sourceHandle,
-        },
-    ];
 };
 
 const updateNodeData = (nodeId: string, updates: Record<string, unknown>) => {
@@ -388,66 +337,12 @@ const updateNodeData = (nodeId: string, updates: Record<string, unknown>) => {
         if (node.id !== nodeId) return node;
         return { ...node, data: { ...node.data, ...updates } };
     });
-};
 
-const removeNode = (nodeId: string) => {
-    const node = workflowNodes.value.find((n) => n.id === nodeId);
-    if (!node || node.type === 'trigger') return;
-
-    // Find incoming edge to this node
-    const incomingEdge = workflowEdges.value.find((e) => e.target === nodeId);
-
-    // Find outgoing edge from this node (only for non-condition single-output nodes)
-    const outgoingEdges = workflowEdges.value.filter(
-        (e) => e.source === nodeId,
-    );
-
-    // Remove the node
-    workflowNodes.value = workflowNodes.value.filter((n) => n.id !== nodeId);
-
-    // Remove all edges connected to this node
-    workflowEdges.value = workflowEdges.value.filter(
-        (e) => e.source !== nodeId && e.target !== nodeId,
-    );
-
-    // Reconnect: if the removed node had exactly one outgoing edge and one incoming edge,
-    // connect the parent to the child
-    if (incomingEdge && outgoingEdges.length === 1) {
-        workflowEdges.value = [
-            ...workflowEdges.value,
-            {
-                id: generateId('edge'),
-                source: incomingEdge.source,
-                target: outgoingEdges[0].target,
-                sourceHandle: incomingEdge.sourceHandle,
-            },
-        ];
-    }
-    // If condition node with multiple outputs, just disconnect the children (they become orphans and get removed)
-    if (node.type === 'condition' && outgoingEdges.length > 1) {
-        // Remove orphaned subtrees
-        const reachable = new Set<string>();
-        const trigger = workflowNodes.value.find((n) => n.type === 'trigger');
-        if (trigger) {
-            const queue = [trigger.id];
-            while (queue.length) {
-                const current = queue.shift()!;
-                if (reachable.has(current)) continue;
-                reachable.add(current);
-                for (const edge of workflowEdges.value) {
-                    if (edge.source === current) {
-                        queue.push(edge.target);
-                    }
-                }
-            }
-        }
-
-        workflowNodes.value = workflowNodes.value.filter((n) =>
-            reachable.has(n.id),
-        );
-        workflowEdges.value = workflowEdges.value.filter(
-            (e) => reachable.has(e.source) && reachable.has(e.target),
-        );
+    // A change of the step clears its old errors.
+    if (nodeErrors.value[nodeId]) {
+        const rest = { ...nodeErrors.value };
+        delete rest[nodeId];
+        nodeErrors.value = rest;
     }
 };
 
@@ -459,9 +354,25 @@ const confirmRemoveNode = (nodeId: string) => {
     confirmingDeleteNodeId.value = nodeId;
 };
 
+const deleteText = computed(() => {
+    const id = confirmingDeleteNodeId.value;
+    const impact = id
+        ? deleteImpact(currentWorkflow(), id, props.nodeStepCounts ?? {})
+        : null;
+    return impact ? describeDelete(impact) : null;
+});
+
+const deleteDialogOpen = computed({
+    get: () => confirmingDeleteNodeId.value !== null,
+    set: (open: boolean) => {
+        if (!open) confirmingDeleteNodeId.value = null;
+    },
+});
+
 const executeRemoveNode = () => {
-    if (confirmingDeleteNodeId.value) {
-        removeNode(confirmingDeleteNodeId.value);
+    const id = confirmingDeleteNodeId.value;
+    if (id) {
+        setWorkflow(removeNode(currentWorkflow(), id, newEdgeId));
         confirmingDeleteNodeId.value = null;
     }
 };
@@ -482,33 +393,11 @@ const closeAddStepModal = () => {
     isAddStepModalOpen.value = false;
 };
 
-const addNodeFromModal = (type: Exclude<WorkflowNodeType, 'trigger'>) => {
+const addNodeFromModal = (option: AddableStep) => {
     if (!pendingAddContext.value) return;
-    addNode(type, pendingAddContext.value);
+    addNode(option.type, pendingAddContext.value, option.data);
     closeAddStepModal();
 };
-
-const addableStepOptions: Array<{
-    type: Exclude<WorkflowNodeType, 'trigger'>;
-    title: string;
-    description: string;
-}> = [
-    {
-        type: 'action',
-        title: 'Action',
-        description: 'Add, remove, or unsubscribe contacts automatically.',
-    },
-    {
-        type: 'delay',
-        title: 'Delay',
-        description: 'Pause the workflow for minutes, hours, or days.',
-    },
-    {
-        type: 'condition',
-        title: 'Condition',
-        description: 'Split contacts based on tags, lists, or sequences.',
-    },
-];
 
 // --- provide builder context ---
 
@@ -525,9 +414,32 @@ provide<BuilderContext>(builderKey, {
     get sequences() {
         return props.sequences;
     },
+    get automations() {
+        return props.automations ?? [];
+    },
+    get webhookSecret() {
+        return props.webhookSecret ?? null;
+    },
+    get segments() {
+        return props.segments ?? [];
+    },
+    get attributes() {
+        return props.attributes ?? [];
+    },
+    get triggerCount() {
+        return entryPointCount.value;
+    },
+    // The server render has no window, so it shows the path only.
+    get apiTriggerUrl() {
+        if (!props.automation) return null;
+        const origin =
+            typeof window === 'undefined' ? '' : window.location.origin;
+        return `${origin}${apiTriggerRoute.url(props.automation.id)}`;
+    },
     get isEditable() {
         return isEditable.value;
     },
+    emailNodes: emailNodeContext(() => props),
     nodeContactsUrl: props.automation
         ? (nodeId: string) =>
               nodeContacts.index([props.automation!.id, nodeId]).url
@@ -539,29 +451,70 @@ provide<BuilderContext>(builderKey, {
 
 // --- form submission ---
 
-const workflowFormData = (): { nodes: object[]; edges: object[] } => ({
+const workflowFormData = (): Record<string, object[]> => ({
     nodes: workflowNodes.value,
     edges: workflowEdges.value,
+    ...goalRules.data(),
 });
 
 const form = useForm({
     name: props.automation?.name ?? '',
+    reentry: props.automation?.reentry ?? ('never' as ReentryMode),
+    reentry_wait_days: props.automation?.reentry_wait_days ?? null,
     workflow: workflowFormData(),
 });
 
-const editedState = (): string =>
-    JSON.stringify({ name: form.name, ...workflowFormData() });
-const savedState = ref(editedState());
+const settingsState = () => ({
+    name: form.name,
+    reentry: form.reentry,
+    reentry_wait_days: form.reentry_wait_days,
+});
 
-const saveWorkflow = (onSaved?: () => void, onFailed?: () => void) => {
+const editedState = (): string =>
+    JSON.stringify({ ...settingsState(), ...workflowFormData() });
+// The state as it came from the server, before the handle repair.
+const savedState = ref(
+    JSON.stringify({ ...settingsState(), ...initial, ...goalRules.data() }),
+);
+
+const isDirty = (): boolean =>
+    isEditable.value && editedState() !== savedState.value;
+
+const leaveGuard = useUnsavedChangesGuard(isDirty);
+
+const leaveDialogOpen = computed({
+    get: () => leaveGuard.pendingUrl.value !== null,
+    set: (open: boolean) => {
+        if (!open) leaveGuard.stay();
+    },
+});
+
+const onSaved = (message: string) => {
+    savedState.value = editedState();
+    nodeErrors.value = {};
+    generalErrors.value = [];
+    goalRules.showErrors({});
+    toast.success(message);
+};
+
+const saveWorkflow = (onSuccess?: () => void, onFailed?: () => void) => {
+    if (!passesBrowserCheck()) {
+        onFailed?.();
+        return;
+    }
+
+    const sent = currentWorkflow();
     form.workflow = workflowFormData();
     form.put(updateRoute(props.automation!.id).url, {
         preserveScroll: true,
         onSuccess: () => {
-            savedState.value = editedState();
-            onSaved?.();
+            onSaved('Automation saved.');
+            onSuccess?.();
         },
-        onError: () => onFailed?.(),
+        onError: (errors) => {
+            showErrors(errors, sent);
+            onFailed?.();
+        },
     });
 };
 
@@ -569,10 +522,11 @@ const statusToggle = useStatusToggle({
     url: () => statusRoute.update(props.automation!.id).url,
     isLive: () => automationStatus.value === 'live',
     unsavedChanges: {
-        isDirty: () => editedState() !== savedState.value,
+        isDirty,
         save: saveWorkflow,
     },
     onChanged: (status) => (automationStatus.value = status),
+    onErrors: (errors) => showErrors(errors, currentWorkflow()),
 });
 
 const breadcrumbs = computed(() => {
@@ -618,19 +572,17 @@ const hasAddSequenceWithDraft = computed(() =>
     }),
 );
 
-const draftSequenceFormError = computed(() =>
-    hasAddSequenceWithDraft.value
-        ? 'Automations can only add contacts to live sequences. Activate the referenced sequence(s) first.'
-        : null,
-);
-
 const submit = () => {
     form.workflow = workflowFormData();
 
     if (props.mode === 'edit' && props.automation) {
         saveWorkflow();
-    } else {
-        form.post(storeRoute().url);
+    } else if (passesBrowserCheck()) {
+        const sent = currentWorkflow();
+        form.post(storeRoute().url, {
+            onSuccess: () => onSaved('Automation created.'),
+            onError: (errors) => showErrors(errors, sent),
+        });
     }
 };
 </script>
@@ -639,10 +591,11 @@ const submit = () => {
     <AppLayout :breadcrumbs="breadcrumbs">
         <Head :title="pageTitle" />
 
+        <!-- The bottom margin keeps Save clear of the fixed Setup Guide button. -->
         <section
-            class="space-y-6 rounded-xl border border-sidebar-border/60 bg-card p-6 shadow-sm dark:border-sidebar-border"
+            class="mb-24 space-y-6 rounded-xl border border-sidebar-border/60 bg-card p-6 shadow-sm dark:border-sidebar-border"
         >
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h1 class="text-2xl font-semibold text-foreground">
                         {{
@@ -692,11 +645,11 @@ const submit = () => {
                         class="text-sm font-medium"
                         :class="
                             automationStatus === 'live'
-                                ? 'text-emerald-500'
+                                ? 'text-emerald-700'
                                 : 'text-muted-foreground'
                         "
                     >
-                        {{ automationStatus === 'live' ? 'Live' : 'Draft' }}
+                        {{ statusLabel }}
                     </span>
                 </div>
             </div>
@@ -717,46 +670,100 @@ const submit = () => {
                 <InputError :message="form.errors.name" />
             </div>
 
-            <div
-                class="h-[600px] rounded-xl border border-dashed border-border"
+            <ReentryPanel
+                v-model:reentry="form.reentry"
+                v-model:wait-days="form.reentry_wait_days"
+                :disabled="!isEditable"
+                :errors="form.errors"
+            />
+
+            <GoalRulesPanel
+                v-model:goals="goalRules.state.goals"
+                v-model:exit-conditions="goalRules.state.exit_conditions"
+                :catalogs="catalogs()"
+                :errors="goalRules.state.errors"
+                :disabled="!isEditable"
+            />
+
+            <p
+                v-if="!isEditable"
+                class="rounded-[var(--bm-radius)] border px-3 py-2 text-sm"
+                style="
+                    color: var(--bm-text-2);
+                    background-color: var(--bm-surface-2);
+                    border-color: var(--bm-border);
+                "
             >
-                <VueFlow
-                    :nodes="renderedNodes"
-                    :edges="renderedEdges"
-                    class="h-full w-full"
-                    fit-view-on-init
-                    :nodes-draggable="false"
-                    :nodes-connectable="false"
-                    :node-types="nodeTypes"
+                This automation is live, so you cannot edit it. Pause the
+                automation to edit it.
+            </p>
+
+            <div
+                v-if="isEditable"
+                class="flex flex-wrap items-center justify-between gap-3"
+            >
+                <p class="text-sm text-muted-foreground">
+                    Each trigger is an entry point with its own path.
+                    <span class="font-[family-name:var(--bm-font-mono)]">
+                        {{ entryPointCount }}/{{ MAX_TRIGGERS }}
+                    </span>
+                    entry points.
+                </p>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    :disabled="entryPointCount >= MAX_TRIGGERS"
+                    @click="addEntryPoint"
                 >
-                    <Background pattern-color="var(--border)" />
-                </VueFlow>
+                    <PhPlus :size="16" />
+                    Add entry point
+                </Button>
             </div>
 
-            <InputError
-                :message="
-                    form.errors.workflow ??
-                    form.errors['workflow.nodes'] ??
-                    form.errors['workflow.edges']
-                "
+            <BuilderCanvas
+                ref="canvas"
+                :nodes="renderedNodes"
+                :edges="renderedEdges"
+                :node-types="nodeTypes"
             />
 
-            <InputError
-                v-if="draftSequenceFormError"
-                :message="draftSequenceFormError"
-            />
+            <div
+                v-if="stepsWithErrors || generalErrors.length"
+                role="alert"
+                class="grid gap-1"
+            >
+                <InputError
+                    v-if="stepsWithErrors"
+                    :message="`${stepsWithErrors === 1 ? '1 step has an error' : `${stepsWithErrors} steps have errors`}. Correct the steps with a red border, then save again.`"
+                />
+                <InputError
+                    v-for="message in generalErrors"
+                    :key="message"
+                    :message="message"
+                />
+            </div>
+
+            <p
+                v-if="hasAddSequenceWithDraft"
+                class="text-sm text-(--bm-warning)"
+                role="status"
+            >
+                This automation adds contacts to a draft sequence. You can save
+                it, but activate the sequence before the automation goes live.
+            </p>
 
             <div class="flex items-center justify-between">
                 <Link
                     :href="indexRoute().url"
                     class="text-sm font-medium text-muted-foreground underline-offset-4 hover:underline"
                 >
-                    Cancel
+                    {{ isEditable ? 'Cancel' : 'Back' }}
                 </Link>
                 <Button
                     v-if="isEditable"
                     type="button"
-                    :disabled="form.processing || hasAddSequenceWithDraft"
+                    :disabled="form.processing"
                     @click="submit"
                 >
                     {{ form.processing ? 'Saving...' : 'Save automation' }}
@@ -777,11 +784,11 @@ const submit = () => {
                 </DialogHeader>
                 <div class="mt-4 grid gap-3">
                     <Button
-                        v-for="option in addableStepOptions"
-                        :key="option.type"
+                        v-for="option in ADDABLE_STEPS"
+                        :key="option.key"
                         variant="outline"
                         class="flex h-auto flex-col items-start gap-1 text-left"
-                        @click="addNodeFromModal(option.type)"
+                        @click="addNodeFromModal(option)"
                     >
                         <span class="text-sm font-semibold text-foreground">
                             {{ option.title }}
@@ -798,33 +805,21 @@ const submit = () => {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
-        <Dialog
-            :open="confirmingDeleteNodeId !== null"
-            @update:open="
-                (open: boolean) => !open && (confirmingDeleteNodeId = null)
-            "
-        >
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Delete step</DialogTitle>
-                    <DialogDescription>
-                        Are you sure you want to remove this step from the
-                        automation? This action cannot be undone.
-                    </DialogDescription>
-                </DialogHeader>
-                <DialogFooter class="gap-2">
-                    <Button
-                        variant="ghost"
-                        @click="confirmingDeleteNodeId = null"
-                    >
-                        Cancel
-                    </Button>
-                    <Button variant="destructive" @click="executeRemoveNode">
-                        Delete
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+        <ConfirmDialog
+            v-model:is-open="deleteDialogOpen"
+            :title="deleteText?.title"
+            :description="deleteText?.description"
+            confirm-label="Delete"
+            @confirm="executeRemoveNode"
+        />
+        <ConfirmDialog
+            v-model:is-open="leaveDialogOpen"
+            title="Leave without saving?"
+            description="This automation has changes that are not saved. If you leave this page, you lose the changes."
+            confirm-label="Leave"
+            cancel-label="Stay"
+            @confirm="leaveGuard.leave"
+        />
         <Dialog
             :open="statusToggle.confirming"
             @update:open="

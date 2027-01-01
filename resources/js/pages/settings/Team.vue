@@ -26,6 +26,8 @@ interface TeamMember {
     archived_at: string | null;
     created_at: string;
     is_current_user: boolean;
+    /** The owner of the instance. Another member cannot change the owner. */
+    is_owner: boolean;
 }
 
 interface RoleOption {
@@ -54,6 +56,23 @@ const invitationIsExpired = (value?: string | null) => {
 const memberIsPending = (member: TeamMember) =>
     Boolean(member.invite_expires_at);
 const memberIsArchived = (member: TeamMember) => Boolean(member.archived_at);
+
+/**
+ * The role that the admin picked in the role list of each member.
+ * A member with no entry shows the saved role.
+ */
+const pickedRoles = ref<Record<number, User['role']>>({});
+
+const pickedRole = (member: TeamMember): User['role'] =>
+    pickedRoles.value[member.id] ?? member.role;
+
+const pickRole = (member: TeamMember, event: Event) => {
+    pickedRoles.value[member.id] = (event.target as HTMLSelectElement)
+        .value as User['role'];
+};
+
+const roleIsUnchanged = (member: TeamMember) =>
+    pickedRole(member) === member.role;
 
 const memberToArchive = ref<TeamMember | null>(null);
 const archiving = ref(false);
@@ -92,7 +111,7 @@ const breadcrumbs = [
 </script>
 
 <template>
-    <AppLayout :breadcrumbs="breadcrumbs">
+    <AppLayout :breadcrumbs="breadcrumbs" title="Team settings">
         <Head title="Team settings" />
 
         <SettingsLayout>
@@ -276,6 +295,7 @@ const breadcrumbs = [
                                         v-if="
                                             canManageTeam &&
                                             !member.is_current_user &&
+                                            !member.is_owner &&
                                             !memberIsPending(member) &&
                                             !memberIsArchived(member)
                                         "
@@ -291,8 +311,9 @@ const breadcrumbs = [
                                             name="role"
                                             :aria-label="`Role of ${member.name}`"
                                             class="rounded-lg border border-border bg-background px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-70"
-                                            :default-value="member.role"
+                                            :value="pickedRole(member)"
                                             :disabled="processing"
+                                            @change="pickRole(member, $event)"
                                         >
                                             <option
                                                 v-for="role in availableRoles"
@@ -306,7 +327,10 @@ const breadcrumbs = [
                                             type="submit"
                                             variant="secondary"
                                             size="sm"
-                                            :disabled="processing"
+                                            :disabled="
+                                                processing ||
+                                                roleIsUnchanged(member)
+                                            "
                                         >
                                             Update
                                         </Button>
@@ -317,6 +341,7 @@ const breadcrumbs = [
                                         v-if="
                                             canManageTeam &&
                                             !member.is_current_user &&
+                                            !member.is_owner &&
                                             !memberIsArchived(member)
                                         "
                                         class="flex flex-col items-start gap-2"

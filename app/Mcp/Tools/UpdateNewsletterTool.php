@@ -6,12 +6,14 @@ use App\Actions\UpdateNewsletterContent;
 use App\Enums\NewsletterStatus;
 use App\Mcp\Concerns\BuildsNewsletterFilters;
 use App\Mcp\Concerns\ConfirmsLiveEdits;
+use App\Mcp\Concerns\DescribesMarkdownContent;
 use App\Mcp\Concerns\HandlesContentVariables;
 use App\Models\Newsletter;
 use App\Models\User;
 use App\Rules\SafeHtml;
 use App\Rules\SafeTemplatedHtml;
 use App\Support\ContentVariables;
+use App\Support\EmailMarkdown;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
@@ -21,11 +23,12 @@ use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 
-#[Description('Update a draft or scheduled newsletter for the authenticated account. A scheduled newsletter is live: it sends to real contacts at its scheduled time, so the tool refuses the change until you ask the user to confirm and call it again with confirm_live set to true. A newsletter that is sending or already sent is locked and this tool returns an error. The status never changes here: use schedule-newsletter to schedule or unschedule. Pass content_variables to replace the default value of each {{ variable }}. Only the fields you pass are changed; omitted fields keep their current values. Use view-newsletter-filters-tool to build the filters array and calculate-newsletter-contacts-tool to preview the audience size first. Returns the newsletter id and status.')]
+#[Description('Update a draft or scheduled newsletter for the authenticated account. A scheduled newsletter is live: it sends to real contacts at its scheduled time, so the tool refuses the change until you ask the user to confirm and call it again with confirm_live set to true. A newsletter that is sending or already sent is locked and this tool returns an error. The status never changes here: use schedule-newsletter to schedule or unschedule. Write a new body as markdown_content (preferred: the server converts it to styled HTML) or as html_content. Pass content_variables to replace the default value of each {{ variable }}. Only the fields you pass are changed; omitted fields keep their current values. Use view-newsletter-filters-tool to build the filters array and calculate-newsletter-contacts-tool to preview the audience size first. Returns the newsletter id and status.')]
 class UpdateNewsletterTool extends Tool
 {
     use BuildsNewsletterFilters;
     use ConfirmsLiveEdits;
+    use DescribesMarkdownContent;
     use HandlesContentVariables;
 
     public function handle(Request $request, UpdateNewsletterContent $updateNewsletterContent): Response|ResponseFactory
@@ -33,12 +36,13 @@ class UpdateNewsletterTool extends Tool
         /** @var User $user */
         $user = $request->user();
 
-        $validated = $request->validate([
+        $validated = EmailMarkdown::resolve($request->validate([
             'newsletter_id' => ['required', 'integer'],
             'title' => ['sometimes', 'nullable', 'string', 'max:255'],
             'subject' => ['sometimes', 'nullable', 'string', 'max:255'],
             'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml],
             'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml],
+            'markdown_content' => EmailMarkdown::rules('markdown_content'),
             'email_identity_id' => [
                 'sometimes', 'nullable', 'integer',
                 Rule::exists('email_identities', 'id')->where('client_id', $user->client_id),
@@ -50,7 +54,7 @@ class UpdateNewsletterTool extends Tool
             ...ContentVariables::rules(),
             ...$this->filterValidationRules(),
             ...$this->confirmLiveValidationRules(),
-        ]);
+        ]));
 
         $newsletter = Newsletter::query()->find($validated['newsletter_id']);
 
@@ -98,7 +102,8 @@ class UpdateNewsletterTool extends Tool
             'title' => $schema->string()->description('Internal title for the newsletter.'),
             'subject' => $schema->string()->description('Email subject line. Supports {{ variable }} template tags.'),
             'preview_text' => $schema->string()->description('Inbox preview / preheader text.'),
-            'html_content' => $schema->string()->description('HTML body of the email. Plain-text is derived automatically.'),
+            'html_content' => $schema->string()->description('HTML body of the email. Plain-text is derived automatically. Send html_content or markdown_content, not both.'),
+            'markdown_content' => $this->markdownContentSchema($schema),
             'email_identity_id' => $schema->integer()->description('Verified sender identity id to send from. Required before the draft can be scheduled or test-mailed.'),
             'email_template_id' => $schema->integer()->description('Optional email template id to wrap the content.'),
             ...$this->filtersSchema($schema),

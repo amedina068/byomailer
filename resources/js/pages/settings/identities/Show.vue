@@ -47,6 +47,7 @@ interface Identity {
     reply_to_name?: string | null;
     custom_tracking_domain?: string | null;
     custom_tracking_domain_verified_at?: string | null;
+    custom_tracking_cname_target?: string | null;
     custom_tracking_a_record_ip?: string | null;
     custom_link_domain?: string | null;
     custom_link_domain_verified_at?: string | null;
@@ -110,7 +111,7 @@ const refreshStatus = async (): Promise<void> => {
 </script>
 
 <template>
-    <AppLayout :breadcrumbs="breadcrumbItems">
+    <AppLayout :breadcrumbs="breadcrumbItems" :title="identity.email">
         <Head :title="identity.email" />
 
         <SettingsLayout>
@@ -161,6 +162,7 @@ const refreshStatus = async (): Promise<void> => {
 
                     <IdentityCustomTrackingSection
                         v-if="
+                            identity.custom_tracking_cname_target ||
                             identity.custom_tracking_a_record_ip ||
                             identity.custom_tracking_domain
                         "
@@ -170,6 +172,9 @@ const refreshStatus = async (): Promise<void> => {
                         "
                         :custom-tracking-domain-verified-at="
                             identity.custom_tracking_domain_verified_at
+                        "
+                        :custom-tracking-cname-target="
+                            identity.custom_tracking_cname_target
                         "
                         :custom-tracking-a-record-ip="
                             identity.custom_tracking_a_record_ip

@@ -20,7 +20,7 @@ class SequenceContactController extends Controller
     {
         $sequence = Sequence::query()
             ->with(['steps'])
-            ->withCount('contacts')
+            ->withPivotContactsCount()
             ->findOrFail($sequenceId);
 
         $filter = $this->resolveFilter((string) $request->query('filter'));

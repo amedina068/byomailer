@@ -265,4 +265,13 @@ class User extends Authenticatable implements HasMedia
     {
         return $this->hasMany(EmailTemplate::class);
     }
+
+    /**
+     * True when the value is not the current email. The profile form then needs
+     * the current password. The rate limit of the form uses the same rule.
+     */
+    public function isNewEmail(mixed $email): bool
+    {
+        return $email !== $this->email;
+    }
 }

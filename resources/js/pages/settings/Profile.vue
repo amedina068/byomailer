@@ -37,6 +37,8 @@ const breadcrumbItems: BreadcrumbItem[] = [
 
 const page = usePage();
 const user = page.props.auth.user;
+const email = ref<string>(user.email);
+const emailChanged = computed(() => email.value !== page.props.auth.user.email);
 const selectedTimezone = ref<string>(page.props.auth.timezone ?? 'UTC');
 
 const selectedSunsetDays = ref<string>(
@@ -98,12 +100,36 @@ const sunsetDayOptions = computed(() => {
                             type="email"
                             class="mt-1 block w-full"
                             name="email"
-                            :default-value="user.email"
+                            v-model="email"
                             required
                             autocomplete="username"
                             placeholder="Email address"
                         />
                         <InputError class="mt-2" :message="errors.email" />
+                    </div>
+
+                    <div v-if="emailChanged" class="grid gap-2">
+                        <Label for="current_password">Current password</Label>
+                        <Input
+                            id="current_password"
+                            type="password"
+                            class="mt-1 block w-full"
+                            name="current_password"
+                            required
+                            autocomplete="current-password"
+                            aria-describedby="current_password_help"
+                        />
+                        <p
+                            id="current_password_help"
+                            class="text-sm text-muted-foreground"
+                        >
+                            A new email address needs your current password. We
+                            tell the old address about the change.
+                        </p>
+                        <InputError
+                            class="mt-2"
+                            :message="errors.current_password"
+                        />
                     </div>
 
                     <div v-if="mustVerifyEmail && !user.email_verified_at">
@@ -120,7 +146,7 @@ const sunsetDayOptions = computed(() => {
 
                         <div
                             v-if="status === 'verification-link-sent'"
-                            class="mt-2 text-sm font-medium text-green-600"
+                            class="mt-2 text-sm font-medium text-green-700"
                         >
                             A new verification link has been sent to your email
                             address.

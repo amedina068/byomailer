@@ -190,167 +190,77 @@ return [
     | Queue Worker Configuration
     |--------------------------------------------------------------------------
     |
-    | Here you may define the queue worker settings used by your application
-    | in all environments. These supervisors and settings handle all your
-    | queued jobs and will be provisioned by Horizon during deployment.
+    | Each supervisor and each worker is one PHP process of approximately
+    | 50 MB. For this reason, the queues share two supervisors:
+    |
+    | - `sending` has only the newsletters. The chunks that wait for the SES
+    |   send rate stay in the queue until the send is complete. Thus a queue
+    |   after `newsletter` gets no worker during a send, and a full queue
+    |   before it stops the send.
+    | - `background` has all the other queues.
+    |
+    | With `balance` => false, the workers of a supervisor read its queues in
+    | the order of the list. Horizon starts one worker for each job that
+    | waits, up to `maxProcesses`. An idle queue has no worker of its own.
+    |
+    | The queues with short jobs come first in `background`. An import can fill
+    | `default` for many minutes, so `default` is after the SES events, the
+    | automations and the sequences. `webhooks` is last, because a slow
+    | endpoint can hold a worker for 10 seconds.
+    |
+    | `timeout` is the longest timeout of the queues in the supervisor. A job
+    | of a faster queue sets its own `$timeout`. Keep each value below
+    | `retry_after` in config/queue.php.
+    |
+    | A new queue must be in one of these lists, and in the queue list of the
+    | Docker image (deploy/docker/s6-rc.d/byomailer-queue/run). If it is not,
+    | a test fails.
     |
     */
 
     'defaults' => [
-        'default' => [
-            'connection' => 'redis',
-            'queue' => ['default'],
-            'balance' => 'auto',
-            'autoScalingStrategy' => 'time',
-            'maxProcesses' => 3,
-            'maxTime' => 0,
-            'maxJobs' => 0,
-            'memory' => 128,
-            'tries' => 3,
-            'timeout' => 120,
-            'nice' => 0,
-        ],
-        'newsletter' => [
+        'sending' => [
             'connection' => 'redis',
             'queue' => ['newsletter'],
-            'balance' => 'auto',
-            'autoScalingStrategy' => 'time',
-            'maxProcesses' => 3,
-            'maxTime' => 0,
+            'balance' => false,
+            'minProcesses' => 1,
+            'maxProcesses' => max(1, (int) (env('HORIZON_SENDING_MAX_PROCESSES') ?: 2)),
+            'balanceMaxShift' => 1,
+            'balanceCooldown' => 10,
+            'maxTime' => 3600,
             'maxJobs' => 0,
             'memory' => 128,
             'tries' => 3,
             'timeout' => 300,
+            'sleep' => 1,
             'nice' => 0,
         ],
-        'sequences' => [
+        'background' => [
             'connection' => 'redis',
-            'queue' => ['sequences'],
-            'balance' => 'auto',
-            'autoScalingStrategy' => 'time',
-            'maxProcesses' => 2,
-            'maxTime' => 0,
+            'queue' => ['ses-events', 'automations', 'sequences', 'tracking-domains', 'default', 'webhooks'],
+            'balance' => false,
+            'minProcesses' => min(2, max(1, (int) (env('HORIZON_BACKGROUND_MAX_PROCESSES') ?: 4))),
+            'maxProcesses' => max(1, (int) (env('HORIZON_BACKGROUND_MAX_PROCESSES') ?: 4)),
+            'balanceMaxShift' => 1,
+            'balanceCooldown' => 10,
+            'maxTime' => 3600,
             'maxJobs' => 0,
             'memory' => 128,
             'tries' => 3,
             'timeout' => 120,
-            'nice' => 0,
-        ],
-        'automations' => [
-            'connection' => 'redis',
-            'queue' => ['automations'],
-            'balance' => 'auto',
-            'autoScalingStrategy' => 'time',
-            'maxProcesses' => 2,
-            'maxTime' => 0,
-            'maxJobs' => 0,
-            'memory' => 128,
-            'tries' => 3,
-            'timeout' => 60,
-            'nice' => 0,
-        ],
-        'ses-events' => [
-            'connection' => 'redis',
-            'queue' => ['ses-events'],
-            'balance' => 'auto',
-            'autoScalingStrategy' => 'time',
-            'maxProcesses' => 3,
-            'maxTime' => 0,
-            'maxJobs' => 0,
-            'memory' => 128,
-            'tries' => 3,
-            'timeout' => 60,
-            'nice' => 0,
-        ],
-        'tracking-domains' => [
-            'connection' => 'redis',
-            'queue' => ['tracking-domains'],
-            'balance' => 'auto',
-            'autoScalingStrategy' => 'time',
-            'maxProcesses' => 2,
-            'maxTime' => 0,
-            'maxJobs' => 0,
-            'memory' => 128,
-            'tries' => 1,
-            'timeout' => 90,
-            'nice' => 0,
-        ],
-        'webhooks' => [
-            'connection' => 'redis',
-            'queue' => ['webhooks'],
-            'balance' => 'auto',
-            'autoScalingStrategy' => 'time',
-            'maxProcesses' => 3,
-            'maxTime' => 0,
-            'maxJobs' => 0,
-            'memory' => 128,
-            'tries' => 5,
-            'timeout' => 30,
             'nice' => 0,
         ],
     ],
 
     'environments' => [
         'production' => [
-            'default' => [
-                'maxProcesses' => 2,
-                'balanceMaxShift' => 1,
-                'balanceCooldown' => 3,
-            ],
-            'newsletter' => [
-                'maxProcesses' => 2,
-                'balanceMaxShift' => 1,
-                'balanceCooldown' => 3,
-            ],
-            'sequences' => [
-                'maxProcesses' => 2,
-                'balanceMaxShift' => 1,
-                'balanceCooldown' => 3,
-            ],
-            'automations' => [
-                'maxProcesses' => 2,
-                'balanceMaxShift' => 1,
-                'balanceCooldown' => 3,
-            ],
-            'ses-events' => [
-                'maxProcesses' => 4,
-                'balanceMaxShift' => 2,
-                'balanceCooldown' => 3,
-            ],
-            'tracking-domains' => [
-                'maxProcesses' => 1,
-                'balanceMaxShift' => 1,
-                'balanceCooldown' => 3,
-            ],
-            'webhooks' => [
-                'maxProcesses' => 3,
-                'balanceMaxShift' => 1,
-                'balanceCooldown' => 3,
-            ],
+            'sending' => [],
+            'background' => [],
         ],
 
         'local' => [
-            'default' => [
-                'maxProcesses' => 2,
-            ],
-            'newsletter' => [
-                'maxProcesses' => 3,
-            ],
-            'sequences' => [
-                'maxProcesses' => 2,
-            ],
-            'automations' => [
-                'maxProcesses' => 2,
-            ],
-            'ses-events' => [
-                'maxProcesses' => 2,
-            ],
-            'tracking-domains' => [
-                'maxProcesses' => 1,
-            ],
-            'webhooks' => [
-                'maxProcesses' => 2,
-            ],
+            'sending' => [],
+            'background' => [],
         ],
     ],
 

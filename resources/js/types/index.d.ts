@@ -35,6 +35,10 @@ export interface OnboardingChecklistStep {
     label: string;
     completed: boolean;
     href: string;
+    /** A `post` step makes a record. The server answers 403 to a Viewer. */
+    method: 'get' | 'post';
+    /** The page of the step answers 403 to an Editor or a Viewer. */
+    adminOnly: boolean;
 }
 
 export interface OnboardingChecklist {

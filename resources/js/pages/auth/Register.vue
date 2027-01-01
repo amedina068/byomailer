@@ -50,7 +50,6 @@ onMounted(() => {
                             type="text"
                             required
                             autofocus
-                            :tabindex="1"
                             autocomplete="name"
                             name="name"
                             placeholder="Full name"
@@ -64,7 +63,6 @@ onMounted(() => {
                             id="email"
                             type="email"
                             required
-                            :tabindex="2"
                             autocomplete="email"
                             name="email"
                             placeholder="email@example.com"
@@ -78,7 +76,6 @@ onMounted(() => {
                             id="password"
                             type="password"
                             required
-                            :tabindex="3"
                             autocomplete="new-password"
                             name="password"
                             placeholder="Password"
@@ -89,7 +86,6 @@ onMounted(() => {
                     <Button
                         type="submit"
                         class="mt-2 w-full"
-                        tabindex="4"
                         :disabled="processing"
                         data-test="register-user-button"
                     >
@@ -103,7 +99,6 @@ onMounted(() => {
                     <TextLink
                         :href="login()"
                         class="underline underline-offset-4"
-                        :tabindex="5"
                         >Log in</TextLink
                     >
                 </div>

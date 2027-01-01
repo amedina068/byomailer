@@ -196,6 +196,7 @@ class DashboardTest extends TestCase
             ->for($contact)
             ->unsubscribed()
             ->create();
+        $contact->forceFill(['unsubscribed_at' => now(), 'unsubscribed_by_contact' => true])->save();
 
         // 1 click this week
         $sentMail = ContactMail::factory()
@@ -223,12 +224,14 @@ class DashboardTest extends TestCase
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Dashboard')
-            ->has('weeklyStats')
-            ->where('weeklyStats.sent', 5)
-            ->where('weeklyStats.delivered', 1)
-            ->where('weeklyStats.bounced', 1)
-            ->where('weeklyStats.unsubscribed', 1)
-            ->where('weeklyStats.clicked', 1)
+            ->missing('stats')
+            ->loadDeferredProps('stats', fn (Assert $page) => $page
+                ->where('stats.weeklyStats.sent', 5)
+                ->where('stats.weeklyStats.delivered', 1)
+                ->where('stats.weeklyStats.bounced', 1)
+                ->where('stats.weeklyStats.unsubscribed', 1)
+                ->where('stats.weeklyStats.clicked', 1)
+            )
         );
 
         Carbon::setTestNow();
@@ -333,8 +336,11 @@ class DashboardTest extends TestCase
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Dashboard')
-            ->where('monthlySesCost.emails_sent', 5)
-            ->where('monthlySesCost.estimated_cost', 0)
+            ->missing('stats')
+            ->loadDeferredProps('stats', fn (Assert $page) => $page
+                ->where('stats.monthlySesCost.emails_sent', 5)
+                ->where('stats.monthlySesCost.estimated_cost', 0)
+            )
         );
 
         Carbon::setTestNow();
@@ -360,8 +366,11 @@ class DashboardTest extends TestCase
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Dashboard')
-            ->where('monthlySesCost.emails_sent', 50)
-            ->where('monthlySesCost.estimated_cost', 0.01)
+            ->missing('stats')
+            ->loadDeferredProps('stats', fn (Assert $page) => $page
+                ->where('stats.monthlySesCost.emails_sent', 50)
+                ->where('stats.monthlySesCost.estimated_cost', 0.01)
+            )
         );
 
         Carbon::setTestNow();
@@ -376,8 +385,11 @@ class DashboardTest extends TestCase
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Dashboard')
-            ->where('monthlySesCost.emails_sent', 0)
-            ->where('monthlySesCost.estimated_cost', 0)
+            ->missing('stats')
+            ->loadDeferredProps('stats', fn (Assert $page) => $page
+                ->where('stats.monthlySesCost.emails_sent', 0)
+                ->where('stats.monthlySesCost.estimated_cost', 0)
+            )
         );
     }
 
@@ -390,11 +402,83 @@ class DashboardTest extends TestCase
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Dashboard')
-            ->where('weeklyStats.sent', 0)
-            ->where('weeklyStats.delivered', 0)
-            ->where('weeklyStats.bounced', 0)
-            ->where('weeklyStats.unsubscribed', 0)
-            ->where('weeklyStats.clicked', 0)
+            ->missing('stats')
+            ->loadDeferredProps('stats', fn (Assert $page) => $page
+                ->where('stats.weeklyStats.sent', 0)
+                ->where('stats.weeklyStats.delivered', 0)
+                ->where('stats.weeklyStats.bounced', 0)
+                ->where('stats.weeklyStats.unsubscribed', 0)
+                ->where('stats.weeklyStats.clicked', 0)
+            )
         );
+    }
+
+    public function test_the_owner_of_a_new_instance_sees_the_ses_setup_state(): void
+    {
+        config(['services.sqs_ses_events.queue_url' => null, 'services.sqs_ses_events.queue_arn' => null]);
+        $owner = User::factory()->create(['is_owner' => true]);
+        $this->actingAs($owner);
+
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->component('Dashboard')
+            ->where('hasCredentials', false)
+            ->where('sesSetup.sandbox', null)
+            ->where('sesSetup.eventsConfigured', false)
+            ->where('sesSetup.canConfigureEvents', true)
+        );
+    }
+
+    public function test_the_ses_setup_state_reports_the_sandbox_and_the_event_queue(): void
+    {
+        $this->configureEventQueue();
+        $owner = User::factory()->create(['is_owner' => true]);
+        EmailCredential::factory()->for($owner)->create(['type' => 'ses', 'production_access_enabled' => false]);
+        $this->actingAs($owner);
+
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('sesSetup.sandbox', true)
+            ->where('sesSetup.eventsConfigured', true)
+        );
+    }
+
+    public function test_the_event_queue_needs_both_the_url_and_the_arn(): void
+    {
+        $this->configureEventQueue();
+        config(['services.sqs_ses_events.queue_arn' => null]);
+        $this->actingAs(User::factory()->create(['is_owner' => true]));
+
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('sesSetup.eventsConfigured', false)
+        );
+    }
+
+    public function test_the_ses_setup_state_reports_production_access(): void
+    {
+        $user = User::factory()->create();
+        EmailCredential::factory()->for($user)->production()->create(['type' => 'ses']);
+        $this->actingAs($user);
+
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('sesSetup.sandbox', false)
+        );
+    }
+
+    public function test_a_user_who_is_not_the_owner_cannot_configure_the_event_queue(): void
+    {
+        config(['services.sqs_ses_events.queue_url' => null, 'services.sqs_ses_events.queue_arn' => null]);
+        $this->actingAs(User::factory()->create(['is_owner' => false]));
+
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('sesSetup.eventsConfigured', false)
+            ->where('sesSetup.canConfigureEvents', false)
+        );
+    }
+
+    private function configureEventQueue(): void
+    {
+        config([
+            'services.sqs_ses_events.queue_url' => 'https://sqs.us-east-1.amazonaws.com/111111111111/byomailer-ses-events',
+            'services.sqs_ses_events.queue_arn' => 'arn:aws:sqs:us-east-1:111111111111:byomailer-ses-events',
+        ]);
     }
 }

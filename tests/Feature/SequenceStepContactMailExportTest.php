@@ -77,7 +77,7 @@ class SequenceStepContactMailExportTest extends TestCase
             'html_content' => '<p>Welcome {{ name }}</p>{{ block.footer }}<p>{{ unsubscribe_url }}</p>',
         ]);
         $contact = Contact::factory()->for($user)->create(['name' => 'Ada']);
-        $mail = ContactMail::factory()->for($contact)->forSequenceStep($step)->create([
+        ContactMail::factory()->for($contact)->forSequenceStep($step)->create([
             'subject' => null,
             'message_id' => null,
             'template_data' => ['name' => 'Ada'],
@@ -91,7 +91,7 @@ class SequenceStepContactMailExportTest extends TestCase
         $this->assertSame('Hello Ada', $rows[1][4]);
         $this->assertStringContainsString('Welcome Ada', $rows[1][17]);
         $this->assertStringContainsString('Sent by Acme', $rows[1][17]);
-        $this->assertStringContainsString('/unsubscribe/'.$mail->uuid, $rows[1][17]);
+        $this->assertStringContainsString('/unsubscribe/[hidden]', $rows[1][17]);
         $this->assertStringNotContainsString('{{', $rows[1][17]);
         $this->assertStringNotContainsString('<p>', $rows[1][17]);
     }

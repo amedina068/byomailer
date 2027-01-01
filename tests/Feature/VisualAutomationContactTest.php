@@ -8,6 +8,7 @@ use App\Models\VisualAutomation;
 use App\Models\VisualAutomationContactStep;
 use App\Models\VisualAutomationEnrollment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -73,6 +74,77 @@ class VisualAutomationContactTest extends TestCase
                 ->where('contacts.data.0.id', $contact->id)
                 ->has('stats');
         });
+    }
+
+    public function test_contacts_index_shows_the_enrollment_status_of_each_row(): void
+    {
+        $user = User::factory()->create();
+        $automation = $this->createAutomationWithWorkflow($user);
+        $otherAutomation = $this->createAutomationWithWorkflow($user);
+
+        $active = Contact::factory()->for($user)->create(['name' => 'Ana']);
+        VisualAutomationEnrollment::factory()->for($automation)->create([
+            'contact_id' => $active->id,
+            'status' => 'active',
+        ]);
+        // The status in another automation does not show on this page.
+        VisualAutomationEnrollment::factory()->for($otherAutomation)->create([
+            'contact_id' => $active->id,
+            'status' => 'completed',
+        ]);
+
+        // An unsubscribed contact can complete the workflow. The column shows
+        // the enrollment, not the subscription.
+        $completed = Contact::factory()->for($user)->create([
+            'name' => 'Bea',
+            'unsubscribed_at' => now(),
+        ]);
+        VisualAutomationEnrollment::factory()->for($automation)->create([
+            'contact_id' => $completed->id,
+            'status' => 'completed',
+        ]);
+
+        $response = $this->actingAs($user)->get(route('visual-automations.contacts.index', $automation));
+
+        $response->assertInertia(fn (Assert $page) => $page
+            ->has('contacts.data', 2)
+            ->where('contacts.data.0.id', $active->id)
+            ->where('contacts.data.0.enrollment_status', 'active')
+            ->where('contacts.data.1.id', $completed->id)
+            ->where('contacts.data.1.enrollment_status', 'completed'));
+    }
+
+    public function test_contacts_index_reads_the_enrollment_status_with_a_fixed_number_of_queries(): void
+    {
+        $user = User::factory()->create();
+        $automation = $this->createAutomationWithWorkflow($user);
+
+        $enroll = function () use ($user, $automation): void {
+            VisualAutomationEnrollment::factory()->for($automation)->create([
+                'contact_id' => Contact::factory()->for($user)->create()->id,
+                'status' => 'active',
+            ]);
+        };
+
+        $queriesFor = function () use ($user, $automation): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->actingAs($user)->get(route('visual-automations.contacts.index', $automation))->assertOk();
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+
+        $enroll();
+        // The first request also fills the caches of the layout.
+        $queriesFor();
+        $oneRow = $queriesFor();
+
+        $enroll();
+        $enroll();
+        $enroll();
+
+        $this->assertSame($oneRow, $queriesFor());
     }
 
     public function test_contacts_index_filters_by_active(): void

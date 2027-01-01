@@ -1,6 +1,7 @@
-import { defineConfig } from 'vitest/config';
-import vue from '@vitejs/plugin-vue';
 import { fileURLToPath } from 'node:url';
+
+import vue from '@vitejs/plugin-vue';
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
     plugins: [vue()],
@@ -13,5 +14,6 @@ export default defineConfig({
         environment: 'happy-dom',
         globals: true,
         include: ['resources/js/**/*.{test,spec}.ts'],
+        setupFiles: ['./resources/js/vitest.setup.ts'],
     },
 });

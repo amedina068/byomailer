@@ -187,7 +187,13 @@ const goToPage = (url: string | null): void => {
                     </label>
                 </div>
 
-                <div v-if="users.data.length > 0" class="overflow-x-auto">
+                <div
+                    v-if="users.data.length > 0"
+                    class="overflow-x-auto"
+                    role="region"
+                    aria-label="Users"
+                    tabindex="0"
+                >
                     <table class="min-w-full text-sm">
                         <thead
                             class="border-b text-left text-[10px] font-semibold tracking-widest uppercase"

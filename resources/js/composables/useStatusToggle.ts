@@ -17,6 +17,8 @@ interface StatusToggleOptions {
         save: (onSaved: () => void, onFailed: () => void) => void;
     };
     onChanged?: (status: Status) => void;
+    /** Gets all errors of a blocked status change, for example to mark fields. */
+    onErrors?: (errors: Record<string, string>) => void;
 }
 
 /**
@@ -49,6 +51,7 @@ export function useStatusToggle(options: StatusToggleOptions) {
                     if (errors.status) {
                         toast.error(errors.status);
                     }
+                    options.onErrors?.(errors);
                 },
                 onFinish: finish,
             },

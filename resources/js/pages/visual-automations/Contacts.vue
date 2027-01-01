@@ -4,9 +4,13 @@ import { computed } from 'vue';
 
 import PaginatedContactsTable from '@/components/contacts/PaginatedContactsTable.vue';
 import type {
+    ContactRow,
     FilterOption,
     PaginatedContacts,
 } from '@/components/contacts/PaginatedContactsTable.vue';
+import EmailStepReport, {
+    type EmailStepRow,
+} from '@/components/visual-automations/EmailStepReport.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
     index as automationsIndex,
@@ -25,13 +29,31 @@ interface StatTotals {
     contacts: number;
     completed: number;
     active: number;
+    converted: number;
+    exited: number;
 }
+
+type EnrollmentRow = ContactRow & { enrollment_status?: string | null };
+
+// The Status column shows the enrollment in this automation, not the
+// subscription of the contact.
+const enrollmentLabel = (row: EnrollmentRow): string =>
+    row.enrollment_status === 'completed' ? 'Completed' : 'Active';
+
+const enrollmentBadge = (row: EnrollmentRow) =>
+    row.enrollment_status === 'completed'
+        ? {
+              backgroundColor: 'var(--bm-success-dim)',
+              color: 'var(--bm-success)',
+          }
+        : { backgroundColor: 'var(--bm-info-dim)', color: 'var(--bm-info)' };
 
 const props = defineProps<{
     automation: Automation;
     contacts: PaginatedContacts;
     filter: string;
     stats: StatTotals;
+    emails?: EmailStepRow[];
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -60,7 +82,18 @@ const filterOptions: FilterOption[] = [
     {
         key: 'completed',
         label: 'Completed',
-        description: 'Contacts who finished all steps.',
+        description:
+            'Contacts who left the automation: at the end, at a goal or at an exit condition.',
+    },
+    {
+        key: 'converted',
+        label: 'Converted',
+        description: 'Contacts who met a goal.',
+    },
+    {
+        key: 'exited',
+        label: 'Exited',
+        description: 'Contacts who met an exit condition.',
     },
 ];
 
@@ -92,9 +125,23 @@ const statCards = computed(() => [
     {
         key: 'completed',
         label: 'Completed',
-        description: 'Finished all steps',
+        description: 'Left the automation',
         value: props.stats.completed,
         href: filterLink('completed'),
+    },
+    {
+        key: 'converted',
+        label: 'Converted',
+        description: 'Met a goal',
+        value: props.stats.converted,
+        href: filterLink('converted'),
+    },
+    {
+        key: 'exited',
+        label: 'Exited',
+        description: 'Met an exit condition',
+        value: props.stats.exited,
+        href: filterLink('exited'),
     },
 ]);
 </script>
@@ -109,8 +156,32 @@ const statCards = computed(() => [
             :filter-options="filterOptions"
             :stat-cards="statCards"
             :filter-link="filterLink"
-            show-status
         >
+            <template #extra-headers>
+                <th
+                    class="px-4 py-2.5 text-left text-[10px] font-semibold tracking-widest uppercase"
+                    style="color: var(--bm-text-3)"
+                >
+                    Status
+                </th>
+            </template>
+            <template #extra-columns="{ contact }">
+                <td class="px-4 py-3">
+                    <span
+                        class="inline-flex items-center gap-1.5 rounded-[var(--bm-radius-sm)] px-2 py-0.5 font-[family-name:var(--bm-font-mono)] text-[10px] font-medium"
+                        :style="enrollmentBadge(contact as EnrollmentRow)"
+                    >
+                        <span
+                            class="size-1.5 rounded-full"
+                            style="background-color: currentColor"
+                        ></span>
+                        {{ enrollmentLabel(contact as EnrollmentRow) }}
+                    </span>
+                </td>
+            </template>
+            <template #after-stats>
+                <EmailStepReport :steps="emails ?? []" />
+            </template>
             <template #header>
                 <div>
                     <p class="text-sm text-muted-foreground">

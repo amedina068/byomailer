@@ -6,8 +6,11 @@ use App\Enums\UserRole;
 use App\Http\Middleware\EnforceAccessLevel;
 use App\Http\Middleware\EnforceReadAccess;
 use App\Mcp\Servers\ByoMailerServer;
+use App\Mcp\Tools\CreateEmailIdentityTool;
 use App\Mcp\Tools\CreateTagTool;
 use App\Mcp\Tools\ListNewslettersTool;
+use App\Mcp\Tools\UpdateEmailIdentityReplyToTool;
+use App\Models\EmailIdentity;
 use App\Models\User;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -172,6 +175,64 @@ class AccessLevelTest extends TestCase
         $this->assertContains('list-newsletters-tool', $readOnly);
         $this->assertNotContains('create-tag-tool', $readOnly);
         $this->assertContains('create-tag-tool', $readWrite);
+    }
+
+    /**
+     * The tools that create or change a sending identity. The web settings of
+     * the identities are admin-only, so these tools are admin-only too.
+     *
+     * @var list<string>
+     */
+    private const ADMIN_ONLY_MCP_TOOLS = [
+        'create-email-identity-tool',
+        'refresh-email-identity-status-tool',
+        'update-email-identity-tracking-tool',
+        'update-email-identity-reply-to-tool',
+        'update-email-identity-link-domain-tool',
+        'check-email-identity-link-domain-tool',
+    ];
+
+    public function test_mcp_hides_the_identity_write_tools_from_an_editor(): void
+    {
+        $editor = $this->member(UserRole::Editor);
+
+        $tools = $this->mcpToolNames($editor->createToken('editor')->plainTextToken);
+
+        $this->assertContains('create-tag-tool', $tools);
+        $this->assertContains('list-email-identities-tool', $tools);
+        $this->assertContains('email-identity-details-tool', $tools);
+
+        foreach (self::ADMIN_ONLY_MCP_TOOLS as $tool) {
+            $this->assertNotContains($tool, $tools);
+        }
+    }
+
+    public function test_mcp_shows_the_identity_write_tools_to_an_admin(): void
+    {
+        $tools = $this->mcpToolNames(User::factory()->create()->createToken('admin')->plainTextToken);
+
+        foreach (self::ADMIN_ONLY_MCP_TOOLS as $tool) {
+            $this->assertContains($tool, $tools);
+        }
+    }
+
+    public function test_mcp_refuses_the_identity_write_tools_to_an_editor(): void
+    {
+        $editor = $this->member(UserRole::Editor);
+        $identity = EmailIdentity::factory()->for($editor)->create(['client_id' => $editor->client_id]);
+
+        ByoMailerServer::actingAs($editor)
+            ->tool(CreateEmailIdentityTool::class, ['email' => 'evil@example.org'])
+            ->assertHasErrors();
+        ByoMailerServer::actingAs($editor)
+            ->tool(UpdateEmailIdentityReplyToTool::class, [
+                'email_identity_id' => $identity->id,
+                'reply_to_email' => 'evil@example.org',
+            ])
+            ->assertHasErrors();
+
+        $this->assertNull(EmailIdentity::withoutGlobalScopes()->find($identity->id)->reply_to_email);
+        $this->assertSame(1, EmailIdentity::withoutGlobalScopes()->where('client_id', $editor->client_id)->count());
     }
 
     public function test_mcp_shows_no_tools_to_a_token_without_the_read_ability(): void

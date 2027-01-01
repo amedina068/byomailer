@@ -8,6 +8,7 @@ use App\Http\Requests\Concerns\ValidatesProjectIds;
 use App\Rules\NotInPast;
 use App\Rules\SafeHtml;
 use App\Rules\SafeTemplatedHtml;
+use App\Support\EmailMarkdown;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -31,7 +32,11 @@ class StoreNewsletterRequest extends FormRequest
             'title' => ['sometimes', 'nullable', 'string', 'max:255'],
             'subject' => ['required_if:status,live', 'nullable', 'string', 'max:255'],
             'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml],
-            'html_content' => ['required_if:status,live', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml],
+            'html_content' => [
+                Rule::requiredIf(fn (): bool => $this->input('status') === 'live' && $this->isNotFilled('markdown_content')),
+                'nullable', 'string', 'max:524288', new SafeTemplatedHtml,
+            ],
+            'markdown_content' => EmailMarkdown::rules('markdown_content'),
             'status' => ['sometimes', 'string', 'in:draft,live'],
             'scheduled_at' => ['required_if:status,live', 'prohibited_unless:status,live', 'nullable', 'date', new NotInPast],
             'email_identity_id' => [
@@ -52,7 +57,11 @@ class StoreNewsletterRequest extends FormRequest
             'ab_test_enabled' => ['sometimes', 'boolean'],
             'subject_b' => ['required_if:ab_test_enabled,true', 'nullable', 'string', 'max:255'],
             'preview_text_b' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml],
-            'html_content_b' => ['required_if:ab_test_enabled,true', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml],
+            'html_content_b' => [
+                Rule::requiredIf(fn (): bool => $this->boolean('ab_test_enabled') && $this->isNotFilled('markdown_content_b')),
+                'nullable', 'string', 'max:524288', new SafeTemplatedHtml,
+            ],
+            'markdown_content_b' => EmailMarkdown::rules('markdown_content_b'),
             'content_variables' => ['sometimes', 'nullable', 'array'],
             'content_variables.*' => ['nullable', 'string', 'max:255'],
             'filters' => ['sometimes', 'array', 'max:20'],

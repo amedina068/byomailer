@@ -59,7 +59,7 @@ const isPageLink = (link: PaginationLink): boolean =>
                     variant="outline"
                     size="sm"
                     :class="{
-                        'bg-primary text-primary-foreground hover:bg-primary/90':
+                        'bg-primary text-primary-foreground hover:bg-(--bm-accent-hover)':
                             link.active,
                     }"
                     :disabled="!link.url"

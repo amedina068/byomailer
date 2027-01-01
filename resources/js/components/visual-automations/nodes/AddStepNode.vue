@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { PhPlus } from '@phosphor-icons/vue';
 import type { NodeProps } from '@vue-flow/core';
 import { Handle, Position } from '@vue-flow/core';
-import { Plus } from 'lucide-vue-next';
 import { inject } from 'vue';
 
 import { builderKey } from '../builderContext';
@@ -31,7 +31,11 @@ const handleClick = () => {
 </script>
 
 <template>
-    <div v-if="builder.isEditable" class="flex flex-col items-center gap-1">
+    <!-- The same width as a step node, so the button is centered under it. -->
+    <div
+        v-if="builder.isEditable"
+        class="flex w-[280px] flex-col items-center gap-1"
+    >
         <Handle
             type="target"
             :position="Position.Top"
@@ -44,11 +48,13 @@ const handleClick = () => {
 
         <button
             type="button"
-            aria-label="Add step"
-            class="nodrag flex h-9 w-9 items-center justify-center rounded-full border-2 border-dashed border-border bg-card text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+            :aria-label="
+                data.label ? `Add step to the ${data.label} branch` : 'Add step'
+            "
+            class="nodrag flex h-9 w-9 items-center justify-center rounded-full border-2 border-dashed border-border bg-card text-muted-foreground transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             @click="handleClick"
         >
-            <Plus class="h-4 w-4" />
+            <PhPlus :size="16" />
         </button>
     </div>
 </template>

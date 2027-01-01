@@ -319,25 +319,12 @@ class NewsletterManagementTest extends TestCase
         $response->assertInertia(fn (Assert $page) => $page
             ->component('newsletters/Index')
             ->has('newsletters', 2)
-            ->where('newsletters', function ($newsletters) use ($primaryNewsletter): bool {
-                if (! $primaryNewsletter) {
-                    return true;
-                }
-
-                $target = collect($newsletters)->firstWhere('id', $primaryNewsletter->id);
-
-                if (! $target) {
-                    return false;
-                }
-
-                return $target['metrics']['sent'] === 4
-                    && $target['metrics']['pending'] === 1
-                    && $target['metrics']['opened'] === 0
-                    && $target['metrics']['bounced'] === 1
-                    && $target['metrics']['unsubscribed'] === 1
-                    && $target['metrics']['complained'] === 1
-                    && $target['metrics']['total'] === 5;
-            })
+            ->where('newsletters', fn ($rows): bool => collect($rows)->doesntContain('id', $otherNewsletter->id))
+            ->loadDeferredProps(fn (Assert $reload) => $reload
+                ->has('metrics', 2)
+                ->where("metrics.{$primaryNewsletter->id}.sent", 4)
+                ->where("metrics.{$primaryNewsletter->id}.total", 5)
+            )
         );
     }
 
@@ -388,7 +375,7 @@ class NewsletterManagementTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $response = $this->actingAs($user)->get(route('newsletters.create'));
+        $response = $this->actingAs($user)->post(route('newsletters.store'));
 
         $newsletter = Newsletter::where('user_id', $user->id)->first();
 

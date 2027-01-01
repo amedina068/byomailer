@@ -61,7 +61,11 @@ const confirmRegenerate = ref(false);
 const confirmDelete = ref(false);
 
 function regenerate(): void {
-    router.post(WebhookSecretController.url(props.endpoint.id), {}, { preserveScroll: true });
+    router.post(
+        WebhookSecretController.url(props.endpoint.id),
+        {},
+        { preserveScroll: true },
+    );
     confirmRegenerate.value = false;
 }
 
@@ -78,12 +82,20 @@ function destroy(): void {
 
         <SettingsLayout>
             <div class="flex flex-col space-y-6">
-                <Heading variant="small" :title="endpoint.url" description="Webhook endpoint details and delivery log." />
+                <Heading
+                    variant="small"
+                    :title="endpoint.url"
+                    description="Webhook endpoint details and delivery log."
+                />
 
-                <WebhookSecretBanner :secret="newSecret" title="New signing secret">
+                <WebhookSecretBanner
+                    :secret="newSecret"
+                    title="New signing secret"
+                >
                     <template #description>
                         Update your receiver with this secret — it signs the
-                        <code class="font-mono">X-Byomailer-Signature</code> header. You won't see it again.
+                        <code class="font-mono">X-Byomailer-Signature</code>
+                        header. You won't see it again.
                     </template>
                 </WebhookSecretBanner>
 
@@ -91,12 +103,26 @@ function destroy(): void {
                     <div class="flex gap-2">
                         <dt style="color: var(--bm-text-4)">Events:</dt>
                         <dd class="flex flex-wrap gap-1">
-                            <code v-for="event in endpoint.events" :key="event" class="font-mono text-xs">{{ event }}</code>
+                            <code
+                                v-for="event in endpoint.events"
+                                :key="event"
+                                class="font-mono text-xs"
+                                >{{ event }}</code
+                            >
                         </dd>
                     </div>
                     <div class="flex gap-2">
                         <dt style="color: var(--bm-text-4)">Status:</dt>
-                        <dd>{{ endpoint.active ? 'Active' : endpoint.disabled_reason === disabledReasons.AutoFailures ? `Paused (${endpoint.consecutive_failures} failures)` : 'Inactive' }}</dd>
+                        <dd>
+                            {{
+                                endpoint.active
+                                    ? 'Active'
+                                    : endpoint.disabled_reason ===
+                                        disabledReasons.AutoFailures
+                                      ? `Paused (${endpoint.consecutive_failures} failures)`
+                                      : 'Inactive'
+                            }}
+                        </dd>
                     </div>
                 </dl>
 
@@ -106,19 +132,40 @@ function destroy(): void {
                         :options="{ preserveScroll: true }"
                         v-slot="{ processing, recentlySuccessful }"
                     >
-                        <Button type="submit" variant="outline" :disabled="processing" :aria-busy="processing" aria-label="Send a test delivery">
+                        <Button
+                            type="submit"
+                            variant="outline"
+                            :disabled="processing"
+                            :aria-busy="processing"
+                        >
                             {{ processing ? 'Sending…' : 'Send test delivery' }}
                         </Button>
-                        <span v-if="recentlySuccessful" class="ml-3 text-xs" style="color: var(--bm-success)">Test delivery queued — see the log below.</span>
+                        <span
+                            v-if="recentlySuccessful"
+                            class="ml-3 text-xs"
+                            style="color: var(--bm-success)"
+                            >Test delivery queued — see the log below.</span
+                        >
                     </Form>
 
-                    <Button variant="outline" @click="confirmRegenerate = true">Regenerate secret</Button>
-                    <Button variant="ghost" class="text-destructive" @click="confirmDelete = true">Delete endpoint</Button>
+                    <Button variant="outline" @click="confirmRegenerate = true"
+                        >Regenerate secret</Button
+                    >
+                    <Button
+                        variant="ghost"
+                        class="text-destructive"
+                        @click="confirmDelete = true"
+                        >Delete endpoint</Button
+                    >
                 </div>
             </div>
 
             <div class="flex flex-col space-y-4">
-                <Heading variant="small" title="Recent deliveries" description="The 50 most recent delivery attempts." />
+                <Heading
+                    variant="small"
+                    title="Recent deliveries"
+                    description="The 50 most recent delivery attempts."
+                />
 
                 <Deferred :data="'deliveries'">
                     <template #fallback>
@@ -135,25 +182,78 @@ function destroy(): void {
                     <div
                         v-if="!deliveries || deliveries.length === 0"
                         class="rounded p-6 text-center text-sm"
-                        style="border: 1px dashed var(--bm-border); color: var(--bm-text-4)"
+                        style="
+                            border: 1px dashed var(--bm-border);
+                            color: var(--bm-text-4);
+                        "
                     >
-                        No deliveries yet. Use “Send test delivery” to send a sample payload.
+                        No deliveries yet. Use “Send test delivery” to send a
+                        sample payload.
                     </div>
 
-                    <div v-else class="overflow-x-auto rounded" style="border: 1px solid var(--bm-border)">
+                    <div
+                        v-else
+                        class="overflow-x-auto rounded"
+                        style="border: 1px solid var(--bm-border)"
+                    >
                         <table class="w-full border-collapse">
                             <thead>
-                                <tr style="border-bottom: 1px solid var(--bm-border)">
-                                    <th scope="col" class="px-4 py-2 text-left text-[10px] uppercase tracking-wider" style="color: var(--bm-text-4)">Event</th>
-                                    <th scope="col" class="px-4 py-2 text-left text-[10px] uppercase tracking-wider" style="color: var(--bm-text-4)">Status</th>
-                                    <th scope="col" class="px-4 py-2 text-left text-[10px] uppercase tracking-wider" style="color: var(--bm-text-4)">Code</th>
-                                    <th scope="col" class="px-4 py-2 text-left text-[10px] uppercase tracking-wider" style="color: var(--bm-text-4)">Attempts</th>
-                                    <th scope="col" class="px-4 py-2 text-left text-[10px] uppercase tracking-wider" style="color: var(--bm-text-4)">When</th>
-                                    <th scope="col" class="px-4 py-2 text-left text-[10px] uppercase tracking-wider" style="color: var(--bm-text-4)">Details</th>
+                                <tr
+                                    style="
+                                        border-bottom: 1px solid
+                                            var(--bm-border);
+                                    "
+                                >
+                                    <th
+                                        scope="col"
+                                        class="px-4 py-2 text-left text-[10px] tracking-wider uppercase"
+                                        style="color: var(--bm-text-4)"
+                                    >
+                                        Event
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="px-4 py-2 text-left text-[10px] tracking-wider uppercase"
+                                        style="color: var(--bm-text-4)"
+                                    >
+                                        Status
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="px-4 py-2 text-left text-[10px] tracking-wider uppercase"
+                                        style="color: var(--bm-text-4)"
+                                    >
+                                        Code
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="px-4 py-2 text-left text-[10px] tracking-wider uppercase"
+                                        style="color: var(--bm-text-4)"
+                                    >
+                                        Attempts
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="px-4 py-2 text-left text-[10px] tracking-wider uppercase"
+                                        style="color: var(--bm-text-4)"
+                                    >
+                                        When
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="px-4 py-2 text-left text-[10px] tracking-wider uppercase"
+                                        style="color: var(--bm-text-4)"
+                                    >
+                                        Details
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <WebhookDeliveryRow v-for="delivery in deliveries" :key="delivery.uuid" :delivery="delivery" />
+                                <WebhookDeliveryRow
+                                    v-for="delivery in deliveries"
+                                    :key="delivery.uuid"
+                                    :delivery="delivery"
+                                />
                             </tbody>
                         </table>
                     </div>

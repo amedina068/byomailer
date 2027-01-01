@@ -1,9 +1,16 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import type { Editor } from '@tiptap/core';
 import { PhPalette } from '@phosphor-icons/vue';
-import { isValidHexColor, normalizeHexColor } from '@/components/tiptap/typography';
-import { loadRecentColors, pushRecentColor } from '@/components/tiptap/recentColors';
+import type { Editor } from '@tiptap/core';
+import { computed, ref } from 'vue';
+
+import {
+    loadRecentColors,
+    pushRecentColor,
+} from '@/components/tiptap/recentColors';
+import {
+    isValidHexColor,
+    normalizeHexColor,
+} from '@/components/tiptap/typography';
 import { useToolbarMenu } from '@/components/tiptap/useToolbarMenu';
 
 const props = defineProps<{
@@ -18,10 +25,15 @@ const textValue = ref<string>('');
 const errorMessage = ref<string>('');
 
 const currentColor = computed<string | null>(
-    () => (props.editor.getAttributes('textStyle').color as string | null) ?? null,
+    () =>
+        (props.editor.getAttributes('textStyle').color as string | null) ??
+        null,
 );
 
-const apply = (hex: string, options: { close?: boolean } = { close: true }): void => {
+const apply = (
+    hex: string,
+    options: { close?: boolean } = { close: true },
+): void => {
     const normalized = normalizeHexColor(hex);
     if (!normalized) {
         errorMessage.value = 'Invalid hex (use #RRGGBB).';
@@ -95,13 +107,15 @@ const reset = (): void => {
 
             <p
                 v-if="errorMessage"
-                class="mt-2 font-mono text-[11px] text-red-600 dark:text-red-400"
+                class="mt-2 font-mono text-[11px] text-red-700 dark:text-red-400"
             >
                 {{ errorMessage }}
             </p>
 
             <div v-if="recents.length" class="mt-3">
-                <p class="mb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                <p
+                    class="mb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase"
+                >
                     Recent
                 </p>
                 <div class="flex gap-1.5">
