@@ -1,0 +1,1 @@
+- Every page shows dates in one format, for example "Dec 17, 2026", in the time zone of the account, so the dashboard chart, Contacts and Admin users give the same day for the same record. The schedule step says "Times are in UTC", and the unsubscribe metric is "Unsubscribed" on every page.

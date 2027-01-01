@@ -22,6 +22,12 @@ class SesBulkEmailService
     use AppliesUtmParameters;
     use ReplacesBlockVariables;
 
+    /**
+     * SES renders a bulk template the same for each contact, so it would show
+     * a conditional section to every contact.
+     */
+    private const SECTION_REFUSAL = 'SES bulk email cannot send a conditional section. The message must send one email for each contact.';
+
     public function __construct(
         private SesClientManager $clients,
         private SesTenantService $tenantService,
@@ -36,16 +42,21 @@ class SesBulkEmailService
             throw new RuntimeException('Newsletter does not have a message to render.');
         }
 
+        if ($message->hasConditionalSections()) {
+            throw new RuntimeException(self::SECTION_REFUSAL);
+        }
+
         $templateName = 'newsletter-'.$newsletter->id.'-'.Str::uuid();
         $client = $user->client;
+        $liquid = $message->usesLiquid();
 
         // Blocks must be expanded before the template reaches SES. SES resolves
         // `{{ }}` as handlebars against the per-recipient data, and block names
         // are never in that data, so an unexpanded `{{ block.footer }}` renders
         // as nothing — silently dropping the footer from every newsletter.
-        $htmlContent = EmailHtmlCleaner::clean($this->replaceBlockVariables($message->composedHtml(), $client));
-        $subject = $this->replaceBlockVariablesAsText((string) $message->subject, $client);
-        $previewText = $this->replaceBlockVariablesAsText((string) ($message->preview_text ?? ''), $client);
+        $htmlContent = EmailHtmlCleaner::clean($this->replaceBlockVariables($message->composedHtml(), $client), $liquid);
+        $subject = $this->replaceBlockVariablesAsText((string) $message->subject, $client, $liquid);
+        $previewText = $this->replaceBlockVariablesAsText((string) ($message->preview_text ?? ''), $client, $liquid);
 
         $htmlContent = self::addUtmParametersToHtml($htmlContent, self::defaultUtmParameters($newsletter));
 
@@ -59,8 +70,8 @@ class SesBulkEmailService
         // A stored plain body gets the text rendering of the block, never its
         // HTML. Otherwise `text/plain` ships with tags in it.
         $textContent = $message->currentTemplate() === null && $message->text_content
-            ? $this->replaceBlockVariablesAsText($message->text_content, $client)
-            : HtmlToText::convert($htmlContent);
+            ? $this->replaceBlockVariablesAsText($message->text_content, $client, $liquid)
+            : HtmlToText::convert($htmlContent, $liquid);
 
         $this->clients->v2ClientFor($user)->createEmailTemplate([
             'TemplateName' => $templateName,
@@ -99,6 +110,10 @@ class SesBulkEmailService
      */
     public function sendBulkTemplatedEmail(string $templateName, string $fromEmail, ?string $fromName, array $destinations, User $user, array $defaultTemplateData, ?string $tenantName, Message $message): array
     {
+        if ($message->hasConditionalSections()) {
+            throw new RuntimeException(self::SECTION_REFUSAL);
+        }
+
         if (empty($destinations)) {
             return [];
         }

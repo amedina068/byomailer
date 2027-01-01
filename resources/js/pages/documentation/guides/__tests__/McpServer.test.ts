@@ -10,6 +10,12 @@ vi.mock('@inertiajs/vue3', () => ({
 vi.mock('@/layouts/documentation/DocumentationLayout.vue', () => ({
     default: defineComponent({ template: '<main><slot /></main>' }),
 }));
+/*
+ * These tests read the client setup, not the list of 72 tools. The list
+ * made each mount about 25 times slower under CPU load, and the first test
+ * went over the 5 s timeout.
+ */
+vi.mock('../mcp/tools', () => ({ tools: [] }));
 
 import McpServer from '../McpServer.vue';
 

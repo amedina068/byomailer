@@ -1,0 +1,1 @@
+- "New newsletter" opens an empty editor and adds no draft to the newsletters list. The draft exists after the first save of the content step. Until then, the other steps stay closed. The page `/newsletters/create` opens the editor again and saves nothing. A Viewer can open the page but cannot save a draft.

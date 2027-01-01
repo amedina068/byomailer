@@ -15,6 +15,7 @@ const { page } = vi.hoisted(() => ({
                 enforcement_status: 'PROBATION',
                 sending_enabled: true,
             } as SesStatus,
+            auth: { user: { role: 'editor' } },
         },
     },
 }));
@@ -57,6 +58,7 @@ const mountLayout = () =>
 afterEach(() => {
     sessionStorage.clear();
     page.url = '/dashboard';
+    page.props.auth.user.role = 'editor';
     page.props.sesAccountStatus = {
         enforcement_status: 'PROBATION',
         sending_enabled: true,
@@ -98,5 +100,35 @@ describe('AppSidebarLayout banners', () => {
         expect(
             wrapper.find('button[aria-label="Hide this message"]').exists(),
         ).toBe(false);
+    });
+
+    it('tells a viewer that the access is view-only', () => {
+        page.props.auth.user.role = 'viewer';
+
+        expect(mountLayout().text()).toContain(
+            'You have view-only access. Ask an admin to change your role to edit.',
+        );
+    });
+
+    it('shows no view-only banner to an editor', () => {
+        expect(mountLayout().text()).not.toContain('view-only access');
+    });
+});
+
+describe('AppSidebarLayout keyboard access', () => {
+    it('puts the skip link before the sidebar', () => {
+        const html = mountLayout().html();
+
+        expect(html.indexOf('Skip to main content')).toBeGreaterThan(-1);
+        expect(html.indexOf('Skip to main content')).toBeLessThan(
+            html.indexOf('app-sidebar-stub'),
+        );
+    });
+
+    it('lets the skip link move focus to the main content', () => {
+        const main = mountLayout().get('#main-content');
+
+        expect(main.attributes('tabindex')).toBe('-1');
+        expect(main.text()).toContain('under review');
     });
 });

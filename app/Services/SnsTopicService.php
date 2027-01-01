@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\AwsErrorMessage;
 use Aws\Exception\AwsException;
 use Aws\Sns\SnsClient;
 use Closure;
@@ -39,7 +40,7 @@ class SnsTopicService
         } catch (AwsException $e) {
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }
@@ -73,7 +74,7 @@ class SnsTopicService
         } catch (AwsException $e) {
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }
@@ -106,7 +107,7 @@ class SnsTopicService
         } catch (AwsException $e) {
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }
@@ -129,7 +130,7 @@ class SnsTopicService
         } catch (AwsException $e) {
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }
@@ -152,7 +153,7 @@ class SnsTopicService
         } catch (AwsException $e) {
             return [
                 'success' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
     }

@@ -8,6 +8,7 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import { useActiveUrl } from '@/composables/useActiveUrl';
 import { type NavItem } from '@/types';
@@ -22,6 +23,11 @@ const props = defineProps<{
 }>();
 
 const { urlIsActive } = useActiveUrl();
+const { state } = useSidebar();
+
+/** The collapsed menu shows the help line in its own tooltip. */
+const tooltipOf = (item: NavItem): string =>
+    item.description ? `${item.title}: ${item.description}` : item.title;
 
 const groups = computed<NavGroup[]>(() => {
     const out: NavGroup[] = [];
@@ -52,9 +58,14 @@ const groups = computed<NavGroup[]>(() => {
                 <SidebarMenuButton
                     as-child
                     :is-active="urlIsActive(item.href)"
-                    :tooltip="item.title"
+                    :tooltip="tooltipOf(item)"
                 >
-                    <Link :href="item.href">
+                    <Link
+                        :href="item.href"
+                        :title="
+                            state === 'expanded' ? item.description : undefined
+                        "
+                    >
                         <component :is="item.icon" />
                         <span>{{ item.title }}</span>
                     </Link>

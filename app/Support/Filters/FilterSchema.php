@@ -62,6 +62,14 @@ class FilterSchema
 
     public const MIN_DAYS = 1;
 
+    /**
+     * A filter list that matches no contact. ContactFilterService reads an
+     * unknown category as no contact. Use it when an audience cannot be read.
+     *
+     * @var list<AudienceFilter>
+     */
+    public const NO_CONTACT_FILTERS = [['connector' => 'and', 'category' => 'no_contact']];
+
     public const MAX_DAYS = 3650;
 
     /**

@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useDateFormat } from '@/composables/useDateFormat';
 import AppLayout from '@/layouts/AppLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { destroy, index, store, test } from '@/routes/storage-setting/index';
@@ -39,6 +40,7 @@ const breadcrumbItems: BreadcrumbItem[] = [
 ];
 
 const page = usePage();
+const { formatDateTime } = useDateFormat();
 const isViewer = computed(() => page.props.auth.user?.role === 'viewer');
 
 const provider = ref(props.setting?.provider ?? 's3');
@@ -192,20 +194,18 @@ const remove = (): void => {
                             Provider:
                             <span class="font-medium uppercase">{{
                                 setting.provider
-                            }}</span
-                            >. Bucket:
-                            <span class="font-medium">{{ setting.bucket }}</span
-                            >. Region:
-                            <span class="font-medium">{{ setting.region }}</span
-                            >.
+                            }}</span>. Bucket:
+                            <span class="font-medium">{{
+                                setting.bucket
+                            }}</span>. Region:
+                            <span class="font-medium">{{
+                                setting.region
+                            }}</span>.
                             <span v-if="setting.updated_at">
                                 Last updated:
                                 <span class="font-medium">{{
-                                    new Date(
-                                        setting.updated_at,
-                                    ).toLocaleString()
-                                }}</span
-                                >.
+                                    formatDateTime(setting.updated_at)
+                                }}</span>.
                             </span>
                         </AlertDescription>
                     </Alert>

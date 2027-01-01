@@ -31,6 +31,8 @@ import InsertLinkModal from '@/components/InsertLinkModal.vue';
 import HtmlPreview from '@/components/templates/HtmlPreview.vue';
 import BlockTypeMenu from '@/components/tiptap/BlockTypeMenu.vue';
 import ColorMenu from '@/components/tiptap/ColorMenu.vue';
+import { ConditionalSection } from '@/components/tiptap/ConditionalSection';
+import ConditionToolbarButton from '@/components/tiptap/ConditionToolbarButton.vue';
 import { ContentSlotBadge } from '@/components/tiptap/ContentSlotBadge';
 import { inlineElementDefaults } from '@/components/tiptap/elementDefaults';
 import { EMAIL_CONTENT_EXTENSIONS } from '@/components/tiptap/emailExtensions';
@@ -58,10 +60,12 @@ const props = withDefaults(
         disabled?: boolean;
         mode?: EditorMode;
         template?: TemplateChrome | null;
+        allowConditions?: boolean;
     }>(),
     {
         mode: 'plain',
         template: null,
+        allowConditions: true,
     },
 );
 
@@ -105,6 +109,7 @@ const extensions = [
         placeholder: props.placeholder ?? 'Write your content here...',
     }),
     ...TYPOGRAPHY_EXTENSIONS,
+    ConditionalSection,
 ];
 
 if (props.mode === 'template') {
@@ -303,11 +308,11 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
     <div class="tiptap-editor rounded-lg border border-border bg-background">
         <div
             v-if="editor"
-            class="flex flex-wrap items-center gap-1 border-b border-border p-2"
+            class="flex flex-wrap items-center gap-1 border-b border-border p-2 touch:gap-2"
         >
             <button
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
                 :aria-pressed="editor.isActive('bold')"
                 :disabled="disabled"
                 v-bind="toolbarLabel('Bold')"
@@ -318,7 +323,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
             <button
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
                 :aria-pressed="editor.isActive('italic')"
                 :disabled="disabled"
                 v-bind="toolbarLabel('Italic')"
@@ -329,7 +334,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
             <button
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
                 :aria-pressed="editor.isActive('underline')"
                 :disabled="disabled"
                 v-bind="toolbarLabel('Underline')"
@@ -340,7 +345,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
             <button
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
                 :aria-pressed="editor.isActive('strike')"
                 :disabled="disabled"
                 v-bind="toolbarLabel('Strikethrough')"
@@ -363,7 +368,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
             <button
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
                 :aria-pressed="editor.isActive('bulletList')"
                 :disabled="disabled"
                 v-bind="toolbarLabel('Bullet list')"
@@ -374,7 +379,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
             <button
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
                 :aria-pressed="editor.isActive('orderedList')"
                 :disabled="disabled"
                 v-bind="toolbarLabel('Numbered list')"
@@ -385,7 +390,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
             <button
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
                 :aria-pressed="editor.isActive('blockquote')"
                 :disabled="disabled"
                 v-bind="toolbarLabel('Blockquote')"
@@ -396,7 +401,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
             <button
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
                 :aria-pressed="editor.isActive('codeBlock')"
                 :disabled="disabled"
                 v-bind="toolbarLabel('Code block')"
@@ -407,7 +412,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
             <button
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted"
                 :disabled="disabled"
                 v-bind="toolbarLabel('Horizontal rule')"
                 @click="editor.chain().focus().setHorizontalRule().run()"
@@ -419,7 +424,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
             <button
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
                 :aria-pressed="editor.isActive({ textAlign: 'left' })"
                 :disabled="disabled"
                 v-bind="toolbarLabel('Align left')"
@@ -430,7 +435,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
             <button
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
                 :aria-pressed="editor.isActive({ textAlign: 'center' })"
                 :disabled="disabled"
                 v-bind="toolbarLabel('Align center')"
@@ -441,7 +446,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
             <button
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
                 :aria-pressed="editor.isActive({ textAlign: 'right' })"
                 :disabled="disabled"
                 v-bind="toolbarLabel('Align right')"
@@ -454,7 +459,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
             <button
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted aria-pressed:bg-muted"
                 :aria-pressed="editor.isActive('link')"
                 :disabled="disabled"
                 v-bind="toolbarLabel('Add link')"
@@ -466,7 +471,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
             <button
                 v-if="editor.isActive('link')"
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted"
                 :disabled="disabled"
                 v-bind="toolbarLabel('Remove link')"
                 @click="editor.chain().focus().unsetLink().run()"
@@ -476,7 +481,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
             <button
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted"
                 :class="{ 'opacity-50': uploading }"
                 :disabled="disabled || uploading"
                 v-bind="toolbarLabel('Insert image')"
@@ -487,7 +492,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
             <button
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted"
                 :disabled="disabled"
                 v-bind="toolbarLabel('Insert block')"
                 @click="isBlockModalOpen = true"
@@ -495,10 +500,16 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
                 <PhPuzzlePiece weight="regular" class="h-4 w-4" />
             </button>
 
+            <ConditionToolbarButton
+                v-if="allowConditions && mode !== 'template'"
+                :editor="editor"
+                :disabled="disabled ?? false"
+            />
+
             <button
                 v-if="mode === 'template'"
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted"
                 :disabled="disabled || hasBadge()"
                 v-bind="toolbarLabel('Insert content placeholder')"
                 @click="insertPlaceholder"
@@ -510,7 +521,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
             <button
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted"
                 :disabled="disabled || !editor.can().undo()"
                 v-bind="toolbarLabel('Undo')"
                 @click="editor.chain().focus().undo().run()"
@@ -520,7 +531,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
             <button
                 type="button"
-                class="rounded p-1.5 transition hover:bg-muted"
+                class="touch-target rounded p-1.5 transition hover:bg-muted"
                 :disabled="disabled || !editor.can().redo()"
                 v-bind="toolbarLabel('Redo')"
                 @click="editor.chain().focus().redo().run()"
@@ -548,8 +559,9 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
         </div>
 
         <div class="p-3">
+            <!-- The email is white in both themes, so the canvas keeps the light tokens. -->
             <div
-                class="overflow-hidden rounded-md border border-border/40 bg-white"
+                class="light overflow-hidden rounded-md border border-border/40 bg-white"
             >
                 <div
                     v-if="templateChrome?.hasSlot"
@@ -726,9 +738,11 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
     margin-bottom: 8px;
 }
 
+/* The padding makes a 24 px high target and does not move the lines. */
 .tiptap-editor .ProseMirror a {
     color: #2563eb;
     text-decoration: underline;
+    padding-block: max(4px, calc(12px - 0.5em));
 }
 
 .tiptap-editor .tiptap-content-slot-badge {

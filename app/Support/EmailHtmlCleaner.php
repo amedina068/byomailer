@@ -72,7 +72,7 @@ class EmailHtmlCleaner
      */
     private const VERTICAL_MARGIN_ELEMENTS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'ol', 'p', 'ul'];
 
-    public static function clean(string $html): string
+    public static function clean(string $html, bool $liquid = true): string
     {
         if (! str_contains($html, '<')) {
             return $html;
@@ -87,7 +87,7 @@ class EmailHtmlCleaner
             }
 
             self::cleanChildren($body, [...self::BASE_STYLE, 'font-weight' => '400'], false);
-        });
+        }, $liquid);
     }
 
     /**

@@ -13,6 +13,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useCloseOnBack } from '@/composables/useCloseOnBack';
 
 interface GalleryImage {
     uuid: string;
@@ -29,6 +30,12 @@ const emit = defineEmits<{
     'update:isOpen': [value: boolean];
     select: [url: string, alt: string];
 }>();
+
+// The browser Back button closes the dialog and keeps the page.
+useCloseOnBack(
+    () => props.isOpen,
+    () => emit('update:isOpen', false),
+);
 
 const images = ref<GalleryImage[]>([]);
 const loading = ref(false);

@@ -4,6 +4,7 @@ import { PhCaretLeft, PhCaretRight } from '@phosphor-icons/vue';
 import { computed } from 'vue';
 
 import { Button } from '@/components/ui/button';
+import { useDateFormat } from '@/composables/useDateFormat';
 import { show as contactShow } from '@/routes/contacts';
 
 export interface PaginationLink {
@@ -74,8 +75,7 @@ const activeFilterDescription = computed(
 );
 
 const formatNumber = (value: number): string => value.toLocaleString();
-const formatDate = (value?: string | null): string =>
-    value ? new Date(value).toLocaleDateString() : '—';
+const { formatDate, formatDateTime } = useDateFormat();
 
 const navigateToContact = (id: number): void => {
     router.visit(contactShow(id).url);
@@ -317,6 +317,7 @@ const onRowClick = (event: MouseEvent, id: number): void => {
                                 font-family: var(--bm-font-mono);
                                 color: var(--bm-text-3);
                             "
+                            :title="formatDateTime(contact.created_at)"
                         >
                             {{ formatDate(contact.created_at) }}
                         </td>

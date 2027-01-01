@@ -15,9 +15,9 @@ import { useUrlQueryParam } from '@/composables/useUrlQueryParam';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { matchesProjectFilter } from '@/lib/filterByProject';
 import {
+    create as newsletterCreate,
     show as newsletterShow,
     index as newslettersIndex,
-    store as newsletterStore,
 } from '@/routes/newsletters';
 import { sync as newsletterProjectsSync } from '@/routes/newsletters/projects';
 import type { BreadcrumbItem } from '@/types';
@@ -166,9 +166,7 @@ const filteredNewsletters = computed(() => {
                 </div>
                 <Button v-if="canWrite" as-child size="sm">
                     <Link
-                        :href="newsletterStore().url"
-                        method="post"
-                        as="button"
+                        :href="newsletterCreate().url"
                         class="inline-flex items-center gap-1.5"
                     >
                         <PhPlus :size="14" weight="bold" />
@@ -186,12 +184,12 @@ const filteredNewsletters = computed(() => {
                     border-radius: var(--bm-radius-md);
                 "
             >
-                <div class="flex flex-wrap items-center gap-1">
+                <div class="flex flex-wrap items-center gap-1 touch:gap-2">
                     <button
                         v-for="tab in statusTabs"
                         :key="tab.value"
                         type="button"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium transition"
+                        class="inline-flex touch-target items-center gap-1.5 px-2.5 py-1 text-xs font-medium transition"
                         :aria-pressed="statusFilter === tab.value"
                         :style="{
                             backgroundColor:
@@ -284,9 +282,7 @@ const filteredNewsletters = computed(() => {
                         </p>
                         <Button v-if="canWrite" as-child size="sm">
                             <Link
-                                :href="newsletterStore().url"
-                                method="post"
-                                as="button"
+                                :href="newsletterCreate().url"
                                 class="inline-flex items-center gap-1.5"
                             >
                                 <PhPlus :size="14" weight="bold" />
@@ -352,7 +348,7 @@ const filteredNewsletters = computed(() => {
                                 class="px-4 py-2.5 text-right text-[10px] font-semibold tracking-widest uppercase"
                                 style="color: var(--bm-text-3)"
                             >
-                                Unsub
+                                Unsubscribed
                             </th>
                             <th
                                 v-if="props.projects.length > 0"

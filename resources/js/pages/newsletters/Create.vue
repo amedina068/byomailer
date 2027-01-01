@@ -5,7 +5,9 @@ import { computed, onMounted, ref, watch } from 'vue';
 
 import NewsletterTestMailController from '@/actions/App/Http/Controllers/NewsletterTestMailController';
 import ComplianceWarnings from '@/components/ComplianceWarnings.vue';
+import ContentError from '@/components/ContentError.vue';
 import InputError from '@/components/InputError.vue';
+import LeaveGuardDialog from '@/components/LeaveGuardDialog.vue';
 import SendConfirmDialog from '@/components/newsletters/SendConfirmDialog.vue';
 import TargetingForm from '@/components/newsletters/TargetingForm.vue';
 import ProjectMultiSelect from '@/components/projects/ProjectMultiSelect.vue';
@@ -14,9 +16,14 @@ import TemplatePickerModal from '@/components/templates/TemplatePickerModal.vue'
 import TiptapEditor from '@/components/TiptapEditor.vue';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAccessLevel } from '@/composables/useAccessLevel';
 import { useAudienceCount } from '@/composables/useAudienceCount';
 import { matchesGlobalDefault } from '@/composables/useGlobalDefaultHint';
-import { useTemplateApply, type EmailTemplateSummary } from '@/composables/useTemplateApply';
+import { useLeaveGuard } from '@/composables/useLeaveGuard';
+import {
+    useTemplateApply,
+    type EmailTemplateSummary,
+} from '@/composables/useTemplateApply';
 import { toast } from '@/composables/useToast';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { needsUnsubscribeWarning } from '@/lib/compliance';
@@ -24,29 +31,23 @@ import {
     filterToSentence,
     type FilterSentenceContext,
 } from '@/lib/filterSentence';
+import { normalizeFilters, type RawFilter } from '@/lib/newsletterFilters';
+import {
+    newsletterWizardBreadcrumbs,
+    newsletterWizardTitle,
+} from '@/lib/newsletterWizard';
+import { showSaveErrors } from '@/lib/saveErrors';
 import { extractSlot, hydrateTemplate } from '@/lib/template-slot';
 import { formatTimezoneLabel, formatUtcDateTimeForInput } from '@/lib/timezone';
-import newslettersRoutes, {
-    create as newsletterCreate,
-    index as newslettersIndex,
-} from '@/routes/newsletters';
+import newslettersRoutes from '@/routes/newsletters';
 import { show as newsletterPreviewShow } from '@/routes/newsletters/preview';
 import { show as newsletterScheduleShow } from '@/routes/newsletters/schedule';
 import {
     show as newsletterVariablesShow,
     update as newsletterVariablesUpdate,
 } from '@/routes/newsletters/variables';
-import type { AppPageProps, BreadcrumbItem } from '@/types';
-import type {
-    AttributeOperator,
-    AttributeValue,
-    FilterCategory,
-    FilterConnector,
-    FilterMode,
-    NewsletterFilter,
-    Segment,
-} from '@/types/newsletters';
-import { ATTRIBUTE_OPERATORS } from '@/types/newsletters';
+import type { AppPageProps } from '@/types';
+import type { NewsletterFilter, Segment } from '@/types/newsletters';
 
 interface MailList {
     id: number;
@@ -65,20 +66,6 @@ interface TagOption {
 }
 
 type FilterForm = NewsletterFilter;
-
-/**
- * Loosely-typed shape of a server-stored filter before normalization.
- * Covers all 7 filter categories; the backend FilterPreparationService
- * already cleans these, so most fields pass through unchanged.
- */
-type RawFilter = {
-    connector?: FilterConnector;
-    category?: FilterCategory;
-    mode?: FilterMode;
-    operator?: string;
-    field?: string;
-    values?: unknown;
-};
 
 type StepKey = 'content' | 'variables' | 'filters' | 'preview' | 'schedule';
 
@@ -124,6 +111,7 @@ const props = defineProps<{
     filterTimezones?: string[];
     projects?: { id: number; name: string }[];
     draftNewsletter: DraftNewsletter | null;
+    defaultTitle?: string;
     defaultTemplate?: EmailTemplateSummary | null;
     initialStep?: StepKey;
     detectedVariables?: string[];
@@ -141,23 +129,18 @@ const steps: Array<{ key: StepKey; title: string; description: string }> = [
         title: 'Variables',
         description: 'Set default values for template variables',
     },
-    { key: 'filters', title: 'Audience', description: 'Target the right people' },
+    {
+        key: 'filters',
+        title: 'Audience',
+        description: 'Target the right people',
+    },
     { key: 'preview', title: 'Preview', description: 'Review personalization' },
     { key: 'schedule', title: 'Schedule', description: 'Choose when to send' },
 ];
 
-const breadcrumbs = computed((): BreadcrumbItem[] => [
-    {
-        title: 'Newsletters',
-        href: newslettersIndex().url,
-    },
-    {
-        title: 'Create newsletter',
-        href: props.draftNewsletter
-            ? newslettersRoutes.content.show(props.draftNewsletter.id).url
-            : newsletterCreate().url,
-    },
-]);
+const breadcrumbs = computed(() =>
+    newsletterWizardBreadcrumbs(props.draftNewsletter),
+);
 
 const findStepIndex = (key?: StepKey): number => {
     const index = steps.findIndex((step) => step.key === key);
@@ -181,7 +164,9 @@ const hasDetectedVariables = computed(
 const visibleSteps = computed(() =>
     steps
         .map((step, index) => ({ ...step, index }))
-        .filter((step) => step.key !== 'variables' || hasDetectedVariables.value),
+        .filter(
+            (step) => step.key !== 'variables' || hasDetectedVariables.value,
+        ),
 );
 
 const isTemplatePickerOpen = ref(false);
@@ -202,11 +187,8 @@ const contentForm = useForm({
     html_content_b: '',
 });
 
-const {
-    appliedTemplate,
-    applyTemplate,
-    removeTemplate,
-} = useTemplateApply(contentForm);
+const { appliedTemplate, applyTemplate, removeTemplate } =
+    useTemplateApply(contentForm);
 
 const handleTemplateSelect = (template: EmailTemplateSummary) => {
     applyTemplate(template);
@@ -234,13 +216,19 @@ const composeForSubmit = (
  * warning only. The server does not block the send for it.
  */
 const partsWithoutUnsubscribeLink = computed<string[]>(() => {
-    const htmlA = composeForSubmit(appliedTemplate.value, contentForm.html_content);
+    const htmlA = composeForSubmit(
+        appliedTemplate.value,
+        contentForm.html_content,
+    );
 
     if (!contentForm.ab_test_enabled) {
         return needsUnsubscribeWarning(htmlA) ? ['This content'] : [];
     }
 
-    const htmlB = composeForSubmit(appliedTemplate.value, contentForm.html_content_b);
+    const htmlB = composeForSubmit(
+        appliedTemplate.value,
+        contentForm.html_content_b,
+    );
 
     return [
         ...(needsUnsubscribeWarning(htmlA) ? ['Variant A'] : []),
@@ -300,8 +288,11 @@ const scheduleForm = useForm<{
     project_ids: [],
 });
 
+const { isReadOnly } = useAccessLevel();
 const canSubmitSchedule = computed(
-    () => Boolean(scheduleForm.email_identity_id) && hasEmailIdentities.value,
+    () =>
+        !isReadOnly.value &&
+        Boolean(scheduleForm.email_identity_id && hasEmailIdentities.value),
 );
 
 /** Identity already persisted on the draft, if any. */
@@ -314,7 +305,9 @@ const savedIdentityId = computed(
 
 /** Test mail works as long as a sender is selected here OR saved on the draft. */
 const canSendTestMail = computed(
-    () => Boolean(scheduleForm.email_identity_id) || Boolean(savedIdentityId.value),
+    () =>
+        Boolean(scheduleForm.email_identity_id) ||
+        Boolean(savedIdentityId.value),
 );
 
 const filterSentenceContext = computed((): FilterSentenceContext => ({
@@ -344,68 +337,6 @@ const selectedIdentityLabel = computed(() => {
     return `${identity.name ?? identity.email} <${identity.email}>`;
 });
 
-/** Backfills missing `operator` on legacy attribute rules with `'equals'`. */
-const normalizeAttributeValues = (raw: unknown): AttributeValue[] => {
-    if (!Array.isArray(raw)) {
-        return [];
-    }
-
-    return raw.map((value): AttributeValue => {
-        if (typeof value === 'string') {
-            return { key: value, operator: 'equals', value: '' };
-        }
-
-        if (typeof value === 'number') {
-            return { key: String(value), operator: 'equals', value: '' };
-        }
-
-        const record = (value ?? {}) as Record<string, unknown>;
-        const operator = record.operator as AttributeOperator | undefined;
-
-        return {
-            key: typeof record.key === 'string' ? record.key : '',
-            operator:
-                operator && ATTRIBUTE_OPERATORS.includes(operator)
-                    ? operator
-                    : 'equals',
-            value: typeof record.value === 'string' ? record.value : '',
-        };
-    });
-};
-
-/**
- * Server-stored filters arrive already cleaned by the backend
- * FilterPreparationService. New-category filters (date / engagement /
- * location) pass straight through; only legacy attribute rules need
- * `operator` backfilled to `'equals'`.
- */
-const normalizeFilters = (
-    rawFilters: RawFilter[] | null | undefined,
-): FilterForm[] => {
-    if (!rawFilters || rawFilters.length === 0) {
-        return [];
-    }
-
-    return rawFilters.map((filter): FilterForm => {
-        const connector: FilterConnector = filter.connector ?? 'and';
-        const category: FilterCategory = filter.category ?? 'attributes';
-
-        if (category === 'attributes') {
-            return {
-                connector,
-                category: 'attributes',
-                mode: (filter.mode ?? 'all') as FilterMode,
-                values: normalizeAttributeValues(filter.values),
-            };
-        }
-
-        return {
-            ...(filter as unknown as FilterForm),
-            connector,
-        };
-    });
-};
-
 watch(
     () => props.draftNewsletter,
     (draft) => {
@@ -420,21 +351,11 @@ watch(
 watch(
     [() => props.draftNewsletter?.id, () => props.initialStep],
     () => {
-        const draft = props.draftNewsletter;
-
-        if (!draft) {
-            contentForm.reset();
-            filtersForm.filters = [];
-            filtersForm.segment_id = null;
-            scheduleForm.scheduled_for = '';
-            scheduleForm.action = 'draft';
-            scheduleForm.email_identity_id = '';
-            scheduleForm.project_ids = [];
-            currentStep.value = 0;
-
-            return;
-        }
-
+        // A new newsletter has no row until the first save.
+        const draft: Omit<DraftNewsletter, 'id'> = props.draftNewsletter ?? {
+            status: 'draft',
+            title: props.defaultTitle,
+        };
         const identityId =
             draft.email_identity?.id ?? draft.email_identity_id ?? '';
         scheduleForm.email_identity_id = identityId ? String(identityId) : '';
@@ -447,15 +368,19 @@ watch(
         const draftTemplateId = draft.email_template_id ?? null;
 
         contentForm.html_content = draftTemplateId
-            ? (draft.template_slot_content ?? extractSlot(rawHtml).slotContent ?? rawHtml)
-            : (extractSlot(rawHtml).slotContent || rawHtml);
+            ? (draft.template_slot_content ??
+              extractSlot(rawHtml).slotContent ??
+              rawHtml)
+            : extractSlot(rawHtml).slotContent || rawHtml;
         contentForm.email_template_id = draftTemplateId;
         contentForm.ab_test_enabled = draft.ab_test_enabled ?? false;
         contentForm.subject_b = draft.subject_b ?? '';
         contentForm.preview_text_b = draft.preview_text_b ?? '';
         contentForm.html_content_b = draftTemplateId
-            ? (draft.template_slot_content_b ?? extractSlot(rawHtmlB).slotContent ?? rawHtmlB)
-            : (extractSlot(rawHtmlB).slotContent || rawHtmlB);
+            ? (draft.template_slot_content_b ??
+              extractSlot(rawHtmlB).slotContent ??
+              rawHtmlB)
+            : extractSlot(rawHtmlB).slotContent || rawHtmlB;
 
         const draftHasContent = Boolean(
             (draft.html_content ?? '').trim() || (draft.subject ?? '').trim(),
@@ -469,7 +394,11 @@ watch(
             applyTemplate(props.defaultTemplate);
         } else if (contentForm.email_template_id && draft.email_template) {
             appliedTemplate.value = draft.email_template;
-        } else if (contentForm.email_template_id && props.defaultTemplate && contentForm.email_template_id === props.defaultTemplate.id) {
+        } else if (
+            contentForm.email_template_id &&
+            props.defaultTemplate &&
+            contentForm.email_template_id === props.defaultTemplate.id
+        ) {
             appliedTemplate.value = props.defaultTemplate;
         }
 
@@ -513,31 +442,40 @@ const getStepUrl = (index: number): string => {
 };
 
 const saveContent = (): void => {
-    if (!currentDraft.value) {
-        return;
-    }
+    const draft = currentDraft.value;
 
     contentForm
         .transform((data) => ({
             ...data,
-            html_content: composeForSubmit(appliedTemplate.value, data.html_content),
+            html_content: composeForSubmit(
+                appliedTemplate.value,
+                data.html_content,
+            ),
             html_content_b: data.ab_test_enabled
                 ? composeForSubmit(appliedTemplate.value, data.html_content_b)
                 : data.html_content_b,
         }))
-        .patch(newslettersRoutes.content.update(currentDraft.value.id).url, {
-            preserveScroll: true,
-            onError: toastStatusError,
-        });
-};
+        .submit(
+            draft
+                ? newslettersRoutes.content.update(draft.id)
+                : newslettersRoutes.store(),
+            // The first save puts the content step of the new draft in place
+            // of the new page. Then the next step gets its own history entry.
+            {
+                preserveScroll: true,
+                replace: !draft,
+                onError: showSaveErrors,
+                onSuccess: (page) => {
+                    if (draft) {
+                        return;
+                    }
 
-/**
- * A `status` error has no field: the newsletter started to send.
- */
-const toastStatusError = (errors: Record<string, string>): void => {
-    if (errors.status) {
-        toast.error(errors.status);
-    }
+                    contentForm.defaults();
+                    const saved = page.props.draftNewsletter as DraftNewsletter;
+                    router.visit(newsletterVariablesShow(saved.id).url);
+                },
+            },
+        );
 };
 
 const saveVariables = (): void => {
@@ -576,7 +514,7 @@ const saveFilters = (): void => {
         }))
         .patch(newslettersRoutes.filters.update(currentDraft.value.id).url, {
             preserveScroll: true,
-            onError: toastStatusError,
+            onError: showSaveErrors,
         });
 };
 
@@ -678,14 +616,19 @@ const sendTestMail = (): void => {
 
     router.post(
         NewsletterTestMailController(currentDraft.value.id).url,
-        { email_identity_id: scheduleForm.email_identity_id || savedIdentityId.value },
+        {
+            email_identity_id:
+                scheduleForm.email_identity_id || savedIdentityId.value,
+        },
         {
             preserveScroll: true,
             // Reload only the flash message: a fresh draft prop must not
             // touch the schedule form. The global flash toast reports the result.
             only: ['flash'],
             onError: (errors) => {
-                toast.error(Object.values(errors)[0] ?? 'Failed to send test email.');
+                toast.error(
+                    Object.values(errors)[0] ?? 'Failed to send test email.',
+                );
             },
             onFinish: () => {
                 isSendingTestMail.value = false;
@@ -696,7 +639,9 @@ const sendTestMail = (): void => {
 
 /** The form of each step, in step order. The preview step has no form. */
 const stepForms = [contentForm, variablesForm, filtersForm, null, scheduleForm];
-const pendingStepUrl = ref<string | null>(null);
+const leaveGuard = useLeaveGuard(() =>
+    Boolean(stepForms[currentStep.value]?.isDirty),
+);
 
 const setStep = (index: number): void => {
     const url = getStepUrl(index);
@@ -705,20 +650,12 @@ const setStep = (index: number): void => {
         return;
     }
 
-    if (index !== currentStep.value && stepForms[currentStep.value]?.isDirty) {
-        pendingStepUrl.value = url;
+    if (index === currentStep.value) {
+        router.visit(url);
         return;
     }
 
-    router.visit(url);
-};
-
-const leaveStep = (): void => {
-    const url = pendingStepUrl.value;
-    pendingStepUrl.value = null;
-    if (url) {
-        router.visit(url);
-    }
+    leaveGuard.visit(url);
 };
 
 const {
@@ -758,23 +695,34 @@ watch(
 
 <template>
     <AppLayout :breadcrumbs="breadcrumbs">
-        <Head title="Create newsletter" />
+        <Head :title="newsletterWizardTitle(draftNewsletter)" />
 
         <section class="space-y-5">
             <!-- Header -->
             <div>
-                <h1 class="text-2xl font-semibold" style="color: var(--bm-text-1);">
-                    Create newsletter
+                <h1
+                    class="text-2xl font-semibold"
+                    style="color: var(--bm-text-1)"
+                >
+                    {{ newsletterWizardTitle(draftNewsletter) }}
                 </h1>
-                <p class="mt-1 text-sm" style="color: var(--bm-text-3);">
-                    Move through each step to go from a draft to a scheduled send.
+                <p class="mt-1 text-sm" style="color: var(--bm-text-3)">
+                    {{
+                        currentDraft
+                            ? 'Move through each step to go from a draft to a scheduled send.'
+                            : 'Save the content to create the draft and open the other steps.'
+                    }}
                 </p>
             </div>
 
             <!-- Stepper -->
             <div
                 class="rounded-[var(--bm-radius-md)] border p-2"
-                style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs);"
+                style="
+                    background-color: var(--bm-surface);
+                    border-color: var(--bm-border);
+                    box-shadow: var(--bm-shadow-xs);
+                "
             >
                 <div class="flex flex-wrap items-center gap-1">
                     <template
@@ -783,7 +731,8 @@ watch(
                     >
                         <button
                             type="button"
-                            class="flex items-center gap-2 rounded-[var(--bm-radius)] px-3 py-1.5 transition-colors"
+                            class="flex touch-target items-center gap-2 rounded-[var(--bm-radius)] px-3 py-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                            :disabled="!currentDraft && step.index !== 0"
                             :style="{
                                 backgroundColor:
                                     currentStep === step.index
@@ -830,7 +779,7 @@ watch(
                         <span
                             v-if="position < visibleSteps.length - 1"
                             class="h-px w-4"
-                            style="background-color: var(--bm-border);"
+                            style="background-color: var(--bm-border)"
                         ></span>
                     </template>
                 </div>
@@ -839,13 +788,20 @@ watch(
             <!-- Step content -->
             <div
                 class="rounded-[var(--bm-radius-md)] border p-6"
-                style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs);"
+                style="
+                    background-color: var(--bm-surface);
+                    border-color: var(--bm-border);
+                    box-shadow: var(--bm-shadow-xs);
+                "
             >
                 <div class="mb-5 flex items-baseline gap-2">
-                    <h2 class="text-sm font-semibold" style="color: var(--bm-text-1);">
+                    <h2
+                        class="text-sm font-semibold"
+                        style="color: var(--bm-text-1)"
+                    >
                         {{ steps[currentStep].title }}
                     </h2>
-                    <p class="text-sm" style="color: var(--bm-text-3);">
+                    <p class="text-sm" style="color: var(--bm-text-3)">
                         {{ steps[currentStep].description }}
                     </p>
                 </div>
@@ -860,19 +816,25 @@ watch(
                         <label
                             for="title"
                             class="text-sm font-medium"
-                            style="color: var(--bm-text-1);"
+                            style="color: var(--bm-text-1)"
                         >
                             Title
-                            <span style="color: var(--bm-text-3);">— internal use only</span>
+                            <span style="color: var(--bm-text-3)"
+                                >— internal use only</span
+                            >
                         </label>
                         <input
                             id="title"
                             v-model="contentForm.title"
                             type="text"
                             placeholder="e.g. April product update"
-                            class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                            style="background-color: var(--bm-base); border-color: var(--bm-border); color: var(--bm-text-1);"
-                            :disabled="contentForm.processing"
+                            class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                            style="
+                                background-color: var(--bm-base);
+                                border-color: var(--bm-border);
+                                color: var(--bm-text-1);
+                            "
+                            :disabled="contentForm.processing || isReadOnly"
                             required
                         />
                         <InputError :message="contentForm.errors.title" />
@@ -880,20 +842,27 @@ watch(
 
                     <label
                         class="flex cursor-pointer items-start gap-2.5 rounded-[var(--bm-radius)] border px-3.5 py-3"
-                        style="background-color: var(--bm-base); border-color: var(--bm-border);"
+                        style="
+                            background-color: var(--bm-base);
+                            border-color: var(--bm-border);
+                        "
                     >
                         <input
                             v-model="contentForm.ab_test_enabled"
                             type="checkbox"
                             class="mt-0.5 size-4 shrink-0"
-                            :disabled="contentForm.processing"
+                            :disabled="contentForm.processing || isReadOnly"
                         />
                         <span class="text-sm">
-                            <span class="font-medium" style="color: var(--bm-text-1);">
+                            <span
+                                class="font-medium"
+                                style="color: var(--bm-text-1)"
+                            >
                                 Enable A/B testing
                             </span>
-                            <span style="color: var(--bm-text-3);">
-                                — test two variants (subject + body) on a 50/50 split
+                            <span style="color: var(--bm-text-3)">
+                                — test two variants (subject + body) on a 50/50
+                                split
                             </span>
                         </span>
                     </label>
@@ -902,32 +871,48 @@ watch(
                         <label
                             for="subject"
                             class="text-sm font-medium"
-                            style="color: var(--bm-text-1);"
+                            style="color: var(--bm-text-1)"
                         >
-                            {{ contentForm.ab_test_enabled ? 'Variant A — Subject' : 'Subject' }}
+                            {{
+                                contentForm.ab_test_enabled
+                                    ? 'Variant A — Subject'
+                                    : 'Subject'
+                            }}
                         </label>
                         <input
                             id="subject"
                             v-model="contentForm.subject"
                             type="text"
                             placeholder="Monthly update"
-                            class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                            style="background-color: var(--bm-base); border-color: var(--bm-border); color: var(--bm-text-1);"
-                            :disabled="contentForm.processing"
+                            class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                            style="
+                                background-color: var(--bm-base);
+                                border-color: var(--bm-border);
+                                color: var(--bm-text-1);
+                            "
+                            :disabled="contentForm.processing || isReadOnly"
                             required
                         />
-                        <InputError :message="contentForm.errors.subject" />
+                        <ContentError :message="contentForm.errors.subject" />
                     </div>
 
                     <div class="grid gap-1.5">
                         <label
                             for="preview_text"
                             class="text-sm font-medium"
-                            style="color: var(--bm-text-1);"
+                            style="color: var(--bm-text-1)"
                         >
-                            {{ contentForm.ab_test_enabled ? 'Variant A — Preview text' : 'Preview text' }}
-                            <span class="font-normal" style="color: var(--bm-text-3);">
-                                — preheader shown next to subject in inbox (optional)
+                            {{
+                                contentForm.ab_test_enabled
+                                    ? 'Variant A — Preview text'
+                                    : 'Preview text'
+                            }}
+                            <span
+                                class="font-normal"
+                                style="color: var(--bm-text-3)"
+                            >
+                                — preheader shown next to subject in inbox
+                                (optional)
                             </span>
                         </label>
                         <input
@@ -936,32 +921,51 @@ watch(
                             type="text"
                             maxlength="255"
                             placeholder="A short teaser inbox clients show next to the subject"
-                            class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                            style="background-color: var(--bm-base); border-color: var(--bm-border); color: var(--bm-text-1);"
-                            :disabled="contentForm.processing"
+                            class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                            style="
+                                background-color: var(--bm-base);
+                                border-color: var(--bm-border);
+                                color: var(--bm-text-1);
+                            "
+                            :disabled="contentForm.processing || isReadOnly"
                         />
-                        <InputError :message="contentForm.errors.preview_text" />
+                        <ContentError
+                            :message="contentForm.errors.preview_text"
+                        />
                     </div>
 
                     <div class="grid gap-1.5">
                         <div class="flex items-center justify-between gap-3">
-                            <span class="text-sm font-medium" style="color: var(--bm-text-1);">
-                                {{ contentForm.ab_test_enabled ? 'Variant A — Content' : 'Content' }}
+                            <span
+                                class="text-sm font-medium"
+                                style="color: var(--bm-text-1)"
+                            >
+                                {{
+                                    contentForm.ab_test_enabled
+                                        ? 'Variant A — Content'
+                                        : 'Content'
+                                }}
                             </span>
-                            <div class="flex items-center gap-3 text-xs font-medium">
+                            <div
+                                class="flex items-center gap-3 text-xs font-medium"
+                            >
                                 <button
                                     type="button"
-                                    class="transition hover:underline"
-                                    style="color: var(--bm-accent);"
+                                    class="inline-flex touch-target items-center transition hover:underline"
+                                    style="color: var(--bm-accent)"
                                     @click="openTemplatePicker()"
                                 >
-                                    {{ appliedTemplate ? appliedTemplate.name : 'Use template' }}
+                                    {{
+                                        appliedTemplate
+                                            ? appliedTemplate.name
+                                            : 'Use template'
+                                    }}
                                 </button>
                                 <button
                                     v-if="appliedTemplate"
                                     type="button"
-                                    class="transition hover:underline"
-                                    style="color: var(--bm-error);"
+                                    class="inline-flex touch-target items-center transition hover:underline"
+                                    style="color: var(--bm-error)"
                                     @click="removeTemplate"
                                 >
                                     Remove template
@@ -971,12 +975,18 @@ watch(
                         <TiptapEditor
                             :model-value="contentForm.html_content"
                             :template="appliedTemplate"
-                            :aria-label="contentForm.ab_test_enabled ? 'Variant A content' : 'Content'"
+                            :aria-label="
+                                contentForm.ab_test_enabled
+                                    ? 'Variant A content'
+                                    : 'Content'
+                            "
                             placeholder="Write your newsletter content..."
-                            :disabled="contentForm.processing"
+                            :disabled="contentForm.processing || isReadOnly"
                             @update:model-value="handleEditorUpdate"
                         />
-                        <InputError :message="contentForm.errors.html_content" />
+                        <ContentError
+                            :message="contentForm.errors.html_content"
+                        />
                     </div>
 
                     <template v-if="contentForm.ab_test_enabled">
@@ -984,7 +994,7 @@ watch(
                             <label
                                 for="subject_b"
                                 class="text-sm font-medium"
-                                style="color: var(--bm-text-1);"
+                                style="color: var(--bm-text-1)"
                             >
                                 Variant B — Subject
                             </label>
@@ -993,22 +1003,31 @@ watch(
                                 v-model="contentForm.subject_b"
                                 type="text"
                                 placeholder="Alternative subject line"
-                                class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                style="background-color: var(--bm-base); border-color: var(--bm-border); color: var(--bm-text-1);"
-                                :disabled="contentForm.processing"
+                                class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                                style="
+                                    background-color: var(--bm-base);
+                                    border-color: var(--bm-border);
+                                    color: var(--bm-text-1);
+                                "
+                                :disabled="contentForm.processing || isReadOnly"
                                 required
                             />
-                            <InputError :message="contentForm.errors.subject_b" />
+                            <ContentError
+                                :message="contentForm.errors.subject_b"
+                            />
                         </div>
 
                         <div class="grid gap-1.5">
                             <label
                                 for="preview_text_b"
                                 class="text-sm font-medium"
-                                style="color: var(--bm-text-1);"
+                                style="color: var(--bm-text-1)"
                             >
                                 Variant B — Preview text
-                                <span class="font-normal" style="color: var(--bm-text-3);">
+                                <span
+                                    class="font-normal"
+                                    style="color: var(--bm-text-3)"
+                                >
                                     — preheader shown next to subject (optional)
                                 </span>
                             </label>
@@ -1018,22 +1037,34 @@ watch(
                                 type="text"
                                 maxlength="255"
                                 placeholder="Alternative preview text"
-                                class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                style="background-color: var(--bm-base); border-color: var(--bm-border); color: var(--bm-text-1);"
-                                :disabled="contentForm.processing"
+                                class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                                style="
+                                    background-color: var(--bm-base);
+                                    border-color: var(--bm-border);
+                                    color: var(--bm-text-1);
+                                "
+                                :disabled="contentForm.processing || isReadOnly"
                             />
-                            <InputError :message="contentForm.errors.preview_text_b" />
+                            <ContentError
+                                :message="contentForm.errors.preview_text_b"
+                            />
                         </div>
 
                         <div class="grid gap-1.5">
                             <div class="flex items-center justify-between">
-                                <span class="text-sm font-medium" style="color: var(--bm-text-1);">
+                                <span
+                                    class="text-sm font-medium"
+                                    style="color: var(--bm-text-1)"
+                                >
                                     Variant B — Content
                                 </span>
                                 <span
                                     v-if="appliedTemplate"
                                     class="text-xs"
-                                    style="font-family: var(--bm-font-mono); color: var(--bm-text-3);"
+                                    style="
+                                        font-family: var(--bm-font-mono);
+                                        color: var(--bm-text-3);
+                                    "
                                 >
                                     Uses same template
                                 </span>
@@ -1043,10 +1074,12 @@ watch(
                                 :template="appliedTemplate"
                                 aria-label="Variant B content"
                                 placeholder="Write your variant B content..."
-                                :disabled="contentForm.processing"
+                                :disabled="contentForm.processing || isReadOnly"
                                 @update:model-value="handleEditorUpdateB"
                             />
-                            <InputError :message="contentForm.errors.html_content_b" />
+                            <ContentError
+                                :message="contentForm.errors.html_content_b"
+                            />
                         </div>
                     </template>
 
@@ -1055,13 +1088,14 @@ watch(
                     />
 
                     <div class="flex items-center gap-3 pt-1">
-                        <Button type="submit" :disabled="contentForm.processing">
+                        <Button
+                            type="submit"
+                            :disabled="contentForm.processing || isReadOnly"
+                        >
                             {{
                                 contentForm.processing
                                     ? 'Saving…'
-                                    : currentDraft
-                                      ? 'Save and continue'
-                                      : 'Save & continue'
+                                    : 'Save and continue'
                             }}
                         </Button>
                     </div>
@@ -1070,9 +1104,10 @@ watch(
                 <!-- Step 2 — Variables -->
                 <div v-else-if="currentStep === 1" class="space-y-5">
                     <div v-if="hasDetectedVariables">
-                        <p class="text-sm" style="color: var(--bm-text-3);">
-                            We detected these template variables in your content.
-                            Set default values for when a contact is missing data.
+                        <p class="text-sm" style="color: var(--bm-text-3)">
+                            We detected these template variables in your
+                            content. Set default values for when a contact is
+                            missing data.
                         </p>
                         <div class="mt-4 space-y-3">
                             <div
@@ -1083,24 +1118,35 @@ watch(
                                 <label
                                     :for="`var_${variable}`"
                                     class="text-sm font-medium"
-                                    style="font-family: var(--bm-font-mono); color: var(--bm-text-1);"
+                                    style="
+                                        font-family: var(--bm-font-mono);
+                                        color: var(--bm-text-1);
+                                    "
                                 >
                                     {{ variable }}
                                 </label>
                                 <input
                                     :id="`var_${variable}`"
-                                    v-model="variablesForm.content_variables[variable]"
+                                    v-model="
+                                        variablesForm.content_variables[
+                                            variable
+                                        ]
+                                    "
                                     type="text"
                                     :placeholder="`Default value for ${variable}`"
-                                    class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                    style="background-color: var(--bm-base); border-color: var(--bm-border); color: var(--bm-text-1);"
+                                    class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                                    style="
+                                        background-color: var(--bm-base);
+                                        border-color: var(--bm-border);
+                                        color: var(--bm-text-1);
+                                    "
                                     :disabled="variablesForm.processing"
                                 />
                                 <p
                                     v-if="isFromGlobalDefault(variable)"
                                     aria-live="polite"
                                     class="text-xs"
-                                    style="color: var(--bm-text-4);"
+                                    style="color: var(--bm-text-4)"
                                 >
                                     This matches your global default.
                                 </p>
@@ -1110,22 +1156,33 @@ watch(
                     <div
                         v-else
                         class="rounded-[var(--bm-radius)] border border-dashed px-4 py-6 text-center text-sm"
-                        style="border-color: var(--bm-border); color: var(--bm-text-3);"
+                        style="
+                            border-color: var(--bm-border);
+                            color: var(--bm-text-3);
+                        "
                     >
-                        No template variables were detected in your content.
-                        You can continue to the next step.
+                        No template variables were detected in your content. You
+                        can continue to the next step.
                     </div>
 
                     <div class="flex flex-wrap gap-3">
-                        <Button type="button" variant="outline" @click="goToPrevious">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            @click="goToPrevious"
+                        >
                             Back
                         </Button>
                         <Button
                             type="button"
-                            :disabled="variablesForm.processing"
+                            :disabled="variablesForm.processing || isReadOnly"
                             @click="saveVariables"
                         >
-                            {{ variablesForm.processing ? 'Saving…' : 'Save & continue' }}
+                            {{
+                                variablesForm.processing
+                                    ? 'Saving…'
+                                    : 'Save & continue'
+                            }}
                         </Button>
                     </div>
                 </div>
@@ -1144,7 +1201,7 @@ watch(
                         :filter-countries="props.filterCountries ?? []"
                         :filter-timezones="props.filterTimezones ?? []"
                         :processing="filtersForm.processing"
-                        :can-edit="Boolean(currentDraft)"
+                        :can-edit="Boolean(currentDraft) && !isReadOnly"
                         :filters-error="filtersForm.errors.filters"
                         :segment-error="filtersForm.errors.segment_id"
                         :require-list-filter="false"
@@ -1154,20 +1211,30 @@ watch(
 
                     <div
                         class="rounded-[var(--bm-radius)] border px-4 py-3 text-sm"
-                        style="background-color: var(--bm-base); border-color: var(--bm-border);"
+                        style="
+                            background-color: var(--bm-base);
+                            border-color: var(--bm-border);
+                        "
                     >
                         <span
                             v-if="recipientCountLoading"
-                            style="color: var(--bm-text-3);"
+                            style="color: var(--bm-text-3)"
                         >
                             Calculating recipients…
                         </span>
-                        <span v-else-if="recipientCount !== null" style="color: var(--bm-text-2);">
+                        <span
+                            v-else-if="recipientCount !== null"
+                            style="color: var(--bm-text-2)"
+                        >
                             This newsletter will be sent to
                             <span
                                 class="font-semibold tabular-nums"
-                                style="font-family: var(--bm-font-mono); color: var(--bm-text-1);"
-                            >{{ recipientCount.toLocaleString() }}</span>
+                                style="
+                                    font-family: var(--bm-font-mono);
+                                    color: var(--bm-text-1);
+                                "
+                                >{{ recipientCount.toLocaleString() }}</span
+                            >
                             {{ recipientCount === 1 ? 'contact' : 'contacts' }}.
                         </span>
                     </div>
@@ -1175,16 +1242,13 @@ watch(
 
                 <!-- Step 4 — Preview -->
                 <div v-else-if="currentStep === 3" class="space-y-5">
-                    <div
-                        v-if="currentDraft"
-                        class="space-y-4"
-                    >
+                    <div v-if="currentDraft" class="space-y-4">
                         <div
                             v-if="currentDraft.ab_test_enabled"
                             class="flex gap-1"
                         >
                             <button
-                                v-for="variant in (['a', 'b'] as const)"
+                                v-for="variant in ['a', 'b'] as const"
                                 :key="variant"
                                 type="button"
                                 class="rounded-[var(--bm-radius)] px-3 py-1.5 text-sm font-medium transition-colors"
@@ -1206,17 +1270,24 @@ watch(
 
                         <div
                             class="rounded-[var(--bm-radius)] border px-4 py-3"
-                            style="background-color: var(--bm-base); border-color: var(--bm-border);"
+                            style="
+                                background-color: var(--bm-base);
+                                border-color: var(--bm-border);
+                            "
                         >
                             <p
-                                class="text-[10px] font-semibold uppercase tracking-widest"
-                                style="color: var(--bm-text-3);"
+                                class="text-[10px] font-semibold tracking-widest uppercase"
+                                style="color: var(--bm-text-3)"
                             >
                                 Subject
                             </p>
-                            <p class="mt-1 text-sm" style="color: var(--bm-text-1);">
+                            <p
+                                class="mt-1 text-sm"
+                                style="color: var(--bm-text-1)"
+                            >
                                 {{
-                                    currentDraft.ab_test_enabled && previewVariant === 'b'
+                                    currentDraft.ab_test_enabled &&
+                                    previewVariant === 'b'
                                         ? (currentDraft.subject_b ?? '—')
                                         : (currentDraft.subject ?? '—')
                                 }}
@@ -1225,11 +1296,15 @@ watch(
 
                         <div
                             class="rounded-[var(--bm-radius)] border bg-white"
-                            style="border-color: var(--bm-border); overflow: hidden;"
+                            style="
+                                border-color: var(--bm-border);
+                                overflow: hidden;
+                            "
                         >
                             <HtmlPreview
                                 :html="
-                                    (currentDraft.ab_test_enabled && previewVariant === 'b'
+                                    (currentDraft.ab_test_enabled &&
+                                    previewVariant === 'b'
                                         ? (currentDraft.html_content_b ?? '')
                                         : (currentDraft.html_content ?? '')) ||
                                     '<p style=\'color:#6b7280\'>Add content to see a preview.</p>'
@@ -1240,13 +1315,20 @@ watch(
                     <div
                         v-else
                         class="rounded-[var(--bm-radius)] border border-dashed px-4 py-6 text-center text-sm"
-                        style="border-color: var(--bm-border); color: var(--bm-text-3);"
+                        style="
+                            border-color: var(--bm-border);
+                            color: var(--bm-text-3);
+                        "
                     >
                         Save your draft to see a preview.
                     </div>
 
                     <div class="flex flex-wrap gap-3">
-                        <Button type="button" variant="outline" @click="goToPrevious">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            @click="goToPrevious"
+                        >
                             Back
                         </Button>
                         <Button
@@ -1269,32 +1351,43 @@ watch(
                     <!-- Audience summary -->
                     <div
                         class="rounded-[var(--bm-radius)] border"
-                        style="background-color: var(--bm-base); border-color: var(--bm-border); overflow: hidden;"
+                        style="
+                            background-color: var(--bm-base);
+                            border-color: var(--bm-border);
+                            overflow: hidden;
+                        "
                     >
                         <div
                             class="flex items-center justify-between gap-3 border-b px-4 py-2.5"
-                            style="border-color: var(--bm-border);"
+                            style="border-color: var(--bm-border)"
                         >
                             <p
-                                class="text-[10px] font-semibold uppercase tracking-widest"
-                                style="color: var(--bm-text-3);"
+                                class="text-[10px] font-semibold tracking-widest uppercase"
+                                style="color: var(--bm-text-3)"
                             >
                                 Audience
                             </p>
                             <span
                                 v-if="recipientCountLoading"
                                 class="text-xs"
-                                style="color: var(--bm-text-3);"
+                                style="color: var(--bm-text-3)"
                             >
                                 Calculating…
                             </span>
                             <span
                                 v-else-if="recipientCount !== null"
                                 class="text-xs tabular-nums"
-                                style="font-family: var(--bm-font-mono); color: var(--bm-text-1);"
+                                style="
+                                    font-family: var(--bm-font-mono);
+                                    color: var(--bm-text-1);
+                                "
                             >
                                 {{ recipientCount.toLocaleString() }}
-                                {{ recipientCount === 1 ? 'contact' : 'contacts' }}
+                                {{
+                                    recipientCount === 1
+                                        ? 'contact'
+                                        : 'contacts'
+                                }}
                             </span>
                         </div>
                         <div class="space-y-2 px-4 py-3">
@@ -1303,12 +1396,26 @@ watch(
                                     v-for="(filter, index) in previewFilters"
                                     :key="index"
                                     class="rounded-[var(--bm-radius-sm)] border px-3 py-2 text-sm"
-                                    style="background-color: var(--bm-surface); border-color: var(--bm-border); color: var(--bm-text-2);"
+                                    style="
+                                        background-color: var(--bm-surface);
+                                        border-color: var(--bm-border);
+                                        color: var(--bm-text-2);
+                                    "
                                 >
-                                    {{ filterToSentence(filter, index, filterSentenceContext) }}
+                                    {{
+                                        filterToSentence(
+                                            filter,
+                                            index,
+                                            filterSentenceContext,
+                                        )
+                                    }}
                                 </div>
                             </template>
-                            <p v-else class="text-sm" style="color: var(--bm-text-3);">
+                            <p
+                                v-else
+                                class="text-sm"
+                                style="color: var(--bm-text-3)"
+                            >
                                 No filters. Sends to all active contacts.
                             </p>
                         </div>
@@ -1319,16 +1426,22 @@ watch(
                         <label
                             for="schedule_identity"
                             class="text-sm font-medium"
-                            style="color: var(--bm-text-1);"
+                            style="color: var(--bm-text-1)"
                         >
                             Send from
                         </label>
                         <select
                             id="schedule_identity"
                             v-model="scheduleForm.email_identity_id"
-                            class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                            style="background-color: var(--bm-base); border-color: var(--bm-border); color: var(--bm-text-1);"
-                            :disabled="scheduleForm.processing || !hasEmailIdentities"
+                            class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                            style="
+                                background-color: var(--bm-base);
+                                border-color: var(--bm-border);
+                                color: var(--bm-text-1);
+                            "
+                            :disabled="
+                                scheduleForm.processing || !hasEmailIdentities
+                            "
                             required
                         >
                             <option value="" disabled>Select sender</option>
@@ -1337,24 +1450,31 @@ watch(
                                 :key="identity.id"
                                 :value="String(identity.id)"
                             >
-                                {{ identity.name ?? identity.email }} &lt;{{ identity.email }}&gt;
+                                {{ identity.name ?? identity.email }} &lt;{{
+                                    identity.email
+                                }}&gt;
                             </option>
                         </select>
-                        <InputError :message="scheduleForm.errors.email_identity_id" />
+                        <InputError
+                            :message="scheduleForm.errors.email_identity_id"
+                        />
                         <p
                             v-if="!hasEmailIdentities"
                             class="text-xs"
-                            style="color: var(--bm-text-3);"
+                            style="color: var(--bm-text-3)"
                         >
                             Add an email identity first to send newsletters.
                         </p>
                     </div>
 
                     <!-- Projects -->
-                    <div v-if="(props.projects ?? []).length > 0" class="grid gap-1.5">
+                    <div
+                        v-if="(props.projects ?? []).length > 0"
+                        class="grid gap-1.5"
+                    >
                         <span
                             class="text-sm font-medium"
-                            style="color: var(--bm-text-1);"
+                            style="color: var(--bm-text-1)"
                         >
                             Projects
                         </span>
@@ -1362,18 +1482,23 @@ watch(
                             v-model="scheduleForm.project_ids"
                             :options="props.projects ?? []"
                         />
-                        <InputError :message="scheduleForm.errors.project_ids" />
+                        <InputError
+                            :message="scheduleForm.errors.project_ids"
+                        />
                     </div>
 
                     <!-- Schedule for later -->
                     <div
                         class="space-y-3 rounded-[var(--bm-radius)] border p-4"
-                        style="background-color: var(--bm-base); border-color: var(--bm-border);"
+                        style="
+                            background-color: var(--bm-base);
+                            border-color: var(--bm-border);
+                        "
                     >
                         <label
                             for="scheduled_for"
                             class="text-sm font-medium"
-                            style="color: var(--bm-text-1);"
+                            style="color: var(--bm-text-1)"
                         >
                             Schedule for later
                         </label>
@@ -1381,13 +1506,19 @@ watch(
                             id="scheduled_for"
                             v-model="scheduleForm.scheduled_for"
                             type="datetime-local"
-                            class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                            style="background-color: var(--bm-surface); border-color: var(--bm-border); color: var(--bm-text-1);"
+                            class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                            style="
+                                background-color: var(--bm-surface);
+                                border-color: var(--bm-border);
+                                color: var(--bm-text-1);
+                            "
                             :disabled="scheduleForm.processing"
                         />
-                        <InputError :message="scheduleForm.errors.scheduled_for" />
-                        <p class="text-xs" style="color: var(--bm-text-3);">
-                            Times shown in {{ timezoneLabel }}.
+                        <InputError
+                            :message="scheduleForm.errors.scheduled_for"
+                        />
+                        <p class="text-xs" style="color: var(--bm-text-3)">
+                            Times are in {{ timezoneLabel }}.
                         </p>
                         <div class="flex flex-wrap gap-3 pt-1">
                             <Button
@@ -1409,7 +1540,10 @@ watch(
                             <Button
                                 type="button"
                                 variant="outline"
-                                :disabled="scheduleForm.processing || !canSubmitSchedule"
+                                :disabled="
+                                    scheduleForm.processing ||
+                                    !canSubmitSchedule
+                                "
                                 @click="askToSend('send_now')"
                             >
                                 <PhPaperPlaneTilt :size="14" class="mr-1.5" />
@@ -1423,7 +1557,10 @@ watch(
                             <Button
                                 type="button"
                                 variant="ghost"
-                                :disabled="scheduleForm.processing || !canSubmitSchedule"
+                                :disabled="
+                                    scheduleForm.processing ||
+                                    !canSubmitSchedule
+                                "
                                 @click="submitSchedule('draft')"
                             >
                                 {{
@@ -1439,13 +1576,19 @@ watch(
                     <!-- Test email -->
                     <div
                         class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--bm-radius)] border px-4 py-3"
-                        style="background-color: var(--bm-base); border-color: var(--bm-border);"
+                        style="
+                            background-color: var(--bm-base);
+                            border-color: var(--bm-border);
+                        "
                     >
                         <div>
-                            <p class="text-sm font-medium" style="color: var(--bm-text-1);">
+                            <p
+                                class="text-sm font-medium"
+                                style="color: var(--bm-text-1)"
+                            >
                                 Send yourself a test
                             </p>
-                            <p class="text-xs" style="color: var(--bm-text-3);">
+                            <p class="text-xs" style="color: var(--bm-text-3)">
                                 <template v-if="selectedIdentityLabel">
                                     Delivered from {{ selectedIdentityLabel }}
                                 </template>
@@ -1465,7 +1608,11 @@ watch(
                             "
                             @click="sendTestMail"
                         >
-                            {{ isSendingTestMail ? 'Sending…' : 'Send test email' }}
+                            {{
+                                isSendingTestMail
+                                    ? 'Sending…'
+                                    : 'Send test email'
+                            }}
                         </Button>
                     </div>
 
@@ -1494,15 +1641,7 @@ watch(
             :without-unsubscribe-link="partsWithoutUnsubscribeLink"
             @confirm="confirmSend"
         />
-        <ConfirmDialog
-            :is-open="pendingStepUrl !== null"
-            title="Leave without saving?"
-            description="This step has changes that are not saved. If you leave, you lose them."
-            confirm-label="Leave"
-            cancel-label="Stay"
-            @update:is-open="(open?: boolean) => !open && (pendingStepUrl = null)"
-            @confirm="leaveStep"
-        />
+        <LeaveGuardDialog :guard="leaveGuard" />
 
         <ConfirmDialog
             v-model:is-open="showEmptyFiltersConfirm"

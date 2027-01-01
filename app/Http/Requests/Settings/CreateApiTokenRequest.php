@@ -40,6 +40,18 @@ class CreateApiTokenRequest extends FormRequest
     }
 
     /**
+     * The error messages use the label of the form field.
+     *
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'name' => 'token name',
+        ];
+    }
+
+    /**
      * @return list<string>
      */
     public function abilities(): array

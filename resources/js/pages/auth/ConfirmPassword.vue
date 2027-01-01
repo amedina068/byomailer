@@ -27,6 +27,7 @@ import { store } from '@/routes/password/confirm';
                     <Label htmlFor="password">Password</Label>
                     <Input
                         id="password"
+                        :error="errors.password"
                         type="password"
                         name="password"
                         class="mt-1 block w-full"
@@ -35,7 +36,7 @@ import { store } from '@/routes/password/confirm';
                         autofocus
                     />
 
-                    <InputError :message="errors.password" />
+                    <InputError field="password" :message="errors.password" />
                 </div>
 
                 <div class="flex items-center">

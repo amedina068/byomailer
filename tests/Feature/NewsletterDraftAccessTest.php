@@ -26,7 +26,7 @@ class NewsletterDraftAccessTest extends TestCase
     {
         $viewer = $this->member(UserRole::Viewer);
 
-        $this->actingAs($viewer)->get('/newsletters/create')->assertRedirect(route('newsletters.index'));
+        $this->actingAs($viewer)->get('/newsletters/create')->assertOk();
 
         $this->assertSame(0, $this->drafts());
     }
@@ -45,7 +45,7 @@ class NewsletterDraftAccessTest extends TestCase
                 'Sec-Fetch-Mode' => 'navigate',
             ])
             ->get('/newsletters/create')
-            ->assertRedirect(route('newsletters.index'));
+            ->assertOk();
 
         $this->assertSame(0, $this->drafts());
     }
@@ -71,7 +71,11 @@ class NewsletterDraftAccessTest extends TestCase
     {
         $member = $this->member($role);
 
-        $response = $this->actingAs($member)->post('/newsletters');
+        $response = $this->actingAs($member)->post('/newsletters', [
+            'title' => 'May news',
+            'subject' => 'Hello',
+            'html_content' => '<p>Hello</p>',
+        ]);
 
         $newsletter = Newsletter::withoutGlobalScopes()->sole();
 

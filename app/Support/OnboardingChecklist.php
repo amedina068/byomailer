@@ -72,8 +72,8 @@ class OnboardingChecklist
                 'key' => 'send_newsletter',
                 'label' => 'Send a newsletter',
                 'completed' => (bool) $checks->has_sent_newsletter,
-                'href' => '/newsletters',
-                'method' => 'post',
+                'href' => '/newsletters/create',
+                'method' => 'get',
                 'adminOnly' => false,
             ],
         ];

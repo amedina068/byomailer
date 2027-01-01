@@ -7,6 +7,7 @@ use App\Models\BlacklistedEmail;
 use App\Models\Contact;
 use App\Models\ContactMail;
 use App\Models\EmailCredential;
+use App\Models\Tag;
 use App\Models\User;
 use App\Models\VisualAutomation;
 use App\Models\VisualAutomationContactStep;
@@ -73,6 +74,38 @@ class VisualAutomationSendEmailTest extends TestCase
 
         $this->assertStringContainsString('/unsubscribe/'.$mail->uuid, $mailable->render());
         $this->assertSame('<'.$mail->one_click_unsubscribe_link.'>', $mailable->headers()->text['List-Unsubscribe']);
+    }
+
+    public function test_a_conditional_section_shows_only_to_a_contact_that_matches(): void
+    {
+        ['user' => $user, 'automation' => $automation, 'email' => $email, 'contact' => $contact] = $this->automationWithEmail();
+        $contact->tags()->attach(Tag::factory()->for($user)->create(['name' => 'vip']));
+        $other = Contact::factory()->for($user)->create();
+        $condition = e((string) json_encode([['connector' => 'and', 'category' => 'tags', 'mode' => 'any', 'values' => ['vip']]]));
+        $email->message->update(['html_content' => '<p>Hi</p><div data-bm-condition="'.$condition.'"><p>VIP code</p></div>']);
+        $this->fakeEmailSends();
+
+        $enrollments = [$this->engine()->enroll($automation, $contact), $this->engine()->enroll($automation, $other)];
+        $this->engine()->processAllPending();
+
+        [$vip, $plain] = array_map(fn ($enrollment): string => (new NewsletterMail($this->mailOf($enrollment)->fresh()))->render(), $enrollments);
+        $this->assertStringContainsString('VIP code', $vip);
+        $this->assertStringContainsString('Hi', $plain);
+        $this->assertStringNotContainsString('VIP code', $plain);
+    }
+
+    public function test_a_liquid_tag_alone_in_a_paragraph_leaves_no_empty_paragraph(): void
+    {
+        ['automation' => $automation, 'email' => $email, 'contact' => $contact] = $this->automationWithEmail();
+        $email->message->update(['html_content' => '<p>{% if email %}</p><p>Hello</p><p class="x"> {% endif %} </p>']);
+        $this->fakeEmailSends();
+
+        $enrollment = $this->engine()->enroll($automation, $contact);
+        $this->engine()->processAllPending();
+
+        $html = (new NewsletterMail($this->mailOf($enrollment)->fresh()))->render();
+        $this->assertStringContainsString('<p>Hello</p>', $html);
+        $this->assertSame(1, substr_count($html, '<p'));
     }
 
     public function test_a_step_that_runs_again_does_not_send_a_second_email(): void

@@ -3,7 +3,8 @@
 namespace App\Http\Requests;
 
 use App\Http\Requests\Concerns\ValidatesClientTemplate;
-use App\Rules\SafeHtml;
+use App\Models\VisualAutomationEmail;
+use App\Rules\ContentFieldRules;
 use App\Support\ContentSlot;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
@@ -28,10 +29,12 @@ class SaveVisualAutomationEmailRequest extends FormRequest
      */
     public function rules(): array
     {
+        $stored = VisualAutomationEmail::storedMessage((int) $this->route()->originalParameter('visualAutomation'), (string) $this->route('nodeId'));
+
         return [
-            'subject' => ['nullable', 'string', 'max:255'],
-            'preview_text' => ['nullable', 'string', 'max:255', new SafeHtml],
-            'content' => ['nullable', 'string', 'max:524288', new SafeHtml],
+            'subject' => ['nullable', 'string', 'max:255', ...ContentFieldRules::subject($stored?->subject)],
+            'preview_text' => ['nullable', 'string', 'max:255', ...ContentFieldRules::previewText($stored?->preview_text)],
+            'content' => ['nullable', 'string', 'max:524288', ...ContentFieldRules::htmlBody($stored?->html_content)],
             'email_template_id' => ['nullable', 'integer', $this->clientTemplateExistsRule()],
             'email_identity_id' => [
                 'nullable',

@@ -5,6 +5,7 @@ import MailListController from '@/actions/App/Http/Controllers/MailListControlle
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { useAccessLevel } from '@/composables/useAccessLevel';
 
 interface Props {
     redirectTo?: string;
@@ -21,6 +22,7 @@ const emit = defineEmits<{
 }>();
 
 const storeRoute = MailListController.store();
+const { isReadOnly } = useAccessLevel();
 
 const handleSuccess = () => {
     emit('success');
@@ -68,7 +70,7 @@ const handleSuccess = () => {
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
-            <Button type="submit" :disabled="processing">
+            <Button type="submit" :disabled="processing || isReadOnly">
                 <Spinner v-if="processing" class="mr-2" />
                 Create list
             </Button>

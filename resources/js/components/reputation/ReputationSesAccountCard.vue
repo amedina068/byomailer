@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 import { index as credentialsIndex } from '@/actions/App/Http/Controllers/Settings/EmailCredentialController';
+import { useDateFormat } from '@/composables/useDateFormat';
 import { useIsAdmin } from '@/composables/useIsAdmin';
 import { useSesAccountStatus } from '@/composables/useSesAccountStatus';
 
@@ -23,6 +24,7 @@ const mono = 'font-(family-name:--bm-font-mono)';
 const link = 'font-medium text-(--bm-text-1) underline underline-offset-4';
 
 const { isPaused, isUnderReview } = useSesAccountStatus(() => props.credential);
+const { formatDateTime } = useDateFormat();
 
 const status = computed(() => {
     const c = props.credential;
@@ -65,12 +67,7 @@ const facts = computed(() => {
         ['Sent in 24h', n(c?.sent_last_24_hours)],
         ['24h quota', n(c?.max_24_hour_send)],
         ['Max per second', n(c?.max_send_rate)],
-        [
-            'Last checked',
-            c?.quota_fetched_at
-                ? new Date(c.quota_fetched_at).toLocaleString()
-                : '—',
-        ],
+        ['Last checked', formatDateTime(c?.quota_fetched_at)],
     ];
 });
 </script>

@@ -229,6 +229,7 @@ CREATE TABLE IF NOT EXISTS "users"(
   "is_owner" tinyint(1) not null default '0',
   "deactivated_at" datetime,
   "google_id" varchar,
+  "setup_guide_hidden_at" datetime,
   foreign key("client_id") references "clients"("id") on delete cascade
 );
 CREATE UNIQUE INDEX "users_email_unique" on "users"("email");
@@ -770,6 +771,7 @@ CREATE TABLE IF NOT EXISTS "messages"(
   "email_template_id" integer,
   "template_slot_content" text,
   "preview_text" varchar,
+  "legacy_placeholders" tinyint(1) not null default '0',
   foreign key("user_id") references "users"("id") on delete cascade on update no action,
   foreign key("email_identity_id") references "email_identities"("id") on delete set null on update no action,
   foreign key("email_template_id") references "email_templates"("id") on delete set null on update no action,
@@ -1066,9 +1068,11 @@ INSERT INTO migrations VALUES(116,'2026_11_25_043224_add_aws_role_to_email_crede
 INSERT INTO migrations VALUES(117,'2026_12_17_000001_add_next_check_at_to_visual_automation_contact_steps_table',1);
 INSERT INTO migrations VALUES(118,'2026_12_17_100000_add_reentry_to_visual_automations',1);
 INSERT INTO migrations VALUES(119,'2026_12_17_200000_create_visual_automation_emails_table',1);
-INSERT INTO migrations VALUES(120,'2026_12_21_100000_add_link_name_and_client_details_to_contact_mail_clicks_table',1);
-INSERT INTO migrations VALUES(121,'2026_12_22_042959_add_exit_reason_to_visual_automation_enrollments_table',1);
-INSERT INTO migrations VALUES(122,'2026_12_22_120000_add_start_depth_to_visual_automation_enrollments_table',1);
-INSERT INTO migrations VALUES(123,'2026_12_29_150000_add_record_indexes_to_contact_pivot_tables',1);
-INSERT INTO migrations VALUES(124,'2026_12_31_000001_add_email_key_to_contacts_table',1);
+INSERT INTO migrations VALUES(120,'2026_12_18_154230_add_setup_guide_hidden_at_to_users_table',1);
+INSERT INTO migrations VALUES(121,'2026_12_21_100000_add_link_name_and_client_details_to_contact_mail_clicks_table',1);
+INSERT INTO migrations VALUES(122,'2026_12_22_042959_add_exit_reason_to_visual_automation_enrollments_table',1);
+INSERT INTO migrations VALUES(123,'2026_12_22_120000_add_start_depth_to_visual_automation_enrollments_table',1);
+INSERT INTO migrations VALUES(124,'2026_12_29_150000_add_record_indexes_to_contact_pivot_tables',1);
+INSERT INTO migrations VALUES(125,'2026_12_31_000001_add_email_key_to_contacts_table',1);
+INSERT INTO migrations VALUES(126,'2027_01_01_000001_add_legacy_placeholders_to_messages_table',1);
 COMMIT;

@@ -1,0 +1,1 @@
+- In the email editors, the browser Back button now closes an open editor dialog ("Who sees this section?", Insert link, Insert block, Image gallery, Choose a template) and keeps you on the page with your edits. Back on a page with unsaved changes now asks "Leave without saving?" before the page changes.

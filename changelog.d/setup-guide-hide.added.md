@@ -1,0 +1,1 @@
+- You can hide the setup guide with the new "Hide guide" button in the guide. BYOMailer keeps this choice for your user only, so it stays after a reload, in another browser and after you log in again. To open the guide again, select "Show setup guide" in the menu under your name.

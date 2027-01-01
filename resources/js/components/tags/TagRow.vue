@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { useRelativeTime } from '@/composables/useRelativeTime';
+import { useDateFormat } from '@/composables/useDateFormat';
 
 interface TagRowData {
     id: number;
@@ -14,22 +14,25 @@ const props = defineProps<{
     tag: TagRowData;
 }>();
 
-const { formatRelative } = useRelativeTime();
+const { formatDate, formatDateTime } = useDateFormat();
 
-const createdLabel = computed(() =>
-    formatRelative(props.tag.created_at, { emptyLabel: '—', withYear: true }),
-);
+const createdLabel = computed(() => formatDate(props.tag.created_at));
 </script>
 
 <template>
     <tr class="bg-card/50">
-        <td class="px-4 py-3 font-medium">{{ tag.name }}</td>
+        <td class="px-4 py-3 font-medium">
+            <span class="block max-w-48 wrap-break-word sm:max-w-xs">{{
+                tag.name
+            }}</span>
+        </td>
         <td class="px-4 py-3" style="font-family: var(--bm-font-mono)">
             {{ tag.contacts_count ?? 0 }}
         </td>
         <td
             class="px-4 py-3"
             style="font-family: var(--bm-font-mono); color: var(--bm-text-4)"
+            :title="formatDateTime(tag.created_at)"
         >
             {{ createdLabel }}
         </td>

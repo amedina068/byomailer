@@ -113,7 +113,9 @@ function globalResubscribe(): void {
 </script>
 
 <template>
-    <main class="min-h-dvh bg-background px-6 py-12 text-zinc-900 antialiased">
+    <main
+        class="light min-h-dvh bg-background px-6 py-12 text-zinc-900 antialiased"
+    >
         <Head title="Email preferences" />
 
         <div class="mx-auto max-w-xl space-y-8">

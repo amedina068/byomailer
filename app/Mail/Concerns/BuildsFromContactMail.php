@@ -10,7 +10,9 @@ use App\Models\SequenceStep;
 use App\Models\TestMail;
 use App\Support\EmailHtmlCleaner;
 use App\Support\HtmlToText;
+use App\Support\Liquid\LiquidException;
 use App\Support\ReplacesBlockVariables;
+use App\Support\TemplatePlaceholders;
 use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Mail\Mailables\Headers;
@@ -107,23 +109,36 @@ trait BuildsFromContactMail
         $previewText = (string) ($message?->preview_text ?? '');
 
         $client = $this->resolveClient();
+        $liquid = $message?->usesLiquid() ?? false;
 
         // Expand the blocks in the HTML first. The plain part is derived from
         // the expanded HTML, so a block cannot land in `text/plain` with its
         // tags intact. A stored text body gets the text rendering of the block.
-        $htmlContent = EmailHtmlCleaner::clean($this->replaceBlockVariables($htmlContent, $client));
-        $previewText = $this->replaceBlockVariablesAsText($previewText, $client);
+        $htmlContent = $this->replaceBlockVariables($htmlContent, $client);
+        $previewText = $this->replaceBlockVariablesAsText($previewText, $client, $liquid);
 
-        $textContent = $message?->currentTemplate() !== null || $message?->text_content === null
-            ? HtmlToText::convert($htmlContent)
-            : $this->replaceBlockVariablesAsText($message->text_content, $client);
+        $storedText = $message?->currentTemplate() === null && $message?->text_content !== null && ! $message->hasConditionalSections()
+            ? $this->replaceBlockVariablesAsText($message->text_content, $client, $liquid)
+            : null;
 
-        // Pass 2: Replace contact template variables ({{ name }}, {{ email }}, etc.)
-        // The HTML part gets escaped values. The text part keeps raw values.
-        if ($message) {
-            $htmlContent = $message->replaceTemplateVariablesInHtml($htmlContent, $templateData);
-            $textContent = $message->replaceTemplateVariables($textContent, $templateData);
-            $previewText = $message->replaceTemplateVariables($previewText, $templateData);
+        if ($message !== null && $liquid) {
+            // The HTML parser moves Liquid code between table rows and closes an
+            // open section. So the cleaner and the text conversion read the
+            // rendered HTML.
+            $htmlContent = EmailHtmlCleaner::clean($this->renderPart($message, 'content', TemplatePlaceholders::unwrapTags($htmlContent), $templateData), liquid: false);
+            $textContent = $storedText === null ? HtmlToText::convert($htmlContent) : $this->renderPart($message, 'content', $storedText, $templateData, html: false);
+            $previewText = $this->renderPart($message, 'preview text', $previewText, $templateData, html: false);
+        } else {
+            $htmlContent = EmailHtmlCleaner::clean($htmlContent, liquid: false);
+            $textContent = $storedText ?? HtmlToText::convert($htmlContent, liquid: false);
+
+            // Replace contact template variables ({{ name }}, {{ email }}, etc.)
+            // The HTML part gets escaped values. The text part keeps raw values.
+            if ($message) {
+                $htmlContent = $this->renderPart($message, 'content', $htmlContent, $templateData);
+                $textContent = $this->renderPart($message, 'content', $textContent, $templateData, html: false);
+                $previewText = $this->renderPart($message, 'preview text', $previewText, $templateData, html: false);
+            }
         }
 
         return [
@@ -151,13 +166,28 @@ trait BuildsFromContactMail
 
         // A subject line is plain text, so a block resolves to its text form.
         $client = $this->resolveClient();
-        $subject = $this->replaceBlockVariablesAsText($subject, $client);
+        $subject = $this->replaceBlockVariablesAsText($subject, $client, $message?->usesLiquid() ?? false);
 
-        if ($message) {
-            return $message->replaceTemplateVariables($subject, $templateData);
+        return $message ? $this->renderPart($message, 'subject', $subject, $templateData, html: false) : $subject;
+    }
+
+    /**
+     * Render one part of the message. A Liquid error gets the name of the
+     * part, so a test send can tell the author where the error is.
+     *
+     * @param  array<string, mixed>  $templateData
+     *
+     * @throws LiquidException
+     */
+    private function renderPart(Message $message, string $part, string $content, array $templateData, bool $html = true): string
+    {
+        try {
+            return $message->render($content, $templateData, $html);
+        } catch (LiquidException $exception) {
+            $exception->part ??= $part;
+
+            throw $exception;
         }
-
-        return $subject;
     }
 
     /**
@@ -185,10 +215,12 @@ trait BuildsFromContactMail
     }
 
     /**
-     * Resolve the Message model — prefer the mailable's message, fall back to contactMail's direct message.
+     * Resolve the Message model: the message of the contactMail first, then
+     * the message of the mailable. `Newsletter::message()` has no variant
+     * filter, so only the contactMail knows the message of A/B variant B.
      */
     protected function resolveMessage(): ?Message
     {
-        return $this->contactMail->mailable?->message ?? $this->contactMail->message;
+        return $this->contactMail->message ?? $this->contactMail->mailable?->message;
     }
 }

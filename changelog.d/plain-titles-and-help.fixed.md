@@ -1,0 +1,1 @@
+- The newsletter editor now says "Edit newsletter" for a saved newsletter. "Create newsletter" shows only for a new draft with no content. The SES setup steps, the main menu and each settings page now explain their technical words in plain English.

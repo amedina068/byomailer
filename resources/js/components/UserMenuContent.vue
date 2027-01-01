@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
+import { PhClipboardText } from '@phosphor-icons/vue';
 import { LogOut, Settings } from 'lucide-vue-next';
 
 import {
@@ -9,6 +10,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import UserInfo from '@/components/UserInfo.vue';
+import { useOnboardingChecklist } from '@/composables/useOnboardingChecklist';
 import { logout } from '@/routes';
 import { edit } from '@/routes/profile';
 import type { User } from '@/types';
@@ -22,6 +24,8 @@ const handleLogout = () => {
 };
 
 defineProps<Props>();
+
+const { canShowAgain, showGuide } = useOnboardingChecklist();
 </script>
 
 <template>
@@ -32,6 +36,15 @@ defineProps<Props>();
     </DropdownMenuLabel>
     <DropdownMenuSeparator />
     <DropdownMenuGroup>
+        <DropdownMenuItem
+            v-if="canShowAgain"
+            class="cursor-pointer"
+            data-test="show-setup-guide"
+            @select="showGuide"
+        >
+            <PhClipboardText :size="16" class="mr-2" />
+            Show setup guide
+        </DropdownMenuItem>
         <DropdownMenuItem :as-child="true">
             <Link class="block w-full cursor-pointer" :href="edit()" prefetch>
                 <Settings class="mr-2 h-4 w-4" />

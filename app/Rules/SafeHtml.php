@@ -2,6 +2,7 @@
 
 namespace App\Rules;
 
+use App\Support\Liquid;
 use Closure;
 use DOMDocument;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -52,6 +53,11 @@ class SafeHtml implements ValidationRule
     /**
      * Run the validation rule.
      *
+     * Liquid can join two safe halves into a forbidden word, for example
+     * `java{% if true %}{% endif %}script:`. So the checks also run on the
+     * value with its Liquid tags and outputs removed. A join across an
+     * `{% else %}` branch still passes here. The render-time check catches it.
+     *
      * @param  Closure(string, ?string=): PotentiallyTranslatedString  $fail
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
@@ -62,25 +68,38 @@ class SafeHtml implements ValidationRule
             return;
         }
 
-        foreach (self::FORBIDDEN_TAGS as $tag) {
-            if (preg_match('/<\s*\/?\s*'.$tag.'[\s>\/]/i', $value)) {
-                $fail('The :attribute contains unsafe HTML. The <'.$tag.'> tag is not allowed.');
+        $violation = self::violation($value) ?? self::violation(Liquid::strip($value));
 
-                return;
-            }
-        }
+        if ($violation !== null) {
+            $fail($violation);
 
-        foreach (self::FORBIDDEN_PATTERNS as $pattern) {
-            if (preg_match($pattern, $value)) {
-                $fail('The :attribute contains unsafe HTML content.');
-
-                return;
-            }
+            return;
         }
 
         if (! $this->isValidHtml($value)) {
             $fail('The :attribute contains invalid HTML.');
         }
+    }
+
+    /**
+     * The message of the first forbidden tag or pattern in the HTML, or null
+     * when the HTML has none. The message has an `:attribute` placeholder.
+     */
+    public static function violation(string $html): ?string
+    {
+        foreach (self::FORBIDDEN_TAGS as $tag) {
+            if (preg_match('/<\s*\/?\s*'.$tag.'[\s>\/]/i', $html)) {
+                return 'The :attribute contains unsafe HTML. The <'.$tag.'> tag is not allowed.';
+            }
+        }
+
+        foreach (self::FORBIDDEN_PATTERNS as $pattern) {
+            if (preg_match($pattern, $html)) {
+                return 'The :attribute contains unsafe HTML content.';
+            }
+        }
+
+        return null;
     }
 
     private function isValidHtml(string $value): bool

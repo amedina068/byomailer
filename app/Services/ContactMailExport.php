@@ -6,7 +6,9 @@ use App\Models\Client;
 use App\Models\ContactMail;
 use App\Models\Message;
 use App\Support\ContactLinkMask;
+use App\Support\ContentConditions;
 use App\Support\HtmlToText;
+use App\Support\Liquid\LiquidException;
 use App\Support\ReplacesBlockVariables;
 use App\Support\SpreadsheetCell;
 use Carbon\CarbonInterface;
@@ -18,6 +20,13 @@ use Carbon\CarbonInterface;
  * The body follows the same steps as `BuildsFromContactMail::resolveMessageContent`.
  * The block expansion runs one time per message, not one time per row, so a
  * large export does not run a block query for each recipient.
+ *
+ * Liquid content renders with the stored template data of each row. A
+ * conditional section shows only when the stored results of the row
+ * (`bm_condition`) say so. The export does not evaluate a condition again,
+ * so the output stays the same after a contact changes. A render
+ * error does not stop the export: the cell then shows the content without
+ * the contact data, or no content when it has a conditional section. The first render error of an export goes to `report()`.
  *
  * The export hides the personal links of the contact, because a team member
  * reads the file.
@@ -32,9 +41,24 @@ class ContactMailExport
     private array $expandedBodies = [];
 
     /**
+     * @var array<int, string>
+     */
+    private array $expandedHtml = [];
+
+    /**
      * @var array<string, string>
      */
     private array $expandedSubjects = [];
+
+    /**
+     * One instance for each message, so the Liquid branch and the parsed
+     * template are kept across the chunks of the export.
+     *
+     * @var array<int, Message>
+     */
+    private array $messages = [];
+
+    private bool $reportedRenderError = false;
 
     public function __construct(
         private ?Message $fallbackMessage,
@@ -73,8 +97,10 @@ class ContactMailExport
      */
     public function row(ContactMail $contactMail): array
     {
-        $message = $contactMail->message ?? $this->fallbackMessage;
-        $templateData = $this->templateData($contactMail);
+        $message = $contactMail->message
+            ? $this->messages[$contactMail->message->id] ??= $contactMail->message
+            : $this->fallbackMessage;
+        $templateData = $this->templateData($contactMail, $message?->usesLiquid() ?? false);
 
         return array_map(fn (string $cell): string => SpreadsheetCell::escapeFormula(ContactLinkMask::text($cell)), [
             (string) $contactMail->contact?->email,
@@ -94,33 +120,73 @@ class ContactMailExport
             $this->timestamp($contactMail->rejected_at),
             $this->timestamp($contactMail->unsubscribed_at),
             (string) $contactMail->failure_reason,
-            $message ? $message->replaceTemplateVariables($this->expandedBody($message), $templateData) : '',
+            $message ? $this->body($message, $templateData) : '',
         ]);
     }
 
     /**
      * Stored template data plus the per-recipient links, as `NewsletterMail`
-     * builds it. Nested values are dropped because a placeholder takes a
-     * scalar only.
+     * builds it. A plain placeholder takes a scalar only, so nested values are
+     * dropped. Liquid content keeps them for its loops. The links are hidden
+     * before the render, because a Liquid filter can cut a link into parts.
      *
-     * @return array<string, string>
+     * @return array<string, mixed>
      */
-    private function templateData(ContactMail $contactMail): array
+    private function templateData(ContactMail $contactMail, bool $liquid): array
     {
         $stored = array_filter(
             $contactMail->template_data ?? [],
-            fn (mixed $value): bool => is_scalar($value) || $value === null,
+            fn (mixed $value): bool => $liquid || is_scalar($value) || $value === null,
         );
 
-        return array_map(fn (mixed $value): string => (string) $value, [
-            ...$stored,
-            'unsubscribe_url' => $contactMail->unsubscribe_link ?? '',
-            'preferences_url' => $contactMail->preferences_link ?? '',
-        ]);
+        $data = [
+            ...ContactLinkMask::data($stored),
+            'unsubscribe_url' => ContactLinkMask::text($contactMail->unsubscribe_link ?? ''),
+            'preferences_url' => ContactLinkMask::text($contactMail->preferences_link ?? ''),
+        ];
+
+        return $liquid ? $data : array_map(fn (mixed $value): string => (string) $value, $data);
     }
 
     /**
-     * @param  array<string, string>  $templateData
+     * The plain-text body of the mail. Liquid content without a stored text
+     * body renders as HTML first, the same as the send. A message with a
+     * conditional section always does, because its stored text holds the
+     * text of each section.
+     *
+     * @param  array<string, mixed>  $templateData
+     */
+    private function body(Message $message, array $templateData): string
+    {
+        if (! $message->usesLiquid() || ($message->text_content !== null && ! $message->hasConditionalSections())) {
+            return $this->render($message, $this->expandedBody($message), $templateData, html: false);
+        }
+
+        $html = $this->expandedHtml[$message->id] ??= $this->replaceBlockVariables((string) $message->html_content, $this->client);
+
+        return HtmlToText::convert($this->render($message, $html, $templateData, html: true));
+    }
+
+    /**
+     * @param  array<string, mixed>  $templateData
+     */
+    private function render(Message $message, string $content, array $templateData, bool $html): string
+    {
+        try {
+            return $message->render($content, $templateData, $html);
+        } catch (LiquidException $exception) {
+            if (! $this->reportedRenderError) {
+                $this->reportedRenderError = true;
+                report($exception);
+            }
+
+            // The raw content of a section shows its text to every row.
+            return ContentConditions::mentions($content) ? '' : $content;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $templateData
      */
     private function subject(ContactMail $contactMail, ?Message $message, array $templateData): string
     {
@@ -129,7 +195,7 @@ class ContactMailExport
         $this->expandedSubjects[$subject] ??= $this->replaceBlockVariablesAsText($subject, $this->client);
 
         return $message
-            ? $message->replaceTemplateVariables($this->expandedSubjects[$subject], $templateData)
+            ? $this->render($message, $this->expandedSubjects[$subject], $templateData, html: false)
             : $this->expandedSubjects[$subject];
     }
 
@@ -140,8 +206,8 @@ class ContactMailExport
     private function expandedBody(Message $message): string
     {
         return $this->expandedBodies[$message->id] ??= $message->text_content === null
-            ? HtmlToText::convert($this->replaceBlockVariables((string) $message->html_content, $this->client))
-            : $this->replaceBlockVariablesAsText($message->text_content, $this->client);
+            ? HtmlToText::convert($this->replaceBlockVariables((string) $message->html_content, $this->client), $message->usesLiquid())
+            : $this->replaceBlockVariablesAsText($message->text_content, $this->client, $message->usesLiquid());
     }
 
     private function timestamp(?CarbonInterface $value): string

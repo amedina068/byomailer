@@ -1,0 +1,1 @@
+- The floating setup guide no longer hides the end of a page. Pages keep empty space under the content while the guide shows, and on a phone the guide shows only its icon and count. The guide counts "setup tasks" and the dashboard card counts "SES steps", so each count says what it tracks.

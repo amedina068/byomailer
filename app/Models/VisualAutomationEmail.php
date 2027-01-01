@@ -48,6 +48,20 @@ class VisualAutomationEmail extends Model
     }
 
     /**
+     * The message that the node has now, or null for a new node. The save
+     * rules keep the Liquid errors that an old draft already has.
+     */
+    public static function storedMessage(int $visualAutomationId, string $nodeId): ?Message
+    {
+        return self::query()
+            ->with('message')
+            ->where('visual_automation_id', $visualAutomationId)
+            ->where('node_id', $nodeId)
+            ->first()
+            ?->message;
+    }
+
+    /**
      * The subject is the name of the email in the node summaries.
      *
      * @return Attribute<string|null, never>

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\SequenceStatus;
 use App\Models\Contact;
 use App\Models\ContactMail;
 use App\Models\Sequence;
@@ -217,5 +218,31 @@ class SequenceApiTest extends TestCase
     public function test_sequences_require_authentication(): void
     {
         $this->getJson('/api/v1/sequences')->assertUnauthorized();
+    }
+
+    /**
+     * The cursor holds each sort column. Before, it held only the name, so a
+     * draft that sorts by name before a live sequence was never returned,
+     * and a second sequence with the same name was skipped.
+     */
+    public function test_the_cursor_returns_each_sequence_once_with_live_first(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user, ['*']);
+        $this->actingAs($user);
+        Sequence::factory()->for($user)->create(['name' => 'Zeta', 'status' => SequenceStatus::Live]);
+        Sequence::factory()->for($user)->create(['name' => 'Alpha', 'status' => SequenceStatus::Draft]);
+        Sequence::factory()->for($user)->create(['name' => 'Alpha', 'status' => SequenceStatus::Draft]);
+
+        $names = [];
+        $cursor = null;
+
+        do {
+            $page = $this->getJson('/api/v1/sequences?per_page=1'.($cursor === null ? '' : '&cursor='.$cursor))->assertOk();
+            $names = [...$names, ...array_column($page->json('data'), 'name')];
+            $cursor = $page->json('meta.next_cursor');
+        } while ($cursor !== null && count($names) < 5);
+
+        $this->assertSame(['Zeta', 'Alpha', 'Alpha'], $names);
     }
 }

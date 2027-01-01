@@ -7,10 +7,11 @@ use App\Actions\UpdateVisualAutomation;
 use App\Http\Resources\VisualAutomationEmailResource;
 use App\Mcp\Concerns\DescribesMarkdownContent;
 use App\Mcp\Concerns\HandlesVisualAutomations;
+use App\Models\Message;
 use App\Models\User;
 use App\Models\VisualAutomation;
-use App\Rules\SafeHtml;
-use App\Rules\SafeTemplatedHtml;
+use App\Models\VisualAutomationEmail;
+use App\Rules\ContentFieldRules;
 use App\Support\EmailMarkdown;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Http\Request as HttpRequest;
@@ -38,7 +39,7 @@ class SaveVisualAutomationEmailTool extends Tool
         /** @var User $user */
         $user = $request->user();
 
-        $validator = Validator::make($request->all(), $this->rules($user));
+        $validator = Validator::make($request->all(), $this->rules($user, VisualAutomationEmail::storedMessage($request->integer('visual_automation_id'), (string) $request->string('node_id'))));
 
         if ($validator->fails()) {
             return Response::error("No change was saved. Fix these problems, then call this tool again:\n- ".implode("\n- ", $validator->errors()->all()));
@@ -72,15 +73,15 @@ class SaveVisualAutomationEmailTool extends Tool
     /**
      * @return array<string, mixed>
      */
-    private function rules(User $user): array
+    private function rules(User $user, ?Message $stored): array
     {
         return [
             'visual_automation_id' => ['required', 'integer'],
             'node_id' => ['required', 'string', 'max:'.SaveVisualAutomationEmail::MAX_NODE_ID_LENGTH],
-            'subject' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml],
-            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml],
-            'markdown_content' => EmailMarkdown::rules('markdown_content'),
+            'subject' => ['sometimes', 'nullable', 'string', 'max:255', ...ContentFieldRules::subject($stored?->subject)],
+            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', ...ContentFieldRules::previewText($stored?->preview_text)],
+            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', ...ContentFieldRules::htmlBody($stored?->html_content, templated: true)],
+            'markdown_content' => EmailMarkdown::rules('markdown_content', $stored?->html_content),
             'email_identity_id' => ['sometimes', 'nullable', 'integer', Rule::exists('email_identities', 'id')->where('client_id', $user->client_id)],
         ];
     }

@@ -75,6 +75,21 @@ const {
     { keepOne: true },
 );
 
+/** The name of the picked value, or its position when nothing is picked. */
+const removeLabel = (value: string | number, valueIndex: number): string => {
+    let name: string | undefined;
+
+    if (isTag.value) {
+        name = value === '' ? undefined : String(value);
+    } else if (isList.value) {
+        name = props.lists.find((list) => list.id === value)?.name;
+    } else {
+        name = props.topics.find((topic) => topic.id === value)?.name;
+    }
+
+    return `Remove ${noun.value} ${name ?? valueIndex + 1}`;
+};
+
 const updateValue = (valueIndex: number, raw: string): void => {
     update(valueIndex, isTag.value ? raw : Number(raw));
 };
@@ -146,6 +161,7 @@ const updateValue = (valueIndex: number, raw: string): void => {
                     variant="ghost"
                     size="sm"
                     :disabled="processing"
+                    :aria-label="removeLabel(value, valueIndex)"
                     @click="removeValue(valueIndex)"
                 >
                     Remove

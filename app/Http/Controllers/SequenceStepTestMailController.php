@@ -26,11 +26,11 @@ class SequenceStepTestMailController extends Controller
         $step->setRelation('sequence', $sequence);
 
         try {
-            $this->sender->handle($user, $step);
+            $contactMail = $this->sender->handle($user, $step);
         } catch (TestMailException $e) {
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', 'Test email sent to '.$user->email);
+        return back()->with('success', $this->sender->sentText($contactMail, $user->email));
     }
 }

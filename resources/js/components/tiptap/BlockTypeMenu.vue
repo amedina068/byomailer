@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import type { Editor } from '@tiptap/core';
 import { PhCaretDown } from '@phosphor-icons/vue';
+import type { Editor } from '@tiptap/core';
+import { computed } from 'vue';
+
 import { useToolbarMenu } from '@/components/tiptap/useToolbarMenu';
 
 type BlockKey = 'paragraph' | 'h1' | 'h2' | 'h3';
@@ -45,7 +46,7 @@ const select = (option: (typeof OPTIONS)[number]): void => {
     <div ref="rootRef" class="relative">
         <button
             type="button"
-            class="flex items-center gap-1 rounded-[var(--bm-radius-md)] px-2 py-1.5 text-xs transition hover:bg-muted disabled:opacity-50"
+            class="flex touch-target items-center gap-1 rounded-[var(--bm-radius-md)] px-2 py-1.5 text-xs transition hover:bg-muted disabled:opacity-50"
             :class="{ 'bg-muted': isOpen }"
             :disabled="disabled"
             :title="`Block type — ${activeLabel}`"

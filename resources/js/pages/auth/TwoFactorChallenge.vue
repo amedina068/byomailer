@@ -112,6 +112,8 @@ const code = ref<string>('');
                     #default="{ errors, processing, clearErrors }"
                 >
                     <Input
+                        id="recovery_code"
+                        :error="errors.recovery_code"
                         name="recovery_code"
                         type="text"
                         aria-label="Recovery code"
@@ -119,7 +121,10 @@ const code = ref<string>('');
                         :autofocus="showRecoveryInput"
                         required
                     />
-                    <InputError :message="errors.recovery_code" />
+                    <InputError
+                        field="recovery_code"
+                        :message="errors.recovery_code"
+                    />
                     <Button type="submit" class="w-full" :disabled="processing"
                         >Continue</Button
                     >

@@ -1,0 +1,1 @@
+- A Liquid error now names the part of the email in plain words (the subject, the preview text or the email content) and the tag that is wrong, for example "A {% if %} tag has no closing {% endif %} tag." The dashboard shows the error under the field with a "Learn about Liquid" link and scrolls to it after a failed save. The API and MCP keep the line number.

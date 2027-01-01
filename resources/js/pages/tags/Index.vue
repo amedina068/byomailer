@@ -59,13 +59,11 @@ const showCreateModal = ref(false);
                     class="mt-6 overflow-hidden rounded-lg border border-border"
                 >
                     <table class="min-w-full divide-y divide-border text-sm">
-                        <thead
-                            class="bg-muted/50 text-left tracking-wide text-muted-foreground uppercase"
-                        >
+                        <thead class="bm-table-head">
                             <tr>
-                                <th class="px-4 py-3">Name</th>
-                                <th class="px-4 py-3">Contacts</th>
-                                <th class="px-4 py-3">Created</th>
+                                <th class="px-4 py-2.5">Name</th>
+                                <th class="px-4 py-2.5">Contacts</th>
+                                <th class="px-4 py-2.5">Created</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-border">

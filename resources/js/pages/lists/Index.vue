@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 import { Button } from '@/components/ui/button';
+import { useDateFormat } from '@/composables/useDateFormat';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
     create as listsCreate,
@@ -30,9 +31,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-const formatDate = (value?: string | null): string => {
-    return value ? new Date(value).toLocaleDateString() : '—';
-};
+const { formatDate, formatDateTime } = useDateFormat();
 
 const hasLists = computed(() => props.lists.length > 0);
 </script>
@@ -79,14 +78,14 @@ const hasLists = computed(() => props.lists.length > 0);
                     class="mt-6 overflow-x-auto rounded-lg border border-border"
                 >
                     <table class="min-w-full divide-y divide-border text-sm">
-                        <thead
-                            class="bg-muted/50 text-left tracking-wide text-muted-foreground uppercase"
-                        >
+                        <thead class="bm-table-head">
                             <tr>
-                                <th scope="col" class="px-4 py-3">Name</th>
-                                <th scope="col" class="px-4 py-3">Contacts</th>
-                                <th scope="col" class="px-4 py-3">Created</th>
-                                <th scope="col" class="px-4 py-3 text-right">
+                                <th scope="col" class="px-4 py-2.5">Name</th>
+                                <th scope="col" class="px-4 py-2.5">
+                                    Contacts
+                                </th>
+                                <th scope="col" class="px-4 py-2.5">Created</th>
+                                <th scope="col" class="px-4 py-2.5 text-right">
                                     Actions
                                 </th>
                             </tr>
@@ -98,18 +97,24 @@ const hasLists = computed(() => props.lists.length > 0);
                                 class="bg-card/50"
                             >
                                 <td class="px-4 py-3 font-medium">
-                                    {{ list.name }}
+                                    <span
+                                        class="block max-w-48 wrap-break-word sm:max-w-xs"
+                                        >{{ list.name }}</span
+                                    >
                                 </td>
                                 <td class="px-4 py-3">
                                     {{ list.contacts_count ?? 0 }}
                                 </td>
-                                <td class="px-4 py-3">
+                                <td
+                                    class="px-4 py-3 font-mono tabular-nums"
+                                    :title="formatDateTime(list.created_at)"
+                                >
                                     {{ formatDate(list.created_at) }}
                                 </td>
                                 <td class="px-4 py-3 text-right">
                                     <Link
                                         prefetch
-                                        class="text-sm font-medium text-primary transition hover:underline"
+                                        class="inline-flex touch-target items-center justify-center text-sm font-medium text-primary transition hover:underline"
                                         :href="listsShow(list.id).url"
                                     >
                                         View

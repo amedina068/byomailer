@@ -5,6 +5,7 @@ import { defineComponent } from 'vue';
 const { visit } = vi.hoisted(() => ({ visit: vi.fn() }));
 
 vi.mock('@inertiajs/vue3', () => ({
+    usePage: () => ({ props: { auth: { timezone: 'UTC' } } }),
     Link: defineComponent({
         props: ['href'],
         template: '<a :href="href"><slot /></a>',
@@ -39,20 +40,39 @@ describe('SegmentRow keyboard', () => {
         expect(wrapper.get('a').attributes('href')).toBe('/segments/7');
     });
 
-    it('does not open the segment when Enter or Space is pressed on Archive', async () => {
-        const wrapper = mountRow();
-        const archive = wrapper.get('button[aria-label="Archive segment"]');
-
-        await archive.trigger('keydown', { key: 'Enter' });
-        await archive.trigger('keydown', { key: ' ' });
-
-        expect(visit).not.toHaveBeenCalled();
-    });
-
-    it('shows a visible focus ring on the row', () => {
+    it('shows a visible focus ring on the row of the focused name link', () => {
         const classes = mountRow().classes();
 
         expect(classes).toContain('has-[a:focus-visible]:outline-2');
         expect(classes).not.toContain('focus-visible:outline-none');
+    });
+
+    it('has no focusable control inside another control', () => {
+        const row = mountRow();
+
+        expect(row.attributes('tabindex')).toBeUndefined();
+        expect(row.attributes('role')).toBeUndefined();
+    });
+});
+
+describe('SegmentRow mouse', () => {
+    it('opens the segment when the row is clicked', async () => {
+        await mountRow().get('td').trigger('click');
+
+        expect(visit).toHaveBeenCalledWith('/segments/7');
+    });
+
+    it('lets the name link do the visit alone', async () => {
+        await mountRow().get('a').trigger('click');
+
+        expect(visit).not.toHaveBeenCalled();
+    });
+
+    it('does not open the segment when Archive is clicked', async () => {
+        await mountRow()
+            .get('button[aria-label="Archive segment"]')
+            .trigger('click');
+
+        expect(visit).not.toHaveBeenCalled();
     });
 });

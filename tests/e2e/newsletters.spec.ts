@@ -12,18 +12,21 @@ async function draftCount(page: Page): Promise<number> {
 }
 
 test.describe('a new newsletter', () => {
-    test('the button makes one draft and opens the editor', async ({
+    test('the link opens an empty editor and makes no draft', async ({
         page,
     }) => {
         const before = await draftCount(page);
 
-        await page.getByRole('button', { name: 'New newsletter' }).click();
+        await page
+            .getByRole('link', { name: 'New newsletter' })
+            .first()
+            .click();
 
-        await expect(page).toHaveURL(/\/newsletters\/\d+\/content$/);
-        expect(await draftCount(page)).toBe(before + 1);
+        await expect(page).toHaveURL(/\/newsletters\/create$/);
+        expect(await draftCount(page)).toBe(before);
     });
 
-    test('a link from another site opens the list and makes no draft', async ({
+    test('a link from another site opens the editor and makes no draft', async ({
         page,
         baseURL,
     }) => {
@@ -38,7 +41,7 @@ test.describe('a new newsletter', () => {
         await page.goto('http://other-site.example/');
         await page.getByRole('link', { name: 'Open' }).click();
 
-        await expect(page).toHaveURL(/\/newsletters$/);
+        await expect(page).toHaveURL(/\/newsletters\/create$/);
         expect(await draftCount(page)).toBe(before);
     });
 });

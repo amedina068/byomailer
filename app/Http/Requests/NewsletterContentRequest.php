@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ReadsStoredNewsletterMessages;
 use App\Http\Requests\Concerns\ValidatesClientTemplate;
-use App\Rules\SafeHtml;
-use App\Rules\SafeTemplatedHtml;
+use App\Rules\ContentFieldRules;
 use App\Support\ContentSlot;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
@@ -12,6 +12,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class NewsletterContentRequest extends FormRequest
 {
+    use ReadsStoredNewsletterMessages;
     use ValidatesClientTemplate;
 
     public function authorize(): bool
@@ -24,17 +25,19 @@ class NewsletterContentRequest extends FormRequest
      */
     public function rules(): array
     {
+        [$a, $b] = $this->storedNewsletterMessages($this->route('newsletter'));
+
         return [
             'title' => ['required', 'string', 'max:255'],
-            'subject' => ['required', 'string', 'max:255'],
-            'preview_text' => ['nullable', 'string', 'max:255', new SafeHtml],
-            'html_content' => ['required', 'string', 'max:524288', new SafeTemplatedHtml],
+            'subject' => ['required', 'string', 'max:255', ...ContentFieldRules::subject($a?->subject)],
+            'preview_text' => ['nullable', 'string', 'max:255', ...ContentFieldRules::previewText($a?->preview_text)],
+            'html_content' => ['required', 'string', 'max:524288', ...ContentFieldRules::htmlBody($a?->html_content, templated: true)],
             'email_template_id' => ['nullable', 'integer', $this->clientTemplateExistsRule()],
             'template_slot_content' => ['nullable', 'string'],
             'ab_test_enabled' => ['sometimes', 'boolean'],
-            'subject_b' => ['required_if:ab_test_enabled,true', 'nullable', 'string', 'max:255'],
-            'preview_text_b' => ['nullable', 'string', 'max:255', new SafeHtml],
-            'html_content_b' => ['required_if:ab_test_enabled,true', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml],
+            'subject_b' => ['required_if:ab_test_enabled,true', 'nullable', 'string', 'max:255', ...ContentFieldRules::subject($b?->subject)],
+            'preview_text_b' => ['nullable', 'string', 'max:255', ...ContentFieldRules::previewText($b?->preview_text)],
+            'html_content_b' => ['required_if:ab_test_enabled,true', 'nullable', 'string', 'max:524288', ...ContentFieldRules::htmlBody($b?->html_content, templated: true)],
             'template_slot_content_b' => ['nullable', 'string'],
         ];
     }

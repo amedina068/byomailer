@@ -22,6 +22,13 @@ export interface FilterSentenceContext {
 
 const NOT_CONFIGURED = '(not configured)';
 
+/** A topic name with its list name, for example "Product (Customers)". */
+export const topicLabel = (topic: {
+    name: string;
+    list_name: string | null;
+}): string =>
+    topic.list_name ? `${topic.name} (${topic.list_name})` : topic.name;
+
 const ATTRIBUTE_OPERATOR_LABELS: Record<AttributeOperator, string> = {
     equals: 'is',
     not_equals: 'is not',
@@ -65,11 +72,12 @@ const isEngagementFilter = (f: NewsletterFilter): f is EngagementFilter =>
 const isLocationFilter = (f: NewsletterFilter): f is LocationFilter =>
     f.category === 'location';
 
-const attributeSentence = (filter: AttributeFilter): string => {
+/** The attribute rule after "attribute", for example "plan is pro". */
+export const attributeDescription = (filter: AttributeFilter): string => {
     const configured = filter.values.filter((v) => v.key);
 
     if (configured.length === 0) {
-        return `Contact attribute ${NOT_CONFIGURED}`;
+        return NOT_CONFIGURED;
     }
 
     const describePair = (pair: AttributeFilter['values'][number]): string => {
@@ -83,7 +91,7 @@ const attributeSentence = (filter: AttributeFilter): string => {
     };
 
     if (configured.length === 1) {
-        return `Contact attribute ${describePair(configured[0])}`;
+        return describePair(configured[0]);
     }
 
     const modeText: Record<string, string> = {
@@ -93,8 +101,11 @@ const attributeSentence = (filter: AttributeFilter): string => {
     };
     const pairs = configured.map(describePair).join('; ');
 
-    return `Contact attribute ${modeText[filter.mode] ?? 'matches'}: ${pairs}`;
+    return `${modeText[filter.mode] ?? 'matches'}: ${pairs}`;
 };
+
+const attributeSentence = (filter: AttributeFilter): string =>
+    `Contact attribute ${attributeDescription(filter)}`;
 
 const tagSentence = (filter: TagFilter): string => {
     const tagNames = filter.values.filter(Boolean).join(', ') || NOT_CONFIGURED;
@@ -138,9 +149,7 @@ const topicSentence = (
             .filter((id) => id > 0)
             .map((id) => {
                 const topic = context.topics.find((t) => t.id === id);
-                return topic
-                    ? `${topic.name}${topic.list_name ? ` (${topic.list_name})` : ''}`
-                    : `Topic #${id}`;
+                return topic ? topicLabel(topic) : `Topic #${id}`;
             })
             .join(', ') || NOT_CONFIGURED;
     const modeText: Record<string, string> = {
@@ -153,7 +162,8 @@ const topicSentence = (
 };
 
 const dateSentence = (filter: DateFilter): string => {
-    const operatorLabel = DATE_OPERATOR_LABELS[filter.operator] ?? filter.operator;
+    const operatorLabel =
+        DATE_OPERATOR_LABELS[filter.operator] ?? filter.operator;
 
     if (RELATIVE_DATE_OPERATORS.includes(filter.operator)) {
         const days = filter.values.days;

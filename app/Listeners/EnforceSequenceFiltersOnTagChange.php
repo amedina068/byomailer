@@ -32,11 +32,11 @@ class EnforceSequenceFiltersOnTagChange implements ShouldQueue
             ->get();
 
         foreach ($sequences as $sequence) {
-            $filters = $sequence->effectiveFilters();
+            $filters = $sequence->audienceFilters();
 
             $hasTagFilter = collect($filters)->contains(fn (array $filter): bool => ($filter['category'] ?? '') === FilterCategory::Tags->value);
 
-            if (! $hasTagFilter) {
+            if (! $hasTagFilter && ! $sequence->segmentIsMissing()) {
                 continue;
             }
 

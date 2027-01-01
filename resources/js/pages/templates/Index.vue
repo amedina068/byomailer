@@ -13,6 +13,7 @@ import EmailTemplateArchiveController from '@/actions/App/Http/Controllers/Email
 import EmailTemplateController from '@/actions/App/Http/Controllers/EmailTemplateController';
 import HtmlPreview from '@/components/templates/HtmlPreview.vue';
 import { Button } from '@/components/ui/button';
+import { useDateFormat } from '@/composables/useDateFormat';
 import { toast } from '@/composables/useToast';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { BreadcrumbItem } from '@/types';
@@ -45,9 +46,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-const formatDate = (value?: string | null): string => {
-    return value ? new Date(value).toLocaleDateString() : '—';
-};
+const { formatDate, formatDateTime } = useDateFormat();
 
 const hasTemplates = computed(() => props.templates.data.length > 0);
 
@@ -153,7 +152,7 @@ const toggleArchivedView = () => {
                     <button
                         v-if="props.showingArchived || props.archivedCount > 0"
                         type="button"
-                        class="text-sm font-medium text-primary transition hover:underline"
+                        class="inline-flex touch-target items-center justify-center text-sm font-medium text-primary transition hover:underline"
                         @click="toggleArchivedView"
                     >
                         {{
@@ -177,7 +176,7 @@ const toggleArchivedView = () => {
                                 <button
                                     v-if="!props.showingArchived"
                                     type="button"
-                                    class="absolute top-2 right-2 z-10 rounded-[var(--bm-radius-md)] p-1.5 transition hover:bg-background/80"
+                                    class="absolute top-2 right-2 z-10 inline-flex touch-target items-center justify-center rounded-[var(--bm-radius-md)] p-1.5 transition hover:bg-background/80"
                                     :title="
                                         template.is_default
                                             ? 'Default template'
@@ -214,14 +213,19 @@ const toggleArchivedView = () => {
                                     </h2>
                                     <p
                                         class="mt-0.5 font-mono text-xs text-muted-foreground"
+                                        :title="
+                                            formatDateTime(template.updated_at)
+                                        "
                                     >
                                         Updated
                                         {{ formatDate(template.updated_at) }}
                                     </p>
-                                    <div class="mt-3 flex items-center gap-3">
+                                    <div
+                                        class="mt-3 flex items-center gap-3 touch:gap-4"
+                                    >
                                         <Link
                                             v-if="!props.showingArchived"
-                                            class="text-sm font-medium text-primary transition hover:underline"
+                                            class="inline-flex touch-target items-center justify-center text-sm font-medium text-primary transition hover:underline"
                                             :href="
                                                 EmailTemplateController.edit(
                                                     template.id,
@@ -232,7 +236,7 @@ const toggleArchivedView = () => {
                                         </Link>
                                         <button
                                             v-if="!props.showingArchived"
-                                            class="text-sm font-medium text-muted-foreground transition hover:underline"
+                                            class="inline-flex touch-target items-center justify-center text-sm font-medium text-muted-foreground transition hover:underline"
                                             @click="duplicateTemplate(template)"
                                         >
                                             Duplicate
@@ -242,7 +246,7 @@ const toggleArchivedView = () => {
                                                 !props.showingArchived &&
                                                 !template.is_default
                                             "
-                                            class="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground transition hover:underline"
+                                            class="inline-flex touch-target items-center justify-center gap-1 text-sm font-medium text-muted-foreground transition hover:underline"
                                             @click="archiveTemplate(template)"
                                         >
                                             <PhArchive
@@ -253,7 +257,7 @@ const toggleArchivedView = () => {
                                         </button>
                                         <button
                                             v-if="props.showingArchived"
-                                            class="inline-flex items-center gap-1 text-sm font-medium text-primary transition hover:underline"
+                                            class="inline-flex touch-target items-center justify-center gap-1 text-sm font-medium text-primary transition hover:underline"
                                             @click="unarchiveTemplate(template)"
                                         >
                                             <PhArrowCounterClockwise

@@ -25,7 +25,7 @@ defineProps<{
 
         <div
             v-if="status"
-            class="mb-4 text-center text-sm font-medium text-green-700"
+            class="mb-4 text-center text-sm font-medium text-green-700 dark:text-green-400"
         >
             {{ status }}
         </div>
@@ -36,13 +36,14 @@ defineProps<{
                     <Label for="email">Email address</Label>
                     <Input
                         id="email"
+                        :error="errors.email"
                         type="email"
                         name="email"
                         autocomplete="off"
                         autofocus
                         placeholder="email@example.com"
                     />
-                    <InputError :message="errors.email" />
+                    <InputError field="email" :message="errors.email" />
                 </div>
 
                 <div class="my-6 flex items-center justify-start">

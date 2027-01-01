@@ -64,11 +64,11 @@ describe('Newsletters index page', () => {
         page.props.auth.user = { role: 'editor' };
     });
 
-    it('makes a draft with a POST', () => {
-        const button = mountIndex().get('button[data-method="post"]');
+    it('opens an empty editor with a link, which makes no draft', () => {
+        const link = mountIndex().get('a[href="/newsletters/create"]');
 
-        expect(button.text()).toBe('New newsletter');
-        expect(button.attributes('href')).toBe('/newsletters');
+        expect(link.text()).toBe('New newsletter');
+        expect(link.attributes('data-method')).toBeUndefined();
     });
 
     it('shows no button that makes a draft to a viewer', async () => {

@@ -72,7 +72,7 @@ const cards: {
                 </span>
                 <Link
                     :href="contactsUrl(card.filter)"
-                    class="text-xs font-medium text-(--bm-accent) transition hover:underline"
+                    class="inline-flex touch-target items-center justify-center text-xs font-medium text-(--bm-accent) transition hover:underline"
                 >
                     View more
                 </Link>

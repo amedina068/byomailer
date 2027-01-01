@@ -32,6 +32,7 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { navigationDescriptions } from '@/lib/navigationDescriptions';
 import { dashboard } from '@/routes';
 import { type AppPageProps, type NavItem } from '@/types';
 
@@ -65,6 +66,7 @@ const mainNavItems = computed<NavItem[]>(() => {
         href: item.href,
         icon: iconMap[item.key as keyof typeof iconMap] ?? PhSquaresFour,
         group: item.group,
+        description: navigationDescriptions[item.key],
     }));
 });
 

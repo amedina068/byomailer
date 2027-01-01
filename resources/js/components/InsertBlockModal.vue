@@ -10,6 +10,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useCloseOnBack } from '@/composables/useCloseOnBack';
 
 interface Block {
     id: number;
@@ -24,6 +25,12 @@ const emit = defineEmits<{
     'update:isOpen': [value: boolean];
     select: [block: Block];
 }>();
+
+// The browser Back button closes the dialog and keeps the page.
+useCloseOnBack(
+    () => props.isOpen,
+    () => emit('update:isOpen', false),
+);
 
 const blocks = ref<Block[]>([]);
 const loading = ref(false);

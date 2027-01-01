@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\Api;
 
-use App\Rules\SafeHtml;
-use App\Rules\SafeTemplatedHtml;
+use App\Models\VisualAutomationEmail;
+use App\Rules\ContentFieldRules;
 use App\Support\EmailMarkdown;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -27,11 +27,13 @@ class SaveVisualAutomationEmailRequest extends FormRequest
      */
     public function rules(): array
     {
+        $stored = VisualAutomationEmail::storedMessage((int) $this->route('visualAutomationId'), (string) $this->route('nodeId'));
+
         return [
-            'subject' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', new SafeHtml],
-            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', new SafeTemplatedHtml],
-            'markdown_content' => EmailMarkdown::rules('markdown_content'),
+            'subject' => ['sometimes', 'nullable', 'string', 'max:255', ...ContentFieldRules::subject($stored?->subject)],
+            'preview_text' => ['sometimes', 'nullable', 'string', 'max:255', ...ContentFieldRules::previewText($stored?->preview_text)],
+            'html_content' => ['sometimes', 'nullable', 'string', 'max:524288', ...ContentFieldRules::htmlBody($stored?->html_content, templated: true)],
+            'markdown_content' => EmailMarkdown::rules('markdown_content', $stored?->html_content),
             'email_identity_id' => [
                 'sometimes',
                 'nullable',

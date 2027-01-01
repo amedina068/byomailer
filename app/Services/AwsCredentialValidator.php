@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\AwsErrorMessage;
 use Aws\Exception\AwsException;
 use Aws\Ses\SesClient;
 use Aws\SesV2\SesV2Client;
@@ -73,7 +74,7 @@ class AwsCredentialValidator
         } catch (AwsException $e) {
             return [
                 'valid' => false,
-                'error' => $e->getAwsErrorMessage() ?? $e->getMessage(),
+                'error' => AwsErrorMessage::for($e),
             ];
         }
 

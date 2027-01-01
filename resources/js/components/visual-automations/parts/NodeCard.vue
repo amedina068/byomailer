@@ -26,22 +26,22 @@ const ACCENTS: Record<Accent, { border: string; chip: string; text: string }> =
         amber: {
             border: 'border-amber-500/30 dark:border-amber-400/20',
             chip: 'bg-amber-500/10 text-amber-500',
-            text: 'text-amber-700',
+            text: 'text-amber-700 dark:text-amber-400',
         },
         blue: {
             border: 'border-blue-500/30 dark:border-blue-400/20',
             chip: 'bg-blue-500/10 text-blue-500',
-            text: 'text-blue-700',
+            text: 'text-blue-700 dark:text-blue-400',
         },
         purple: {
             border: 'border-purple-500/30 dark:border-purple-400/20',
             chip: 'bg-purple-500/10 text-purple-500',
-            text: 'text-purple-700',
+            text: 'text-purple-700 dark:text-purple-400',
         },
         emerald: {
             border: 'border-emerald-500/30 dark:border-emerald-400/20',
             chip: 'bg-emerald-500/10 text-emerald-500',
-            text: 'text-emerald-700',
+            text: 'text-emerald-700 dark:text-emerald-400',
         },
     };
 

@@ -11,6 +11,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useCloseOnBack } from '@/composables/useCloseOnBack';
 
 interface EmailTemplate {
     id: number;
@@ -34,6 +35,12 @@ const emit = defineEmits<{
     'update:isOpen': [value: boolean];
     select: [template: EmailTemplate];
 }>();
+
+// The browser Back button closes the dialog and keeps the page.
+useCloseOnBack(
+    () => props.isOpen,
+    () => emit('update:isOpen', false),
+);
 
 const userTemplates = ref<EmailTemplate[]>([]);
 const nextPageUrl = ref<string | null>(null);

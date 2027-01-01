@@ -10,6 +10,7 @@ import NewsletterRecipients, {
     type PaginatedRecipients,
 } from '@/components/newsletters/NewsletterRecipients.vue';
 import HtmlPreview from '@/components/templates/HtmlPreview.vue';
+import { useDateFormat } from '@/composables/useDateFormat';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
     filterToSentence,
@@ -132,8 +133,7 @@ const cancelEditingTitle = (): void => {
     editingTitle.value = false;
 };
 
-const formatDateTime = (value?: string | null): string =>
-    value ? new Date(value).toLocaleString() : '—';
+const { formatDateTime } = useDateFormat();
 
 const formatNumber = (value: number | null | undefined): string =>
     (value ?? 0).toLocaleString();
@@ -202,7 +202,10 @@ const metricCards = computed(() => [
     { label: 'Deliverability', value: formatRate(metrics.value.delivery_rate) },
     { label: 'Open rate', value: formatRate(metrics.value.open_rate) },
     { label: 'Click rate', value: formatRate(metrics.value.click_rate) },
-    { label: 'Unsub rate', value: formatRate(metrics.value.unsubscribe_rate) },
+    {
+        label: 'Unsubscribe rate',
+        value: formatRate(metrics.value.unsubscribe_rate),
+    },
     { label: 'Pending', value: formatNumber(metrics.value.pending) },
     { label: 'Bounced', value: formatNumber(metrics.value.bounced) },
     { label: 'Complained', value: formatNumber(metrics.value.complained) },
@@ -310,7 +313,7 @@ watch(
                                 </h1>
                                 <button
                                     type="button"
-                                    class="shrink-0 transition-opacity focus-visible:opacity-100 sm:pointer-fine:opacity-0 sm:pointer-fine:group-hover:opacity-100"
+                                    class="inline-flex touch-target shrink-0 items-center justify-center transition-opacity focus-visible:opacity-100 sm:pointer-fine:opacity-0 sm:pointer-fine:group-hover:opacity-100"
                                     title="Edit title"
                                     @click="startEditingTitle"
                                 >
@@ -425,7 +428,7 @@ watch(
                             class="text-[10px] font-semibold tracking-widest uppercase"
                             style="color: var(--bm-text-3)"
                         >
-                            Unsubscribes
+                            Unsubscribed
                         </dt>
                         <dd
                             class="mt-1 text-sm tabular-nums"
@@ -484,7 +487,7 @@ watch(
 
             <!-- Metrics -->
             <div
-                class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8"
+                class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-8"
             >
                 <div
                     v-for="card in metricCards"
@@ -497,7 +500,7 @@ watch(
                     "
                 >
                     <p
-                        class="truncate text-[10px] font-semibold tracking-widest uppercase"
+                        class="text-[10px] font-semibold tracking-widest wrap-break-word uppercase"
                         style="color: var(--bm-text-3)"
                     >
                         {{ card.label }}

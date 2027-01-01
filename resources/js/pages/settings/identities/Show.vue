@@ -114,6 +114,8 @@ const refreshStatus = async (): Promise<void> => {
     <AppLayout :breadcrumbs="breadcrumbItems" :title="identity.email">
         <Head :title="identity.email" />
 
+        <h1 class="sr-only">Email identity {{ identity.email }}</h1>
+
         <SettingsLayout>
             <div class="flex flex-col gap-6">
                 <IdentityHeaderActions

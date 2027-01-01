@@ -1,0 +1,1 @@
+- In the email editor, "Show only to…" puts the selected blocks in a section that only the contacts with the chosen attributes, tags, lists, topics or segment see. API and MCP authors write the same `<div data-bm-condition>` section, and a missing segment, or a missing value in mode all or none, hides the section.

@@ -39,6 +39,8 @@ class AccessLevelTest extends TestCase
         'profile.destroy',
         'user-password.update',
         'api-tokens.destroy',
+        'setup-guide.hide',
+        'setup-guide.show',
     ];
 
     public function test_viewer_cannot_write_through_the_web_routes(): void
@@ -52,6 +54,21 @@ class AccessLevelTest extends TestCase
         $this->assertDatabaseMissing('tags', ['name' => 'blocked']);
         $this->assertDatabaseMissing('lists', ['name' => 'blocked']);
         $this->assertSame(0, $viewer->tokens()->count());
+    }
+
+    public function test_a_dashboard_save_by_a_viewer_goes_back_with_the_view_only_message(): void
+    {
+        $viewer = $this->member(UserRole::Viewer);
+        $page = route('tags.index');
+
+        $response = $this->actingAs($viewer)
+            ->withHeaders(['X-Inertia' => 'true', 'Referer' => $page])
+            ->post(route('tags.store'), ['name' => 'blocked']);
+
+        $response->assertStatus(303);
+        $response->assertRedirect($page);
+        $response->assertSessionHas('error', 'You have view-only access. Ask an admin to change your role to edit.');
+        $this->assertDatabaseMissing('tags', ['name' => 'blocked']);
     }
 
     public function test_viewer_can_read_and_manage_the_own_account(): void

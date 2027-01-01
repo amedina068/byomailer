@@ -4,6 +4,7 @@ import { PhArrowLeft } from '@phosphor-icons/vue';
 import { computed } from 'vue';
 
 import { Button } from '@/components/ui/button';
+import { useDateFormat } from '@/composables/useDateFormat';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
     index as emailLogsIndex,
@@ -51,21 +52,7 @@ const statusColor = (status: string): string => {
     return map[status] ?? 'bg-muted text-muted-foreground';
 };
 
-const formatDateTime = (value?: string | null): string => {
-    if (!value) {
-        return '\u2014';
-    }
-    const d = new Date(value);
-    return (
-        d.toLocaleDateString() +
-        ' ' +
-        d.toLocaleTimeString([], {
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-        })
-    );
-};
+const { formatDateTime } = useDateFormat();
 
 const formatJson = (value: Record<string, unknown> | null): string => {
     if (!value) {
@@ -165,7 +152,7 @@ const hasSnsPayload = computed(() => props.emailLog.sns_payload !== null);
                     <div>
                         <p class="text-xs text-muted-foreground">Logged at</p>
                         <p class="font-mono text-sm font-medium">
-                            {{ formatDateTime(emailLog.logged_at) }}
+                            {{ formatDateTime(emailLog.logged_at, '—', true) }}
                         </p>
                     </div>
                 </div>

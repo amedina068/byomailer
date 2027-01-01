@@ -30,7 +30,7 @@ const render = (props: Record<string, unknown>) =>
             recipientCount: 1234,
             identityLabel: 'Ana <ana@example.com>',
             scheduledFor: '',
-            timezoneLabel: 'America/Mexico_City',
+            timezoneLabel: 'America/Mexico_City (UTC-06:00)',
             processing: false,
             withoutUnsubscribeLink: [],
             ...props,
@@ -59,7 +59,9 @@ describe('Send confirmation dialog', () => {
         }).text();
 
         expect(text).toContain('Schedule this newsletter?');
-        expect(text).toContain('2026-12-01 09:30 (America/Mexico_City)');
+        expect(text).toContain(
+            '2026-12-01 09:30 America/Mexico_City (UTC-06:00).',
+        );
     });
 
     it('emits confirm when the user confirms', async () => {

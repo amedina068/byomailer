@@ -9,6 +9,7 @@ use App\Models\BlacklistedEmail;
 use App\Models\Contact;
 use App\Models\Newsletter;
 use App\Support\Filters\FilterSchema;
+use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
@@ -229,6 +230,30 @@ class ContactFilterService
     }
 
     /**
+     * The positions, from 1, of the stored filters that cannot be read, so
+     * each one matches no contact. The same builders as a send decide it.
+     * The method builds one query for each filter and runs none.
+     *
+     * @param  array<array-key, mixed>  $filters
+     * @return list<int>
+     */
+    public function unreadableFilters(array $filters): array
+    {
+        $positions = [];
+
+        foreach (array_values($filters) as $index => $filter) {
+            $query = Contact::query();
+            $this->applyFilterToQuery($query, is_array($filter) ? $filter : []);
+
+            if (in_array(self::NO_CONTACT_SQL, array_column($query->getQuery()->wheres, 'sql'), true)) {
+                $positions[] = $index + 1;
+            }
+        }
+
+        return $positions;
+    }
+
+    /**
      * @param  Builder<Contact>  $query
      * @param  AudienceFilter  $filter
      */
@@ -266,7 +291,9 @@ class ContactFilterService
     }
 
     /**
-     * Fail closed: a filter that the app cannot read matches no contact.
+     * Fail closed: a filter that the app cannot read matches no contact. A
+     * tags, lists, topics, attributes or location filter with no usable
+     * value also matches no contact.
      *
      * @param  Builder<Contact>  $query
      */
@@ -281,13 +308,19 @@ class ContactFilterService
      */
     private function applyAttributeFilterToQuery(Builder $query, array $filter, FilterMode $mode): void
     {
-        $values = collect($filter['values'] ?? [])
-            ->filter(fn ($value) => is_array($value) && isset($value['key']) && $value['key'] !== '')
-            ->values();
+        $usable = $this->usableValues(
+            $filter['values'] ?? [],
+            $mode,
+            FilterCategory::isUsableAttribute(...),
+        );
 
-        if ($values->isEmpty()) {
+        if ($usable === null) {
+            $this->matchNoContact($query);
+
             return;
         }
+
+        $values = collect($usable);
 
         if ($values->contains(fn (array $value): bool => $this->attributeOperator($value) === null)) {
             $this->matchNoContact($query);
@@ -403,12 +436,11 @@ class ContactFilterService
      */
     private function applyTagFilterToQuery(Builder $query, array $filter, FilterMode $mode): void
     {
-        $tagNames = collect($filter['values'] ?? [])
-            ->filter()
-            ->values()
-            ->all();
+        $tagNames = $this->usableValues($filter['values'] ?? [], $mode, fn ($value): bool => (is_string($value) || is_int($value)) && (bool) $value);
 
-        if (empty($tagNames)) {
+        if ($tagNames === null) {
+            $this->matchNoContact($query);
+
             return;
         }
 
@@ -430,15 +462,15 @@ class ContactFilterService
      */
     private function applyListFilterToQuery(Builder $query, array $filter, FilterMode $mode): void
     {
-        $listIds = collect($filter['values'] ?? [])
-            ->filter(fn ($value) => is_numeric($value) && $value > 0)
-            ->map(fn ($value) => (int) $value)
-            ->values()
-            ->all();
+        $listIds = $this->usableValues($filter['values'] ?? [], $mode, $this->isStoredId(...));
 
-        if (empty($listIds)) {
+        if ($listIds === null) {
+            $this->matchNoContact($query);
+
             return;
         }
+
+        $listIds = array_map(intval(...), $listIds);
 
         if ($mode === FilterMode::None) {
             $query->whereDoesntHave('lists', fn (Builder $q) => $q->whereIn('lists.id', $listIds));
@@ -450,6 +482,26 @@ class ContactFilterService
         } else {
             $query->whereHas('lists', fn (Builder $q) => $q->whereIn('lists.id', $listIds)->confirmed());
         }
+    }
+
+    /**
+     * Keep the usable values of a stored filter with the keep rule of
+     * FilterMode::keepUsable(). Values that are not a list give null.
+     *
+     * @param  callable(mixed): bool  $isUsable
+     * @return list<mixed>|null
+     */
+    private function usableValues(mixed $values, FilterMode $mode, callable $isUsable): ?array
+    {
+        return is_array($values) ? $mode->keepUsable($values, array_filter($values, $isUsable)) : null;
+    }
+
+    /**
+     * Whether a stored list or topic id is a positive number.
+     */
+    private function isStoredId(mixed $value): bool
+    {
+        return is_numeric($value) && $value > 0;
     }
 
     /**
@@ -485,15 +537,15 @@ class ContactFilterService
      */
     private function applyTopicFilterToQuery(Builder $query, array $filter, FilterMode $mode): void
     {
-        $topicIds = collect($filter['values'] ?? [])
-            ->filter(fn ($value) => is_numeric($value) && $value > 0)
-            ->map(fn ($value) => (int) $value)
-            ->values()
-            ->all();
+        $topicIds = $this->usableValues($filter['values'] ?? [], $mode, $this->isStoredId(...));
 
-        if (empty($topicIds)) {
+        if ($topicIds === null) {
+            $this->matchNoContact($query);
+
             return;
         }
+
+        $topicIds = array_map(intval(...), $topicIds);
 
         if ($mode === FilterMode::None) {
             $query->whereDoesntHave('topics', fn (Builder $q) => $q
@@ -514,8 +566,9 @@ class ContactFilterService
     }
 
     /**
-     * Match contacts by their created_at date. An unknown operator, or an
-     * operator without its date or day count, matches no contact.
+     * Match contacts by their created_at date. An unknown operator, an
+     * operator without a readable date or day count, or values that are not
+     * a map, match no contact.
      *
      * @param  Builder<Contact>  $query
      * @param  AudienceFilter  $filter
@@ -523,15 +576,25 @@ class ContactFilterService
     private function applyDateFilterToQuery(Builder $query, array $filter): void
     {
         $operator = $filter['operator'] ?? null;
-        $values = $filter['values'] ?? [];
+        $values = $this->storedMap($filter['values'] ?? []);
+
+        if ($values === null) {
+            $this->matchNoContact($query);
+
+            return;
+        }
+
         $days = $this->storedDays($values['days'] ?? null);
+        $date = $this->storedDate($values['date'] ?? null);
+        $from = $this->storedDate($values['from'] ?? null);
+        $to = $this->storedDate($values['to'] ?? null);
 
         $applied = match ($operator) {
-            'before' => isset($values['date'])
-                ? $query->whereDate('created_at', '<', $values['date'])
+            'before' => $date !== null
+                ? $query->whereDate('created_at', '<', $date)
                 : null,
-            'after' => isset($values['date'])
-                ? $query->whereDate('created_at', '>', $values['date'])
+            'after' => $date !== null
+                ? $query->whereDate('created_at', '>', $date)
                 : null,
             'in_last' => $days !== null
                 ? $query->where('created_at', '>=', Carbon::now()->subDays($days))
@@ -539,9 +602,9 @@ class ContactFilterService
             'more_than' => $days !== null
                 ? $query->where('created_at', '<', Carbon::now()->subDays($days))
                 : null,
-            'between' => (isset($values['from'], $values['to']))
-                ? $query->where('created_at', '>=', $values['from'].' 00:00:00')
-                    ->where('created_at', '<', Carbon::parse($values['to'])->addDay()->startOfDay())
+            'between' => ($from !== null && $to !== null)
+                ? $query->where('created_at', '>=', $from.' 00:00:00')
+                    ->where('created_at', '<', Carbon::parse($to)->addDay()->startOfDay())
                 : null,
             default => null,
         };
@@ -549,6 +612,33 @@ class ContactFilterService
         if ($applied === null) {
             $this->matchNoContact($query);
         }
+    }
+
+    /**
+     * Read the stored values of a date or engagement filter. The values
+     * come from storage without validation. Values that are not a map give
+     * null.
+     *
+     * @return array<array-key, mixed>|null
+     */
+    private function storedMap(mixed $values): ?array
+    {
+        return is_array($values) ? $values : null;
+    }
+
+    /**
+     * Read a stored calendar date. A date that is not a real date in the
+     * YYYY-MM-DD format gives null.
+     */
+    private function storedDate(mixed $date): ?string
+    {
+        if (! is_string($date)) {
+            return null;
+        }
+
+        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+
+        return $parsed !== false && $parsed->format('Y-m-d') === $date ? $date : null;
     }
 
     /**
@@ -578,7 +668,8 @@ class ContactFilterService
      * to narrow that.
      *
      * An unknown operator, an unknown window, a last_n_days window without a
-     * day count, or a newsletter id that is not a number matches no contact.
+     * day count, a newsletter id that is not a number, or values that are
+     * not a map, match no contact.
      * The negated operators fail closed too, so they never match everyone.
      *
      * @param  Builder<Contact>  $query
@@ -587,7 +678,14 @@ class ContactFilterService
     private function applyEngagementFilterToQuery(Builder $query, array $filter): void
     {
         $operator = $filter['operator'] ?? null;
-        $values = $filter['values'] ?? [];
+        $values = $this->storedMap($filter['values'] ?? []);
+
+        if ($values === null) {
+            $this->matchNoContact($query);
+
+            return;
+        }
+
         $storedNewsletterId = $values['newsletter_id'] ?? null;
         $within = $values['within'] ?? 'ever';
         $days = $this->storedDays($values['days'] ?? null);
@@ -655,12 +753,11 @@ class ContactFilterService
             return;
         }
 
-        $values = collect($filter['values'] ?? [])
-            ->filter(fn ($value) => is_string($value) && $value !== '')
-            ->values()
-            ->all();
+        $values = $this->usableValues($filter['values'] ?? [], $mode, fn ($value): bool => is_string($value) && $value !== '');
 
-        if (empty($values)) {
+        if ($values === null) {
+            $this->matchNoContact($query);
+
             return;
         }
 

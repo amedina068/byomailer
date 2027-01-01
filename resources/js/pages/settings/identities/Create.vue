@@ -227,6 +227,7 @@ const finish = (): void => {
         style="background-color: var(--bm-base); color: var(--bm-text-1)"
     >
         <div class="flex min-h-screen flex-col">
+            <h1 class="sr-only">Add email identity</h1>
             <header
                 class="flex items-center justify-between border-b px-6 py-4"
                 style="border-color: var(--bm-border)"

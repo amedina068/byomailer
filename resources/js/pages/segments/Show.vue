@@ -329,24 +329,11 @@ const goTo = (url: string | null): void => {
                     tabindex="0"
                 >
                     <table class="min-w-full text-sm">
-                        <thead
-                            class="text-left text-[11px] tracking-wide uppercase"
-                            style="
-                                background-color: var(--bm-surface-2);
-                                color: var(--bm-text-3);
-                            "
-                        >
+                        <thead class="bm-table-head">
                             <tr>
-                                <th scope="col" class="px-6 py-2.5 font-medium">
-                                    Name
-                                </th>
-                                <th scope="col" class="px-6 py-2.5 font-medium">
-                                    Email
-                                </th>
-                                <th
-                                    scope="col"
-                                    class="px-6 py-2.5 text-right font-medium"
-                                >
+                                <th scope="col" class="px-6 py-2.5">Name</th>
+                                <th scope="col" class="px-6 py-2.5">Email</th>
+                                <th scope="col" class="px-6 py-2.5 text-right">
                                     Status
                                 </th>
                             </tr>

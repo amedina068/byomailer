@@ -170,4 +170,28 @@ class VisualAutomationEmailEndpointTest extends TestCase
                 ->where('emails.0.stats.sent', 1)
                 ->where('emails.0.stats.opened', 0));
     }
+
+    public function test_a_save_refuses_broken_liquid_and_a_broken_section(): void
+    {
+        ['user' => $user, 'automation' => $automation] = $this->automationWithEmail(VisualAutomation::STATUS_DRAFT);
+
+        foreach (['<p>{% if name %}x</p>', '<div data-bm-condition="broken"><p>x</p></div>'] as $content) {
+            $this->actingAs($user)
+                ->put(route('visual-automations.emails.update', [$automation, 'email-1']), ['subject' => '{% if %}', 'content' => $content])
+                ->assertSessionHasErrors(['subject', 'content']);
+        }
+    }
+
+    public function test_a_save_keeps_the_broken_liquid_that_an_old_draft_has(): void
+    {
+        ['user' => $user, 'automation' => $automation, 'email' => $email] = $this->automationWithEmail(VisualAutomation::STATUS_DRAFT);
+        $content = '<p>{% 50 off %}</p>';
+        $email->message->update(['html_content' => $content]);
+
+        $this->actingAs($user)
+            ->put(route('visual-automations.emails.update', [$automation, 'email-1']), ['subject' => 'New', 'content' => $content])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('New', $email->fresh()->message->subject);
+    }
 }

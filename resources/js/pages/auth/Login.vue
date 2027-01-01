@@ -34,7 +34,7 @@ defineProps<{
         <div class="mx-auto w-full max-w-sm">
             <div
                 v-if="status"
-                class="mb-4 text-center text-sm font-medium text-green-700"
+                class="mb-4 text-center text-sm font-medium text-green-700 dark:text-green-400"
             >
                 {{ status }}
             </div>
@@ -53,6 +53,7 @@ defineProps<{
                         <Label for="email">Email address</Label>
                         <Input
                             id="email"
+                            :error="errors.email"
                             type="email"
                             name="email"
                             required
@@ -60,13 +61,14 @@ defineProps<{
                             autocomplete="email"
                             placeholder="email@example.com"
                         />
-                        <InputError :message="errors.email" />
+                        <InputError field="email" :message="errors.email" />
                     </div>
 
                     <div class="relative grid gap-2">
                         <Label for="password">Password</Label>
                         <Input
                             id="password"
+                            :error="errors.password"
                             type="password"
                             name="password"
                             required
@@ -81,7 +83,10 @@ defineProps<{
                         >
                             Forgot password?
                         </TextLink>
-                        <InputError :message="errors.password" />
+                        <InputError
+                            field="password"
+                            :message="errors.password"
+                        />
                     </div>
 
                     <div class="flex items-center justify-between">

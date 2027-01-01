@@ -140,7 +140,7 @@ class NewsletterScheduleService
     {
         return $this->contactFilterService->recipientCount(
             $user->client_id,
-            $newsletter->effectiveFilters(),
+            $newsletter->audienceFilters(),
             $newsletter,
         );
     }

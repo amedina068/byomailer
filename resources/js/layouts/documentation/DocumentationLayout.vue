@@ -4,6 +4,7 @@ import { BookOpen, Code, Mail, Menu, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 
 import OgImageMeta from '@/components/OgImageMeta.vue';
+import SkipLink from '@/components/SkipLink.vue';
 import { Button } from '@/components/ui/button';
 import type {
     ActiveSection,
@@ -46,6 +47,7 @@ const groupedSidebarItems = computed<NavGroup[]>(() => {
             <link head-key="canonical" rel="canonical" :href="canonicalPath" />
         </Head>
         <OgImageMeta />
+        <SkipLink />
 
         <!-- Header -->
         <header
@@ -218,7 +220,11 @@ const groupedSidebarItems = computed<NavGroup[]>(() => {
                 </aside>
 
                 <!-- Main Content -->
-                <main class="min-w-0">
+                <main
+                    id="main-content"
+                    tabindex="-1"
+                    class="min-w-0 focus:outline-none"
+                >
                     <div class="pt-8">
                         <slot />
                     </div>

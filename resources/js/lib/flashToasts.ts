@@ -6,11 +6,26 @@ export interface FinishedVisit {
     interrupted: boolean;
     only: string[];
     except: string[];
+    method: string;
+    url: URL;
 }
 
 export interface FlashToast {
     variant: 'success' | 'error';
     message: string;
+    /** In milliseconds. Without it, the toast keeps its default duration. */
+    duration?: number;
+}
+
+/**
+ * The test-send success text can be about 25 words, and it is the only
+ * proof of what the send did. It stays longer than other toasts.
+ */
+const TEST_SEND_DURATION = 8000;
+
+/** Is this visit a test send of a newsletter or a sequence step? */
+function isTestSend(visit: FinishedVisit): boolean {
+    return visit.method === 'post' && visit.url.pathname.endsWith('/test-mail');
 }
 
 /**
@@ -42,7 +57,16 @@ export function flashToasts(
     const toasts: FlashToast[] = [];
 
     if (flash.success) {
-        toasts.push({ variant: 'success', message: flash.success });
+        const success: FlashToast = {
+            variant: 'success',
+            message: flash.success,
+        };
+
+        if (isTestSend(visit)) {
+            success.duration = TEST_SEND_DURATION;
+        }
+
+        toasts.push(success);
     }
 
     if (flash.error) {

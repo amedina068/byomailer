@@ -5,7 +5,9 @@ import { computed, ref, watch } from 'vue';
 
 import SequenceStepTestMailController from '@/actions/App/Http/Controllers/SequenceStepTestMailController';
 import ComplianceWarnings from '@/components/ComplianceWarnings.vue';
+import ContentError from '@/components/ContentError.vue';
 import InputError from '@/components/InputError.vue';
+import LeaveGuardDialog from '@/components/LeaveGuardDialog.vue';
 import FiltersForm from '@/components/newsletters/FiltersForm.vue';
 import ConfirmDeleteStepModal from '@/components/sequences/ConfirmDeleteStepModal.vue';
 import ConfirmStatusToggleModal from '@/components/sequences/ConfirmStatusToggleModal.vue';
@@ -14,11 +16,18 @@ import TemplatePickerModal from '@/components/templates/TemplatePickerModal.vue'
 import TiptapEditor from '@/components/TiptapEditor.vue';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { useAccessLevel } from '@/composables/useAccessLevel';
+import { useLeaveGuard } from '@/composables/useLeaveGuard';
 import { useStatusToggle } from '@/composables/useStatusToggle';
-import { useTemplateApply, type EmailTemplateSummary } from '@/composables/useTemplateApply';
+import {
+    useTemplateApply,
+    type EmailTemplateSummary,
+} from '@/composables/useTemplateApply';
 import { toast } from '@/composables/useToast';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { needsUnsubscribeWarning } from '@/lib/compliance';
+import { scrollToFirstError } from '@/lib/saveErrors';
+import { describeStepDelay } from '@/lib/stepDelay';
 import { extractSlot, hydrateTemplate } from '@/lib/template-slot';
 import {
     show as sequenceShow,
@@ -191,15 +200,27 @@ const formatRate = (value: number | null | undefined): string =>
 
 const stepMailMetricCards = computed(() => [
     { label: 'Sent', value: formatNumber(props.stepMailMetrics.sent) },
-    { label: 'Delivered', value: formatNumber(props.stepMailMetrics.delivered) },
-    { label: 'Deliverability', value: formatRate(props.stepMailMetrics.delivery_rate) },
+    {
+        label: 'Delivered',
+        value: formatNumber(props.stepMailMetrics.delivered),
+    },
+    {
+        label: 'Deliverability',
+        value: formatRate(props.stepMailMetrics.delivery_rate),
+    },
     { label: 'Opened', value: formatNumber(props.stepMailMetrics.opened) },
     { label: 'Open rate', value: formatRate(props.stepMailMetrics.open_rate) },
     { label: 'Pending', value: formatNumber(props.stepMailMetrics.pending) },
     { label: 'Skipped', value: formatNumber(props.stepMailMetrics.skipped) },
     { label: 'Bounced', value: formatNumber(props.stepMailMetrics.bounced) },
-    { label: 'Unsubscribed', value: formatNumber(props.stepMailMetrics.unsubscribed) },
-    { label: 'Complained', value: formatNumber(props.stepMailMetrics.complained) },
+    {
+        label: 'Unsubscribed',
+        value: formatNumber(props.stepMailMetrics.unsubscribed),
+    },
+    {
+        label: 'Complained',
+        value: formatNumber(props.stepMailMetrics.complained),
+    },
 ]);
 
 const hasEmailIdentities = computed(() => props.emailIdentities.length > 0);
@@ -216,12 +237,8 @@ const form = useForm({
     email_identity_id: '',
 });
 
-const {
-    appliedTemplate,
-    applyTemplate,
-    removeTemplate,
-    handleTemplateSelect,
-} = useTemplateApply(form);
+const { appliedTemplate, applyTemplate, removeTemplate, handleTemplateSelect } =
+    useTemplateApply(form);
 
 const handleEditorUpdate = (html: string) => {
     form.content = html;
@@ -260,8 +277,10 @@ watch(
             step.message?.html_content ?? step.message?.text_content ?? '';
         const stepTemplateId = step.message?.email_template_id ?? null;
         form.content = stepTemplateId
-            ? (step.message?.template_slot_content ?? extractSlot(rawContent).slotContent ?? rawContent)
-            : (extractSlot(rawContent).slotContent || rawContent);
+            ? (step.message?.template_slot_content ??
+              extractSlot(rawContent).slotContent ??
+              rawContent)
+            : extractSlot(rawContent).slotContent || rawContent;
         form.email_identity_id = step.message?.email_identity_id
             ? String(step.message.email_identity_id)
             : '';
@@ -282,6 +301,9 @@ watch(
         ) {
             appliedTemplate.value = props.defaultTemplate;
         }
+
+        // The saved values become the defaults, so isDirty means unsaved edits.
+        form.defaults();
     },
     { immediate: true },
 );
@@ -310,17 +332,24 @@ watch(
     () => props.step.id,
     () => {
         filtersForm.filters = props.step.filters ?? [];
+        filtersForm.defaults();
         filtersForm.clearErrors();
     },
 );
 
+const leaveGuard = useLeaveGuard(() => form.isDirty || filtersForm.isDirty);
+const { isReadOnly } = useAccessLevel();
+
 const saveFilters = () => {
     // Reload only the flash message: a fresh `step` prop would reset the
     // content form and erase its unsaved edits.
-    filtersForm.patch(stepFiltersRoutes.update([props.sequence.id, props.step.id]).url, {
-        preserveScroll: true,
-        only: ['flash'],
-    });
+    filtersForm.patch(
+        stepFiltersRoutes.update([props.sequence.id, props.step.id]).url,
+        {
+            preserveScroll: true,
+            only: ['flash'],
+        },
+    );
 };
 
 const submit = () => {
@@ -331,6 +360,7 @@ const submit = () => {
             : data.content,
     })).patch(stepsRoutes.update([props.sequence.id, props.step.id]).url, {
         preserveScroll: true,
+        onError: () => void scrollToFirstError(),
     });
 };
 
@@ -344,10 +374,9 @@ const confirmingDelete = ref(false);
 const confirmDelete = () => {
     confirmingDelete.value = false;
 
-    router.delete(
-        stepsRoutes.destroy([props.sequence.id, props.step.id]).url,
-        { preserveScroll: true },
-    );
+    router.delete(stepsRoutes.destroy([props.sequence.id, props.step.id]).url, {
+        preserveScroll: true,
+    });
 };
 
 const isSendingTestMail = ref(false);
@@ -364,7 +393,9 @@ const sendTestMail = () => {
             // the content form. The global flash toast reports the result.
             only: ['flash'],
             onError: (errors) => {
-                toast.error(Object.values(errors)[0] ?? 'Failed to send test email.');
+                toast.error(
+                    Object.values(errors)[0] ?? 'Failed to send test email.',
+                );
             },
             onFinish: () => {
                 isSendingTestMail.value = false;
@@ -373,25 +404,13 @@ const sendTestMail = () => {
     );
 };
 
-const describeDelay = computed(() => {
-    const delay = props.step.delay_days;
-    const type = props.step.delay_type ?? 'days';
-    const unit = type === 'hours' ? 'hour' : 'day';
-
-    if (props.stepIndex <= 0) {
-        if (delay === 0) {
-            return 'Sends immediately after a contact is added to the sequence.';
-        }
-
-        return `Sends ${delay} ${unit}${delay === 1 ? '' : 's'} after a contact is added to the sequence.`;
-    }
-
-    if (delay === 0) {
-        return 'Sends immediately after the previous email.';
-    }
-
-    return `Sends ${delay} ${unit}${delay === 1 ? '' : 's'} after the previous email.`;
-});
+const describeDelay = computed(() =>
+    describeStepDelay(
+        props.step.delay_days,
+        props.step.delay_type,
+        props.stepIndex,
+    ),
+);
 </script>
 
 <template>
@@ -402,23 +421,30 @@ const describeDelay = computed(() => {
             <!-- Header -->
             <div
                 class="rounded-[var(--bm-radius-md)] border p-5"
-                style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs);"
+                style="
+                    background-color: var(--bm-surface);
+                    border-color: var(--bm-border);
+                    box-shadow: var(--bm-shadow-xs);
+                "
             >
                 <div class="flex items-start justify-between gap-4">
                     <div class="min-w-0 flex-1">
                         <p
-                            class="text-[10px] font-semibold uppercase tracking-widest"
-                            style="font-family: var(--bm-font-mono); color: var(--bm-text-3);"
+                            class="text-[10px] font-semibold tracking-widest uppercase"
+                            style="
+                                font-family: var(--bm-font-mono);
+                                color: var(--bm-text-3);
+                            "
                         >
                             Step {{ stepIndex + 1 }}
                         </p>
                         <h1
                             class="mt-1 truncate text-xl font-semibold"
-                            style="color: var(--bm-text-1);"
+                            style="color: var(--bm-text-1)"
                         >
                             {{ step.message?.subject ?? 'Untitled step' }}
                         </h1>
-                        <p class="mt-1 text-sm" style="color: var(--bm-text-3);">
+                        <p class="mt-1 text-sm" style="color: var(--bm-text-3)">
                             {{ describeDelay }}
                         </p>
                     </div>
@@ -442,28 +468,35 @@ const describeDelay = computed(() => {
                     v-for="card in stepStatCards"
                     :key="card.key"
                     class="rounded-[var(--bm-radius)] border p-4"
-                    style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs);"
+                    style="
+                        background-color: var(--bm-surface);
+                        border-color: var(--bm-border);
+                        box-shadow: var(--bm-shadow-xs);
+                    "
                 >
                     <p
-                        class="truncate text-[10px] font-semibold uppercase tracking-widest"
-                        style="color: var(--bm-text-3);"
+                        class="truncate text-[10px] font-semibold tracking-widest uppercase"
+                        style="color: var(--bm-text-3)"
                     >
                         {{ card.label }}
                     </p>
                     <p
                         class="mt-1.5 text-2xl font-semibold tabular-nums"
-                        style="font-family: var(--bm-font-mono); color: var(--bm-text-1);"
+                        style="
+                            font-family: var(--bm-font-mono);
+                            color: var(--bm-text-1);
+                        "
                     >
                         {{ formatNumber(card.value) }}
                     </p>
                     <div class="mt-3 flex items-center justify-between gap-2">
-                        <span class="text-xs" style="color: var(--bm-text-3);">
+                        <span class="text-xs" style="color: var(--bm-text-3)">
                             {{ card.description }}
                         </span>
                         <Link
                             :href="card.href"
                             class="text-xs font-medium transition hover:underline"
-                            style="color: var(--bm-accent);"
+                            style="color: var(--bm-accent)"
                         >
                             View more
                         </Link>
@@ -474,20 +507,32 @@ const describeDelay = computed(() => {
             <!-- Step filters -->
             <div
                 class="rounded-[var(--bm-radius-md)] border"
-                style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs); overflow: hidden;"
+                style="
+                    background-color: var(--bm-surface);
+                    border-color: var(--bm-border);
+                    box-shadow: var(--bm-shadow-xs);
+                    overflow: hidden;
+                "
             >
                 <div
                     class="border-b px-5 py-3"
-                    style="border-color: var(--bm-border);"
+                    style="border-color: var(--bm-border)"
                 >
                     <div class="flex items-center gap-2">
-                        <PhFunnelSimple :size="16" style="color: var(--bm-text-3);" />
-                        <h2 class="text-sm font-semibold" style="color: var(--bm-text-1);">
+                        <PhFunnelSimple
+                            :size="16"
+                            style="color: var(--bm-text-3)"
+                        />
+                        <h2
+                            class="text-sm font-semibold"
+                            style="color: var(--bm-text-1)"
+                        >
                             Step filters
                         </h2>
                     </div>
-                    <p class="mt-1 text-xs" style="color: var(--bm-text-3);">
-                        Contacts who don't match skip this email and continue to the next step.
+                    <p class="mt-1 text-xs" style="color: var(--bm-text-3)">
+                        Contacts who don't match skip this email and continue to
+                        the next step.
                     </p>
                 </div>
                 <div class="p-5">
@@ -501,7 +546,7 @@ const describeDelay = computed(() => {
                         :filter-countries="props.filterCountries"
                         :filter-timezones="props.filterTimezones"
                         :processing="filtersForm.processing"
-                        :can-edit="true"
+                        :can-edit="!isReadOnly"
                         :require-list-filter="false"
                         :show-back-button="false"
                         save-label="Save step filters"
@@ -514,16 +559,30 @@ const describeDelay = computed(() => {
             <!-- Mail metrics for this step -->
             <div
                 class="rounded-[var(--bm-radius-md)] border"
-                style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs); overflow: hidden;"
+                style="
+                    background-color: var(--bm-surface);
+                    border-color: var(--bm-border);
+                    box-shadow: var(--bm-shadow-xs);
+                    overflow: hidden;
+                "
             >
                 <div
                     class="flex items-center justify-between gap-3 border-b px-5 py-3"
-                    style="border-color: var(--bm-border);"
+                    style="border-color: var(--bm-border)"
                 >
-                    <h2 class="text-sm font-semibold" style="color: var(--bm-text-1);">
+                    <h2
+                        class="text-sm font-semibold"
+                        style="color: var(--bm-text-1)"
+                    >
                         Email performance
                     </h2>
-                    <p class="text-xs tabular-nums" style="font-family: var(--bm-font-mono); color: var(--bm-text-3);">
+                    <p
+                        class="text-xs tabular-nums"
+                        style="
+                            font-family: var(--bm-font-mono);
+                            color: var(--bm-text-3);
+                        "
+                    >
                         {{ formatNumber(props.stepMailMetrics.total) }} total
                     </p>
                 </div>
@@ -532,17 +591,23 @@ const describeDelay = computed(() => {
                         v-for="card in stepMailMetricCards"
                         :key="card.label"
                         class="rounded-[var(--bm-radius)] border px-3.5 py-3"
-                        style="background-color: var(--bm-base); border-color: var(--bm-border);"
+                        style="
+                            background-color: var(--bm-base);
+                            border-color: var(--bm-border);
+                        "
                     >
                         <p
-                            class="truncate text-[10px] font-semibold uppercase tracking-widest"
-                            style="color: var(--bm-text-3);"
+                            class="truncate text-[10px] font-semibold tracking-widest uppercase"
+                            style="color: var(--bm-text-3)"
                         >
                             {{ card.label }}
                         </p>
                         <p
                             class="mt-1.5 text-xl font-semibold tabular-nums"
-                            style="font-family: var(--bm-font-mono); color: var(--bm-text-1);"
+                            style="
+                                font-family: var(--bm-font-mono);
+                                color: var(--bm-text-1);
+                            "
                         >
                             {{ card.value }}
                         </p>
@@ -553,14 +618,18 @@ const describeDelay = computed(() => {
             <!-- Edit form -->
             <div
                 class="rounded-[var(--bm-radius-md)] border p-6"
-                style="background-color: var(--bm-surface); border-color: var(--bm-border); box-shadow: var(--bm-shadow-xs);"
+                style="
+                    background-color: var(--bm-surface);
+                    border-color: var(--bm-border);
+                    box-shadow: var(--bm-shadow-xs);
+                "
             >
                 <form class="space-y-5" @submit.prevent="submit">
                     <div class="grid gap-1.5">
                         <label
                             for="edit_delay_days"
                             class="text-sm font-medium"
-                            style="color: var(--bm-text-1);"
+                            style="color: var(--bm-text-1)"
                         >
                             Delay
                         </label>
@@ -572,13 +641,22 @@ const describeDelay = computed(() => {
                                 min="0"
                                 :max="form.delay_type === 'hours' ? 8760 : 365"
                                 class="w-24 shrink-0 rounded-[var(--bm-radius)] border px-3 py-2 text-sm tabular-nums focus-visible:outline-none"
-                                style="background-color: var(--bm-base); border-color: var(--bm-border); color: var(--bm-text-1); font-family: var(--bm-font-mono);"
+                                style="
+                                    background-color: var(--bm-base);
+                                    border-color: var(--bm-border);
+                                    color: var(--bm-text-1);
+                                    font-family: var(--bm-font-mono);
+                                "
                             />
                             <select
                                 v-model="form.delay_type"
                                 aria-label="Delay unit"
                                 class="flex-1 rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:outline-none"
-                                style="background-color: var(--bm-base); border-color: var(--bm-border); color: var(--bm-text-1);"
+                                style="
+                                    background-color: var(--bm-base);
+                                    border-color: var(--bm-border);
+                                    color: var(--bm-text-1);
+                                "
                             >
                                 <option value="days">Days</option>
                                 <option value="hours">Hours</option>
@@ -592,7 +670,7 @@ const describeDelay = computed(() => {
                         <label
                             for="edit_subject"
                             class="text-sm font-medium"
-                            style="color: var(--bm-text-1);"
+                            style="color: var(--bm-text-1)"
                         >
                             Subject
                         </label>
@@ -601,20 +679,27 @@ const describeDelay = computed(() => {
                             v-model="form.subject"
                             type="text"
                             class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:outline-none"
-                            style="background-color: var(--bm-base); border-color: var(--bm-border); color: var(--bm-text-1);"
+                            style="
+                                background-color: var(--bm-base);
+                                border-color: var(--bm-border);
+                                color: var(--bm-text-1);
+                            "
                             placeholder="Thanks for joining us!"
                         />
-                        <InputError :message="form.errors.subject" />
+                        <ContentError :message="form.errors.subject" />
                     </div>
 
                     <div class="grid gap-1.5">
                         <label
                             for="edit_preview_text"
                             class="text-sm font-medium"
-                            style="color: var(--bm-text-1);"
+                            style="color: var(--bm-text-1)"
                         >
                             Preview text
-                            <span class="font-normal" style="color: var(--bm-text-3);">
+                            <span
+                                class="font-normal"
+                                style="color: var(--bm-text-3)"
+                            >
                                 — preheader shown next to subject (optional)
                             </span>
                         </label>
@@ -625,16 +710,20 @@ const describeDelay = computed(() => {
                             maxlength="255"
                             placeholder="A short teaser inbox clients show next to the subject"
                             class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:outline-none"
-                            style="background-color: var(--bm-base); border-color: var(--bm-border); color: var(--bm-text-1);"
+                            style="
+                                background-color: var(--bm-base);
+                                border-color: var(--bm-border);
+                                color: var(--bm-text-1);
+                            "
                         />
-                        <InputError :message="form.errors.preview_text" />
+                        <ContentError :message="form.errors.preview_text" />
                     </div>
 
                     <div class="grid gap-1.5">
                         <label
                             for="edit_identity"
                             class="text-sm font-medium"
-                            style="color: var(--bm-text-1);"
+                            style="color: var(--bm-text-1)"
                         >
                             Send from
                         </label>
@@ -642,7 +731,11 @@ const describeDelay = computed(() => {
                             id="edit_identity"
                             v-model="form.email_identity_id"
                             class="w-full rounded-[var(--bm-radius)] border px-3 py-2 text-sm focus-visible:outline-none"
-                            style="background-color: var(--bm-base); border-color: var(--bm-border); color: var(--bm-text-1);"
+                            style="
+                                background-color: var(--bm-base);
+                                border-color: var(--bm-border);
+                                color: var(--bm-text-1);
+                            "
                             :disabled="form.processing || !hasEmailIdentities"
                             required
                         >
@@ -652,14 +745,16 @@ const describeDelay = computed(() => {
                                 :key="identity.id"
                                 :value="String(identity.id)"
                             >
-                                {{ identity.name ?? identity.email }} &lt;{{ identity.email }}&gt;
+                                {{ identity.name ?? identity.email }} &lt;{{
+                                    identity.email
+                                }}&gt;
                             </option>
                         </select>
                         <InputError :message="form.errors.email_identity_id" />
                         <p
                             v-if="!hasEmailIdentities"
                             class="text-xs"
-                            style="color: var(--bm-text-3);"
+                            style="color: var(--bm-text-3)"
                         >
                             Add an email identity before editing steps.
                         </p>
@@ -669,24 +764,30 @@ const describeDelay = computed(() => {
                         <div class="flex items-center justify-between gap-3">
                             <label
                                 class="text-sm font-medium"
-                                style="color: var(--bm-text-1);"
+                                style="color: var(--bm-text-1)"
                             >
                                 Message content
                             </label>
-                            <div class="flex items-center gap-3 text-xs font-medium">
+                            <div
+                                class="flex items-center gap-3 text-xs font-medium"
+                            >
                                 <button
                                     type="button"
                                     class="transition hover:underline"
-                                    style="color: var(--bm-accent);"
+                                    style="color: var(--bm-accent)"
                                     @click="isTemplatePickerOpen = true"
                                 >
-                                    {{ appliedTemplate ? appliedTemplate.name : 'Use template' }}
+                                    {{
+                                        appliedTemplate
+                                            ? appliedTemplate.name
+                                            : 'Use template'
+                                    }}
                                 </button>
                                 <button
                                     v-if="appliedTemplate"
                                     type="button"
                                     class="transition hover:underline"
-                                    style="color: var(--bm-error);"
+                                    style="color: var(--bm-error)"
                                     @click="removeTemplate"
                                 >
                                     Remove template
@@ -697,10 +798,10 @@ const describeDelay = computed(() => {
                             :model-value="form.content"
                             :template="appliedTemplate"
                             placeholder="Write a friendly follow up..."
-                            :disabled="form.processing"
+                            :disabled="form.processing || isReadOnly"
                             @update:model-value="handleEditorUpdate"
                         />
-                        <InputError :message="form.errors.content" />
+                        <ContentError :message="form.errors.content" />
                     </div>
 
                     <ComplianceWarnings
@@ -709,12 +810,12 @@ const describeDelay = computed(() => {
 
                     <div
                         class="flex flex-wrap items-center justify-between gap-3 border-t pt-5"
-                        style="border-color: var(--bm-border);"
+                        style="border-color: var(--bm-border)"
                     >
                         <button
                             type="button"
                             class="text-sm font-medium transition hover:underline"
-                            style="color: var(--bm-error);"
+                            style="color: var(--bm-error)"
                             @click="confirmingDelete = true"
                         >
                             Delete step
@@ -728,10 +829,19 @@ const describeDelay = computed(() => {
                                 @click="sendTestMail"
                             >
                                 <PhPaperPlaneTilt :size="14" class="mr-1.5" />
-                                {{ isSendingTestMail ? 'Sending…' : 'Send test email' }}
+                                {{
+                                    isSendingTestMail
+                                        ? 'Sending…'
+                                        : 'Send test email'
+                                }}
                             </Button>
-                            <Button type="submit" :disabled="form.processing">
-                                {{ form.processing ? 'Saving…' : 'Save changes' }}
+                            <Button
+                                type="submit"
+                                :disabled="form.processing || isReadOnly"
+                            >
+                                {{
+                                    form.processing ? 'Saving…' : 'Save changes'
+                                }}
                             </Button>
                         </div>
                     </div>
@@ -744,7 +854,9 @@ const describeDelay = computed(() => {
             :is-live="step.status === 'live'"
             :impact="props.statusImpact"
             label="step"
-            @update:is-open="(open: boolean) => !open && (statusToggle.confirming = false)"
+            @update:is-open="
+                (open: boolean) => !open && (statusToggle.confirming = false)
+            "
             @confirm="statusToggle.confirm"
         >
             <ComplianceWarnings
@@ -755,7 +867,9 @@ const describeDelay = computed(() => {
 
         <ConfirmDeleteStepModal
             :is-open="confirmingDelete"
-            @update:is-open="(open: boolean) => !open && (confirmingDelete = false)"
+            @update:is-open="
+                (open: boolean) => !open && (confirmingDelete = false)
+            "
             @confirm="confirmDelete"
         />
 
@@ -765,5 +879,6 @@ const describeDelay = computed(() => {
             @select="handleTemplateSelect"
         />
 
+        <LeaveGuardDialog :guard="leaveGuard" />
     </AppLayout>
 </template>

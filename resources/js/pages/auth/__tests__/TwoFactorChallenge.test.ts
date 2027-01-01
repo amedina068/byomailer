@@ -1,5 +1,5 @@
-import { mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, nextTick } from 'vue';
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -14,6 +14,13 @@ vi.mock('@/layouts/AuthLayout.vue', () => ({
 }));
 
 import TwoFactorChallenge from '../TwoFactorChallenge.vue';
+
+/*
+ * The OTP input checks its space on a 1 s interval until it unmounts. When
+ * the interval ran after the test environment closed, it threw an unhandled
+ * error, and the Vitest run failed.
+ */
+enableAutoUnmount(afterEach);
 
 describe('Two-factor challenge page', () => {
     it('gives the authentication code input an accessible name', () => {

@@ -84,6 +84,26 @@ describe('Dashboard SES setup steps', () => {
         expect(step(wrapper, 'events').find('a').exists()).toBe(false);
     });
 
+    it('says who must do the server part of the queue step', () => {
+        const text = step(mountSteps(), 'events').text();
+
+        expect(text).toContain('Your server administrator must');
+        expect(text).not.toContain('restart the container');
+    });
+
+    it('explains each AWS term in plain words', () => {
+        const wrapper = mountSteps();
+
+        expect(wrapper.text()).toContain(
+            'Amazon SES is the email service of AWS.',
+        );
+        expect(step(wrapper, 'events').text()).toContain('An SQS queue is');
+        expect(step(wrapper, 'aws').text()).toContain('An IAM user is');
+        expect(step(wrapper, 'sandbox').text()).toContain(
+            'The SES sandbox is the test mode of a new SES account.',
+        );
+    });
+
     it('hides the queue step from a user who is not the owner when the queue exists', () => {
         const wrapper = mountSteps({
             ...queueReady,
@@ -149,6 +169,14 @@ describe('Dashboard SES setup steps', () => {
         );
         expect(step(wrapper, 'sandbox').get('a').attributes('href')).toBe(
             '/documentation/guides/request-production-access',
+        );
+    });
+
+    it('counts the SES steps with a label that differs from the setup guide', () => {
+        const wrapper = mountSteps({ ...queueReady, hasCredentials: true });
+
+        expect(wrapper.get('[data-test="ses-setup-count"]').text()).toBe(
+            '2 of 4 SES steps done',
         );
     });
 

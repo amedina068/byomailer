@@ -5,6 +5,7 @@ import { defineComponent } from 'vue';
 const { visit } = vi.hoisted(() => ({ visit: vi.fn() }));
 
 vi.mock('@inertiajs/vue3', () => ({
+    usePage: () => ({ props: { auth: { timezone: 'UTC' } } }),
     Link: defineComponent({
         props: ['href'],
         template: '<a :href="href"><slot /></a>',
