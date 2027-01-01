@@ -1,1 +1,0 @@
-- The MCP step summary of an "opened email" or "clicked email" condition with no sequence now says that any email counts, and it shows the number of days.

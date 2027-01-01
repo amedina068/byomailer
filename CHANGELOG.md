@@ -8,6 +8,30 @@ This file lists the changes to the code for each release. The release notes for 
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
+Google sign-in and the AWS role connection are new and off by default. We tested them with automatic tests only, not with a real Google client or a real AWS account. If you turn one on, test it with one user before your team uses it.
+
+### Added
+
+- An account can connect its AWS account through an IAM role that a CloudFormation stack makes, in place of access keys. The operator turns it on with `SES_ROLE_PRINCIPAL_ARN`.
+- Google sign-in for existing users. It is off until the operator sets `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. It never creates an account, and two-factor authentication stays required.
+- Visual automation emails now get UTM parameters on their links, like sequence emails. `utm_campaign` is the automation name and `utm_content` is the id of the email step.
+
+### Changed
+
+- A custom link domain becomes active only when a request through the domain reaches BYOMailer. Before, an active Cloudflare certificate was enough. An hourly check reports each active link domain that stops reaching the app.
+
+### Fixed
+
+- The visual automation list, builder and report pages now count each contact one time. A contact that entered an automation again no longer counts two times.
+- The MCP step summary of an "opened email" or "clicked email" condition with no sequence now says that any email counts, and it shows the number of days.
+- A chain of automations that start each other now stops after 5 starts, also when its waits are longer than 10 minutes.
+
+### Security
+
+- The Composer package `spomky-labs/cbor-php` has a new version, because it has a published security advisory. BYOMailer has no passkey sign-in, so it does not use the affected code.
+
 ## [0.3.0] - 2026-12-31
 
 **This version has security corrections. Update as soon as possible.** Version 0.2.0 and earlier have the faults.
@@ -274,7 +298,8 @@ The first public release.
 - Each response sends `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. Another site cannot show the app in a frame.
 - The WebAuthn libraries that Fortify loads (`web-auth/webauthn-lib`, `web-auth/cose-lib`, `spomky-labs/pki-framework`, `spomky-labs/cbor-php`) are updated to versions that fix 40 known security advisories.
 
-[Unreleased]: https://github.com/amedina068/byomailer/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/amedina068/byomailer/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/amedina068/byomailer/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/amedina068/byomailer/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/amedina068/byomailer/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/amedina068/byomailer/releases/tag/v0.1.0
