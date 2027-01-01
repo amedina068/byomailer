@@ -1263,7 +1263,7 @@ const contactIdList = computed(() => [props.contact.id]);
                             <span
                                 v-for="topic in contact.topics"
                                 :key="topic.id"
-                                class="inline-flex items-center gap-1.5 rounded border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700"
+                                class="inline-flex items-center gap-1.5 rounded border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
                                 :title="topic.list_name ?? ''"
                             >
                                 <span
