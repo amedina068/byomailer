@@ -207,8 +207,7 @@ const allPermissionsGranted = computed(() =>
                                               credential.updated_at,
                                           ).toLocaleString()
                                         : '—'
-                                }} </span
-                            >.
+                                }} </span>.
                             <template v-if="credential.uses_role">
                                 IAM role
                                 <span class="font-mono text-xs">{{

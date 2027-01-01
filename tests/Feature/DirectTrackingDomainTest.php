@@ -62,7 +62,7 @@ class DirectTrackingDomainTest extends TestCase
         $this->fakeSesAnswer('eu-west-1');
         $this->ses->shouldReceive('putTrackingOptions')
             ->once()
-            ->with($this->identity->configuration_set_name, self::DOMAIN, Mockery::any(), Mockery::any(), 'eu-west-1')
+            ->with($this->identity->configuration_set_name, self::DOMAIN, Mockery::any(), Mockery::any(), 'eu-west-1', null)
             ->andReturn(['success' => true]);
 
         $this->check()->assertOk()->assertJson(['verified' => true]);
