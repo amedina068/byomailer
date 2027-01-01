@@ -8,8 +8,11 @@ use App\Models\ContactMail;
 use App\Models\Newsletter;
 use App\Models\SequenceStep;
 use App\Models\TestMail;
+use App\Models\VisualAutomationContactStep;
+use App\Models\VisualAutomationEmail;
 use App\Services\SequenceStepScheduler;
 use App\Support\NamedLink;
+use App\Support\VisualAutomationUtmParameters;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
@@ -85,6 +88,10 @@ class NewsletterMail extends Mailable
     {
         if ($mailable instanceof SequenceStep) {
             return SequenceStepScheduler::defaultUtmParameters($mailable);
+        }
+
+        if ($mailable instanceof VisualAutomationContactStep || $mailable instanceof VisualAutomationEmail) {
+            return VisualAutomationUtmParameters::for($mailable, (int) $this->contactMail->client_id, $this->resolveMessage()?->subject);
         }
 
         if ($mailable instanceof Newsletter) {

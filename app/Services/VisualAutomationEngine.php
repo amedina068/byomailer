@@ -57,6 +57,13 @@ class VisualAutomationEngine
     public const START_AUTOMATION_GUARD_MINUTES = 10;
 
     /**
+     * The longest chain of start_automation steps. A trigger gives depth 0,
+     * and each start adds 1. A start above this depth is skipped, so a loop
+     * with long waits stops too.
+     */
+    public const MAX_START_DEPTH = 5;
+
+    /**
      * After a temporary SES problem, a send_email step waits this time and
      * then runs again. The mail row stays pending, so the email is not lost.
      */
@@ -117,11 +124,12 @@ class VisualAutomationEngine
      * contact must be a subscribed contact of the same client. The re-entry
      * setting of the automation decides if an earlier enrollment stops this
      * one. The unique index on the active enrollments stops a second enroll
-     * that runs at the same time.
+     * that runs at the same time. A start_automation step gives the depth
+     * of its chain. A trigger gives depth 0.
      *
      * @param  array<string, mixed>|null  $trigger
      */
-    public function enroll(VisualAutomation $automation, Contact $contact, ?array $trigger = null): ?VisualAutomationEnrollment
+    public function enroll(VisualAutomation $automation, Contact $contact, ?array $trigger = null, int $startDepth = 0): ?VisualAutomationEnrollment
     {
         $trigger ??= $automation->triggerNode();
 
@@ -134,7 +142,7 @@ class VisualAutomationEngine
         }
 
         try {
-            return DB::transaction(fn (): VisualAutomationEnrollment => $this->createEnrollment($automation, $contact, (string) $trigger['id']));
+            return DB::transaction(fn (): VisualAutomationEnrollment => $this->createEnrollment($automation, $contact, (string) $trigger['id'], $startDepth));
         } catch (UniqueConstraintViolationException) {
             return null;
         }
@@ -151,11 +159,12 @@ class VisualAutomationEngine
      * Create the enrollment and one pending step for each node after the trigger.
      * An enrollment with no first step is complete at once.
      */
-    private function createEnrollment(VisualAutomation $automation, Contact $contact, string $triggerId): VisualAutomationEnrollment
+    private function createEnrollment(VisualAutomation $automation, Contact $contact, string $triggerId, int $startDepth): VisualAutomationEnrollment
     {
         $enrollment = $automation->enrollments()->create([
             'contact_id' => $contact->id,
             'status' => 'active',
+            'start_depth' => $startDepth,
             'enrolled_at' => now(),
         ]);
 
@@ -635,8 +644,10 @@ class VisualAutomationEngine
      * Enroll the contact in another live automation of the same client. The
      * re-entry setting of the target decides if an earlier enrollment stops
      * this one. If the contact entered the target in the last
-     * START_AUTOMATION_GUARD_MINUTES minutes, the step is skipped. This stops
-     * a loop of automations that start each other.
+     * START_AUTOMATION_GUARD_MINUTES minutes, the step is skipped. If the
+     * new enrollment is deeper than MAX_START_DEPTH starts, the step is also
+     * skipped. These two guards stop a loop of automations that start each
+     * other.
      *
      * @param  array<string, mixed>  $node
      */
@@ -648,6 +659,7 @@ class VisualAutomationEngine
         array $node,
     ): void {
         $targetId = (int) ($node['data']['value'] ?? 0);
+        $depth = (int) $enrollment->start_depth + 1;
         $target = VisualAutomation::withoutGlobalScopes()
             ->where('client_id', $automation->client_id)
             ->find($targetId);
@@ -656,16 +668,17 @@ class VisualAutomationEngine
             $target === null || $target->is($automation) => 'A visual automation cannot start itself or a missing automation.',
             $target->status !== VisualAutomation::STATUS_LIVE => 'A visual automation did not start another automation that is not live.',
             $this->enteredRecently($target, $contact) => 'A visual automation did not start an automation that the contact entered in the last '.self::START_AUTOMATION_GUARD_MINUTES.' minutes.',
+            $depth > self::MAX_START_DEPTH => 'A visual automation did not start another automation, because the chain of start_automation steps is longer than '.self::MAX_START_DEPTH.'.',
             default => null,
         };
 
         if ($problem !== null) {
-            $this->skipActionWithWarning($step, $enrollment, $automation, $node, $problem, ['target_visual_automation_id' => $targetId]);
+            $this->skipActionWithWarning($step, $enrollment, $automation, $node, $problem, ['target_visual_automation_id' => $targetId, 'start_depth' => $depth]);
 
             return;
         }
 
-        $this->enroll($target, $contact);
+        $this->enroll($target, $contact, startDepth: $depth);
         $this->completeAndAdvance($step, $enrollment, $automation);
     }
 

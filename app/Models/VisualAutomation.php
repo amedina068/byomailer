@@ -61,10 +61,23 @@ class VisualAutomation extends Model
      */
     public function scopeWithEnrollmentCounts(Builder $query): void
     {
-        $query->withCount([
-            'enrollments' => fn (Builder $enrollments) => $enrollments->select(DB::raw('count(distinct contact_id)')),
+        $query->withEnrolledContactsCount()->withCount([
             'enrollments as active_enrollments_count' => fn (Builder $enrollments) => $enrollments->where('status', 'active'),
         ])->with('projects:projects.id');
+    }
+
+    /**
+     * Add `enrollments_count`: the number of distinct contacts that entered
+     * the automation. A contact that entered again counts one time. The
+     * index on (visual_automation_id, contact_id) serves the subquery.
+     *
+     * @param  Builder<VisualAutomation>  $query
+     */
+    public function scopeWithEnrolledContactsCount(Builder $query): void
+    {
+        $query->withCount([
+            'enrollments' => fn (Builder $enrollments) => $enrollments->select(DB::raw('count(distinct contact_id)')),
+        ]);
     }
 
     /**

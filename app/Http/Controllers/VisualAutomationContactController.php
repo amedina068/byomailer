@@ -32,7 +32,7 @@ class VisualAutomationContactController extends Controller
     public function index(Request $request, int $visualAutomationId, VisualAutomationEmailStats $emailStats): Response
     {
         $automation = VisualAutomation::query()
-            ->withCount('enrollments')
+            ->withEnrolledContactsCount()
             ->findOrFail($visualAutomationId);
 
         $filter = $this->resolveFilter($request, ['completed', 'active', ...array_keys(self::EXIT_FILTERS)]);

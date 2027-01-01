@@ -37,7 +37,7 @@ class VisualAutomationController extends Controller
     public function index(Request $request): Response
     {
         $automations = VisualAutomation::query()
-            ->withCount('enrollments')
+            ->withEnrolledContactsCount()
             ->with('projects:projects.id')
             ->latest('id')
             ->get();
@@ -76,7 +76,7 @@ class VisualAutomationController extends Controller
     public function show(Request $request, $visualAutomationId, VisualAutomationEmailStats $emailStats): Response
     {
         $automation = VisualAutomation::query()
-            ->withCount('enrollments')
+            ->withEnrolledContactsCount()
             ->findOrFail($visualAutomationId);
 
         $nodeStepCounts = VisualAutomationContactStep::query()
