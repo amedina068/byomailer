@@ -1,1 +1,0 @@
-- The error pages and the section headers in the email editor now follow the Dark appearance. Status colors, the topics table, the newsletter stat labels, the touch spacing and the token name error are more readable and consistent.

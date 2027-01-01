@@ -1,1 +1,0 @@
-- On a phone, buttons, links, switches and editor toolbar buttons are now at least 44 x 44 px. Long names of tokens, tags, lists and blocks now wrap, and a long segment name ends with an ellipsis, so the row actions stay visible.
