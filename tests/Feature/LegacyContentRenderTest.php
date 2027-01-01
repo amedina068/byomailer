@@ -32,6 +32,10 @@ use Tests\TestCase;
  * the mailer path and the SES bulk path. It compares each subject, body and
  * template data map with the fixture. The HTML holds the preview text.
  *
+ * The fixture holds the output of version 0.3.0. The cases with the name
+ * "Liquid code" have text that is valid Liquid. Version 0.3.0 sent it as
+ * text, and a stored email must continue to do that.
+ *
  * No later change edits the fixture. To record it again, a
  * developer edits this test on purpose. The test has no record switch.
  */
@@ -114,6 +118,21 @@ class LegacyContentRenderTest extends TestCase
                 'html' => '<p>Slot for {{ name }}</p>',
                 'template' => '<div class="wrap"><h1>{{ company }}</h1>{{ content }}<footer><a href="{{ unsubscribe_url }}">Leave</a></footer></div>',
             ],
+            'full document' => ['subject' => 'Día de {{ name }} – ¡50% off!', 'html' => '<!DOCTYPE html><html><head><style>.a{color:red}@media (max-width:600px){.a{width:100%}}</style></head><body><!--[if mso]><table><tr><td><![endif]--><p class="a">Ñandú &amp; {{ name }} &nbsp; &copy; 😀</p><!--[if mso]></td></tr></table><![endif]--></body></html>'],
+            'css braces' => ['subject' => 'Css', 'html' => '<style>.x{a:b}}</style><p style="color:{{ color }}">x {{name}} }} {{ {</p>'],
+            'empty' => ['subject' => '', 'html' => ''],
+            'unclosed html' => ['subject' => 'Broken', 'html' => '<p>Hi {{ name }<div><a href="https://a.example.com/?q={{ name }}&x=1">go'],
+            'named link' => ['subject' => 'Link', 'html' => '<p><a data-bm-link="black-friday" href="https://a.example.com/b">A</a> <a href="mailto:a@b.co">m</a> <a href="#x">h</a></p>'],
+            'many placeholders' => ['subject' => '{{name}}{{name}} {{ email }}', 'html' => '<p>{{ name }}{{name}} {{ unsubscribe_link }} {{ id }} {{ 1st_url }} {{ a.b.c }}</p>'],
+            'percent text' => ['subject' => '100% {%', 'html' => '<p>50 %} and {% and {{% x %}}</p>'],
+            'unicode attribute' => ['subject' => 'Hola', 'html' => '<p>{{ interests }} {{ address }} {{ address.zip }} {{ company }}</p><img src="https://a.example.com/i.png?n={{ name }}" alt="{{ company }}">'],
+            'template plain' => ['subject' => 'T', 'html' => '<p>{{ block.footer }}</p>', 'template' => '<html><body>{{content}}<p>{{ postal_address }} {{ preferences_url }}</p></body></html>', 'text' => 'Plain {{ name }} {{ unsubscribe_url }}'],
+            'Liquid code: whitespace control' => ['subject' => 'W', 'html' => "<p>\n{{\tname }}\n{{ name}}\n{{-  name -}}</p>"],
+            'Liquid code: liquid comment' => ['subject' => 'C', 'html' => '<p>a {% comment %}hidden{% endcomment %} b {{ name }}</p>'],
+            'Liquid code: filter upcase' => ['subject' => 'Hi', 'html' => '<p>{{ name | upcase }} end</p>'],
+            'Liquid code: if' => ['subject' => 'Hi', 'html' => '<p>{% if name %}YES{% else %}NO{% endif %}</p>'],
+            'Liquid code: default' => ['subject' => 'Hi {{ nickname | default: "friend" }}', 'html' => '<p>x</p>'],
+            'Liquid code: quoted literal' => ['subject' => 'Hi', 'html' => '<p>{{ "text" }} {{ 5 }}</p>'],
         ];
     }
 
@@ -260,6 +279,9 @@ class LegacyContentRenderTest extends TestCase
             'email_template_id' => $template?->id,
             'template_slot_content' => $template ? $case['html'] : null,
         ]);
+
+        // The content is from before Liquid, so the migration marks it.
+        (require database_path('migrations/2027_01_01_000001_add_legacy_placeholders_to_messages_table.php'))->up();
 
         $contact = Contact::factory()->for($user)->create([
             'email' => 'ann@example.com',

@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\EmailIdentity;
+use App\Services\SesTrackingProbe;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -38,6 +39,7 @@ class EmailIdentityResource extends JsonResource
             'reply_to_name' => $this->reply_to_name,
             'custom_tracking_domain' => $this->custom_tracking_domain,
             'custom_tracking_domain_verified_at' => $this->custom_tracking_domain_verified_at?->toIso8601String(),
+            'custom_tracking_cname_target' => $this->region ? SesTrackingProbe::hostFor($this->region) : null,
             'custom_tracking_a_record_ip' => config('services.tracking_proxy.ip'),
             'custom_link_domain' => $this->custom_link_domain,
             'custom_link_domain_verified_at' => $this->custom_link_domain_verified_at?->toIso8601String(),

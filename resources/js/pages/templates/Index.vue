@@ -206,11 +206,11 @@ const toggleArchivedView = () => {
                                     />
                                 </div>
                                 <div class="p-3">
-                                    <h3
+                                    <h2
                                         class="truncate text-sm font-medium text-foreground"
                                     >
                                         {{ template.name }}
-                                    </h3>
+                                    </h2>
                                     <p
                                         class="mt-0.5 font-mono text-xs text-muted-foreground"
                                         :title="

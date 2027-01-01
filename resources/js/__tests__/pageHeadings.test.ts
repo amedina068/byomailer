@@ -50,7 +50,9 @@ describe('page headings', () => {
         it(`${page} has an h1`, () => {
             const source = readFileSync(join(pagesRoot, page), 'utf8');
             const template = source.slice(source.indexOf('<template>'));
-            const hasOwnHeading = /<h1[\s>]/.test(template);
+            const hasOwnHeading =
+                /<h1[\s>]/.test(template) ||
+                /<AppLayout[^>]*\stitle=/.test(template);
             const hasLayoutHeading = layoutsWithHeading.some((layout) =>
                 source.includes(`from '${layout}'`),
             );

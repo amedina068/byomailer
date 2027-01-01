@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* Override inline visibility:hidden to prevent FOUC with SSR */
+/* Override inline visibility:hidden to prevent FOUC */
 body {
     visibility: visible;
 }
@@ -203,7 +203,7 @@ body {
     --bm-sidebar-surface: #1A1A1E;
     --bm-sidebar-border:  #2A2A30;
     --bm-sidebar-text-1:  #ECECEC;
-    --bm-sidebar-text-2:  #888888;
+    --bm-sidebar-text-2:  #A0A0A0;
     --bm-sidebar-text-3:  #828282;    /* 4.9:1 on --bm-sidebar, 4.5:1 on --bm-sidebar-surface */
 }
 

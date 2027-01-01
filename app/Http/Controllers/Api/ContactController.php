@@ -9,7 +9,6 @@ use App\Http\Requests\Api\ContactRequest;
 use App\Http\Resources\ContactResource;
 use App\Models\Contact;
 use App\Models\MailList;
-use App\Rules\ValidCursor;
 use App\Services\ContactMembership;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\QueryParameter;
@@ -32,17 +31,13 @@ class ContactController extends Controller
     #[QueryParameter('lists', description: 'Return only contacts on one of these list IDs.', type: 'array<int>')]
     #[QueryParameter('tags', description: 'Return only contacts with one of these tag IDs.', type: 'array<int>')]
     #[QueryParameter('topics', description: 'Return only contacts subscribed to one of these topic IDs.', type: 'array<int>')]
+    #[QueryParameter('email', description: 'Return only the contact with this full email, in any letter case. To find one contact, use this filter. It is much faster than `search`.', type: 'string')]
     #[QueryParameter('search', description: 'Return only contacts whose name or email contains this text.', type: 'string')]
     #[QueryParameter('include_unsubscribed', description: 'Also return unsubscribed contacts.', type: 'bool', default: false)]
     #[QueryParameter('per_page', description: 'The number of items on one page, from 1 to 100.', type: 'int', default: 25)]
     #[QueryParameter('cursor', description: 'The cursor from `meta.next_cursor` or `meta.prev_cursor` of the previous response.', type: 'string')]
     public function index(Request $request): AnonymousResourceCollection
     {
-        $request->validate([
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
-            'cursor' => ['sometimes', 'nullable', 'string', new ValidCursor('id')],
-        ]);
-
         $lists = (array) $request->input('lists', []);
         $tags = (array) $request->input('tags', []);
         $topics = (array) $request->input('topics', []);
@@ -59,11 +54,14 @@ class ContactController extends Controller
             ->when($topics, fn ($q) => $q->whereHas('topics',
                 fn ($sq) => $sq->whereIn('topics.id', $topics)
                     ->whereNull('contact_topic.unsubscribed_at')))
+            ->when($request->has('email'),
+                fn ($q) => $q->whereEmail((string) $request->input('email')))
             ->when($search !== '', fn ($q) => $q->where(fn ($sq) => $sq
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")))
             ->latest('id')
-            ->cursorPaginate($request->integer('per_page', 25));
+            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))))
+            ->withQueryString();
 
         return ContactResource::collection($contacts);
     }
@@ -87,7 +85,9 @@ class ContactController extends Controller
      *
      * Adds the contact with this email to the list. If the email is new, the
      * contact is created and the response is 201. If the contact exists, it is
-     * updated and the response is 200. When the list has opt-in and the contact is
+     * updated and the response is 200. The letter case of the email is not
+     * important: `Ada@example.com` and `ada@example.com` are one contact, and the
+     * contact keeps the first text of its email. When the list has opt-in and the contact is
      * new on the list, the contact gets a confirmation email. A newsletter or a
      * sequence reaches the contact through this list only after it confirms. Tags
      * in `tags` are created when they do not exist. A new contact with a

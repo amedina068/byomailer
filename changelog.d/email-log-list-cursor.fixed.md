@@ -1,1 +1,0 @@
-- The next page of `GET /api/v1/email-logs` now returns every log. Before, it skipped the logs that had the same `logged_at` second as the last log of the page before. A cursor from before this fix returns 422. Request the first page again.

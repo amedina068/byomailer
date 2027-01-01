@@ -16,7 +16,7 @@ class LiquidCheckCommand extends Command
 {
     protected $signature = 'messages:liquid-check';
 
-    protected $description = 'List the unsent messages whose output changes with Liquid, with what to do for each (read-only)';
+    protected $description = 'List the unsent messages that have Liquid code, with what to do for each (read-only)';
 
     /**
      * Read each unsent message as its own client. Only the root query
@@ -57,6 +57,10 @@ class LiquidCheckCommand extends Command
     {
         if ($message->usesLiquid()) {
             return 'Renders with Liquid: no action if you want that.';
+        }
+
+        if ($message->legacy_placeholders) {
+            return 'Sends as before. Liquid starts after you change the content.';
         }
 
         $content = implode("\n", array_map(strval(...), [$message->subject, $message->preview_text, $message->html_content, $message->text_content]));

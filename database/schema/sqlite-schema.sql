@@ -161,6 +161,9 @@ CREATE TABLE IF NOT EXISTS "contact_mail_clicks"(
   "clicked_at" datetime,
   "created_at" datetime,
   "updated_at" datetime,
+  "link_name" varchar,
+  "user_agent" varchar,
+  "ip_address" varchar,
   foreign key("contact_mail_id") references "contact_mails"("id") on delete cascade,
   foreign key("contact_id") references "contacts"("id") on delete cascade
 );
@@ -239,6 +242,8 @@ CREATE TABLE IF NOT EXISTS "visual_automations"(
   "workflow" text not null,
   "created_at" datetime,
   "updated_at" datetime,
+  "reentry" varchar not null default 'never',
+  "reentry_wait_days" integer,
   foreign key("user_id") references "users"("id") on delete cascade,
   foreign key("client_id") references "clients"("id") on delete cascade
 );
@@ -251,15 +256,14 @@ CREATE TABLE IF NOT EXISTS "visual_automation_enrollments"(
   "completed_at" datetime,
   "created_at" datetime,
   "updated_at" datetime,
+  "active_contact_id" integer,
+  "exit_reason" varchar,
+  "start_depth" integer not null default '0',
   foreign key("visual_automation_id") references "visual_automations"("id") on delete cascade,
   foreign key("contact_id") references "contacts"("id") on delete cascade
 );
 CREATE INDEX "visual_automation_enrollments_status_index" on "visual_automation_enrollments"(
   "status"
-);
-CREATE UNIQUE INDEX "va_enrollments_automation_contact_unique" on "visual_automation_enrollments"(
-  "visual_automation_id",
-  "contact_id"
 );
 CREATE TABLE IF NOT EXISTS "visual_automation_contact_steps"(
   "id" integer primary key autoincrement not null,
@@ -270,6 +274,7 @@ CREATE TABLE IF NOT EXISTS "visual_automation_contact_steps"(
   "processed_at" datetime,
   "created_at" datetime,
   "updated_at" datetime,
+  "next_check_at" datetime,
   foreign key("enrollment_id") references "visual_automation_enrollments"("id") on delete cascade
 );
 CREATE INDEX "visual_automation_contact_steps_enrollment_id_status_index" on "visual_automation_contact_steps"(
@@ -663,6 +668,7 @@ CREATE TABLE IF NOT EXISTS "contacts"(
   "soft_bounce_count" integer not null default('0'),
   "last_engaged_at" datetime,
   "sunset_at" datetime,
+  "email_key" varchar as(LOWER(email)),
   foreign key("user_id") references "users"("id") on delete cascade on update no action,
   foreign key("client_id") references "clients"("id") on delete cascade
 );
@@ -808,6 +814,7 @@ CREATE TABLE IF NOT EXISTS "messages"(
   "email_template_id" integer,
   "template_slot_content" text,
   "preview_text" varchar,
+  "legacy_placeholders" tinyint(1) not null default '0',
   foreign key("user_id") references "users"("id") on delete cascade on update no action,
   foreign key("email_identity_id") references "email_identities"("id") on delete set null on update no action,
   foreign key("email_template_id") references "email_templates"("id") on delete set null on update no action,
@@ -894,6 +901,46 @@ CREATE TABLE IF NOT EXISTS "user_storage_settings"(
 );
 CREATE UNIQUE INDEX "user_storage_settings_user_id_unique" on "user_storage_settings"(
   "user_id"
+);
+CREATE INDEX "va_contact_steps_status_wait_until_index" on "visual_automation_contact_steps"(
+  "status",
+  "wait_until"
+);
+CREATE INDEX "va_contact_steps_status_next_check_at_index" on "visual_automation_contact_steps"(
+  "status",
+  "next_check_at"
+);
+CREATE UNIQUE INDEX "va_enrollments_automation_active_contact_unique" on "visual_automation_enrollments"(
+  "visual_automation_id",
+  "active_contact_id"
+);
+CREATE INDEX "va_enrollments_automation_contact_index" on "visual_automation_enrollments"(
+  "visual_automation_id",
+  "contact_id"
+);
+CREATE TABLE IF NOT EXISTS "visual_automation_emails"(
+  "id" integer primary key autoincrement not null,
+  "client_id" integer not null,
+  "visual_automation_id" integer not null,
+  "node_id" varchar not null,
+  "created_at" datetime,
+  "updated_at" datetime,
+  foreign key("client_id") references "clients"("id") on delete cascade,
+  foreign key("visual_automation_id") references "visual_automations"("id") on delete cascade
+);
+CREATE UNIQUE INDEX "va_emails_automation_node_unique" on "visual_automation_emails"(
+  "visual_automation_id",
+  "node_id"
+);
+CREATE INDEX "contact_tag_tag_id_index" on "contact_tag"("tag_id");
+CREATE INDEX "contact_list_list_id_index" on "contact_list"("list_id");
+CREATE INDEX "contact_sequence_sequence_id_index" on "contact_sequence"(
+  "sequence_id"
+);
+CREATE INDEX "contacts_client_email_key_index" on "contacts"(
+  "client_id",
+  "email_key",
+  "unsubscribed_at"
 );
 
 INSERT INTO migrations VALUES(1,'0001_01_01_000000_create_users_table',1);
@@ -1009,5 +1056,14 @@ INSERT INTO migrations VALUES(111,'2026_11_17_000002_create_instance_settings_ta
 INSERT INTO migrations VALUES(112,'2026_11_17_000003_add_deactivated_at_to_users_table',1);
 INSERT INTO migrations VALUES(113,'2026_11_18_000001_add_client_foreign_keys',1);
 INSERT INTO migrations VALUES(114,'2026_11_19_171019_add_last_dispatched_contact_id_to_newsletters_table',1);
-INSERT INTO migrations VALUES(115,'2026_12_18_154230_add_setup_guide_hidden_at_to_users_table',1);
+INSERT INTO migrations VALUES(115,'2026_12_17_000001_add_next_check_at_to_visual_automation_contact_steps_table',1);
+INSERT INTO migrations VALUES(116,'2026_12_17_100000_add_reentry_to_visual_automations',1);
+INSERT INTO migrations VALUES(117,'2026_12_17_200000_create_visual_automation_emails_table',1);
+INSERT INTO migrations VALUES(118,'2026_12_18_154230_add_setup_guide_hidden_at_to_users_table',1);
+INSERT INTO migrations VALUES(119,'2026_12_21_100000_add_link_name_and_client_details_to_contact_mail_clicks_table',1);
+INSERT INTO migrations VALUES(120,'2026_12_22_042959_add_exit_reason_to_visual_automation_enrollments_table',1);
+INSERT INTO migrations VALUES(121,'2026_12_22_120000_add_start_depth_to_visual_automation_enrollments_table',1);
+INSERT INTO migrations VALUES(122,'2026_12_29_150000_add_record_indexes_to_contact_pivot_tables',1);
+INSERT INTO migrations VALUES(123,'2026_12_31_000001_add_email_key_to_contacts_table',1);
+INSERT INTO migrations VALUES(124,'2027_01_01_000001_add_legacy_placeholders_to_messages_table',1);
 COMMIT;

@@ -18,6 +18,19 @@ trait ManagesTeamMembers
         abort_unless($currentUser->client_id === $teamMember->client_id, 404);
     }
 
+    /**
+     * Only the owner can change its own role. A team admin cannot take the
+     * instance from its owner.
+     */
+    private function ensureNotOwner(User $currentUser, User $teamMember, string $errorKey = 'role'): void
+    {
+        if ($teamMember->isOwner() && $currentUser->isNot($teamMember)) {
+            throw ValidationException::withMessages([
+                $errorKey => 'This member is the owner of this BYOMailer instance. You cannot change the owner.',
+            ]);
+        }
+    }
+
     private function ensureClientKeepsAdmin(User $teamMember, string $errorKey = 'role'): void
     {
         $otherAdminExists = User::query()

@@ -16,16 +16,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * The API refuses a request body that is not valid JSON, a cursor that it did
- * not make, and a page size outside 1 to 100. It does not guess a value.
+ * The API accepts an empty body, each page size from 1 to 100, and the cursor
+ * of each list. `UnreadableInputApiTest` has the input that the API refuses.
  */
 class ApiInputChecksTest extends TestCase
 {
     use RefreshDatabase;
-
-    private const INVALID_JSON_MESSAGE = 'The request body is not valid JSON. Correct the JSON and send the request again.';
-
-    private const INVALID_CURSOR_MESSAGE = 'The cursor is not valid. Use the next_cursor or prev_cursor value from the last page.';
 
     private User $user;
 
@@ -43,44 +39,6 @@ class ApiInputChecksTest extends TestCase
             'CONTENT_TYPE' => 'application/json',
             'HTTP_ACCEPT' => 'application/json',
         ], $body);
-    }
-
-    public function test_a_newsletter_create_with_broken_json_gets_400_and_saves_nothing(): void
-    {
-        $response = $this->sendRawJson('POST', '/api/v1/newsletters', '{bad json');
-
-        $response->assertStatus(400)
-            ->assertExactJson(['message' => self::INVALID_JSON_MESSAGE]);
-        $this->assertSame(0, Newsletter::query()->count());
-    }
-
-    public function test_a_tag_create_with_broken_json_gets_400(): void
-    {
-        $response = $this->sendRawJson('POST', '/api/v1/tags', '{"name": "VIP",}');
-
-        $response->assertStatus(400)
-            ->assertExactJson(['message' => self::INVALID_JSON_MESSAGE]);
-        $this->assertDatabaseMissing('tags', ['name' => 'VIP']);
-    }
-
-    public function test_a_contact_update_with_broken_json_gets_400_and_changes_nothing(): void
-    {
-        $contact = Contact::factory()->create(['client_id' => $this->user->client_id, 'name' => 'Ana']);
-
-        $response = $this->sendRawJson('PATCH', "/api/v1/contacts/{$contact->id}", '{"name": "Bob"');
-
-        $response->assertStatus(400)
-            ->assertExactJson(['message' => self::INVALID_JSON_MESSAGE]);
-        $this->assertSame('Ana', $contact->fresh()->name);
-    }
-
-    public function test_a_broken_json_body_without_the_accept_header_still_gets_json(): void
-    {
-        $response = $this->call('POST', '/api/v1/tags', [], [], [], ['CONTENT_TYPE' => 'application/json'], 'not json');
-
-        $response->assertStatus(400)
-            ->assertHeader('Content-Type', 'application/json')
-            ->assertExactJson(['message' => self::INVALID_JSON_MESSAGE]);
     }
 
     public function test_an_empty_json_object_still_creates_a_draft_newsletter(): void
@@ -132,26 +90,6 @@ class ApiInputChecksTest extends TestCase
     }
 
     #[DataProvider('cursorPaginatedIndexes')]
-    public function test_a_cursor_that_is_not_valid_gets_422_on_cursor(string $uri): void
-    {
-        $response = $this->getJson($this->indexUri($uri).'?cursor=garbage');
-
-        $response->assertUnprocessable()
-            ->assertJsonValidationErrors(['cursor' => self::INVALID_CURSOR_MESSAGE]);
-    }
-
-    #[DataProvider('cursorPaginatedIndexes')]
-    public function test_a_decoded_cursor_with_no_position_gets_422_on_cursor(string $uri): void
-    {
-        $cursor = rtrim(strtr(base64_encode('{"_pointsToNextItems":true}'), '+/', '-_'), '=');
-
-        $response = $this->getJson($this->indexUri($uri).'?cursor='.$cursor);
-
-        $response->assertUnprocessable()
-            ->assertJsonValidationErrors(['cursor' => self::INVALID_CURSOR_MESSAGE]);
-    }
-
-    #[DataProvider('cursorPaginatedIndexes')]
     public function test_a_page_size_from_1_to_100_is_accepted(string $uri): void
     {
         $uri = $this->indexUri($uri);
@@ -159,31 +97,6 @@ class ApiInputChecksTest extends TestCase
         $this->getJson($uri.'?per_page=1')->assertOk()->assertJsonPath('meta.per_page', 1);
         $this->getJson($uri.'?per_page=100')->assertOk()->assertJsonPath('meta.per_page', 100);
         $this->getJson($uri)->assertOk()->assertJsonPath('meta.per_page', 25);
-    }
-
-    /**
-     * @return array<string, array{0: string, 1: string}>
-     */
-    public static function badPageSizes(): array
-    {
-        $cases = [];
-
-        foreach (self::cursorPaginatedIndexes() as $name => [$uri]) {
-            foreach (['0', '-1', 'abc', '101', '1000', '2.5'] as $perPage) {
-                $cases["{$name} per_page={$perPage}"] = [$uri, $perPage];
-            }
-        }
-
-        return $cases;
-    }
-
-    #[DataProvider('badPageSizes')]
-    public function test_a_page_size_outside_1_to_100_gets_422_on_per_page(string $uri, string $perPage): void
-    {
-        $response = $this->getJson($this->indexUri($uri).'?per_page='.urlencode($perPage));
-
-        $response->assertUnprocessable()
-            ->assertJsonValidationErrors(['per_page']);
     }
 
     public function test_the_next_cursor_of_the_contact_list_still_opens_the_next_page(): void
@@ -249,15 +162,6 @@ class ApiInputChecksTest extends TestCase
             ...$newer->pluck('id')->sortDesc()->values()->all(),
             ...$older->pluck('id')->sortDesc()->values()->all(),
         ], $ids);
-    }
-
-    public function test_a_cursor_with_only_the_time_of_the_email_log_list_gets_422_on_cursor(): void
-    {
-        $cursor = rtrim(strtr(base64_encode('{"logged_at":"2026-12-17 10:00:00","_pointsToNextItems":true}'), '+/', '-_'), '=');
-
-        $this->getJson('/api/v1/email-logs?cursor='.$cursor)
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['cursor' => self::INVALID_CURSOR_MESSAGE]);
     }
 
     public function test_the_next_cursor_of_the_project_list_still_opens_the_next_page(): void

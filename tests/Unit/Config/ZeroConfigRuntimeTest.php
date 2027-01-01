@@ -152,7 +152,7 @@ class ZeroConfigRuntimeTest extends TestCase
 
     public function test_the_database_queue_gives_a_job_more_time_than_the_longest_job_timeout(): void
     {
-        // The newsletter supervisor of Horizon lets a job run for 300 seconds.
+        // The `sending` supervisor of Horizon lets a job run for 300 seconds.
         $retryAfter = $this->configFile('queue')['connections']['database']['retry_after'];
         $longest = max(array_column($this->configFile('horizon')['defaults'], 'timeout'));
 

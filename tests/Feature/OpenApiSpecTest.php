@@ -8,7 +8,7 @@ class OpenApiSpecTest extends TestCase
 {
     private const TAGS = [
         'Contacts', 'Lists', 'Topics', 'Tags', 'Newsletters', 'Sequences', 'Blocks',
-        'Email templates', 'Email identities', 'Email logs', 'Projects', 'Webhooks',
+        'Email templates', 'Email identities', 'Email logs', 'Projects', 'Webhooks', 'Visual automations',
     ];
 
     public function test_openapi_spec_is_served(): void
@@ -47,6 +47,9 @@ class OpenApiSpecTest extends TestCase
             '/tags',
             '/blocks',
             '/email-logs',
+            '/visual-automations',
+            '/visual-automations/{visualAutomationId}',
+            '/visual-automations/{visualAutomationId}/status',
         ];
 
         foreach ($expected as $path) {
@@ -125,7 +128,7 @@ class OpenApiSpecTest extends TestCase
         $lists = [
             'get /contacts', 'get /lists', 'get /newsletters', 'get /sequences', 'get /email-templates',
             'get /email-identities', 'get /email-logs', 'get /projects', 'get /webhook-endpoints',
-            'get /webhook-endpoints/{webhookEndpointId}/deliveries',
+            'get /webhook-endpoints/{webhookEndpointId}/deliveries', 'get /visual-automations',
         ];
 
         foreach ($lists as $name) {
@@ -245,7 +248,7 @@ class OpenApiSpecTest extends TestCase
             }
         }
 
-        $this->assertCount(64, $operations);
+        $this->assertCount(77, $operations);
 
         return $operations;
     }

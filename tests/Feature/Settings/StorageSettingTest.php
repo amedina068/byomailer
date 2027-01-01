@@ -8,6 +8,7 @@ use App\Services\SsrfGuard;
 use App\Services\StorageConnectionTester;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class StorageSettingTest extends TestCase
@@ -291,5 +292,40 @@ class StorageSettingTest extends TestCase
         $guard = new SsrfGuard;
         $guard->setDnsResolver($resolver);
         $this->app->instance(SsrfGuard::class, $guard);
+    }
+
+    public function test_a_failed_connection_does_not_keep_the_secret_in_the_session(): void
+    {
+        $this->mock(StorageConnectionTester::class)
+            ->shouldReceive('test')
+            ->once()
+            ->andReturn(['success' => false, 'error' => 'Write failed: Access Denied.']);
+
+        $this->saveWithSecret(['bucket' => 'my-bucket'])->assertSessionHasErrors('connection');
+
+        $this->assertSame('my-bucket', session()->getOldInput('bucket'));
+        $this->assertStringNotContainsString('the-plain-secret', serialize(session()->all()));
+    }
+
+    public function test_an_invalid_form_does_not_keep_the_secret_in_the_session(): void
+    {
+        $this->saveWithSecret(['bucket' => ''])->assertSessionHasErrors('bucket');
+
+        $this->assertStringNotContainsString('the-plain-secret', serialize(session()->all()));
+    }
+
+    /**
+     * @param  array<string, string>  $input
+     */
+    private function saveWithSecret(array $input): TestResponse
+    {
+        return $this->actingAs(User::factory()->create())->post(route('storage-setting.store'), [
+            'provider' => 's3',
+            'region' => 'us-east-1',
+            'public_base_url' => 'https://cdn.example.com',
+            'access_key_id' => 'AKIAIOSFODNN7EXAMPLE',
+            'secret_access_key' => 'the-plain-secret',
+            ...$input,
+        ]);
     }
 }

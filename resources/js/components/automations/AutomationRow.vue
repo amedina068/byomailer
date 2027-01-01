@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import {
     PhArrowRight,
     PhCaretRight,
@@ -20,7 +20,8 @@ type ConditionType =
     | 'removed_tag'
     | 'added_to_sequence'
     | 'sequence_finished'
-    | 'attribute_changed';
+    | 'attribute_changed'
+    | 'link_clicked';
 
 type ActionType =
     'add_tag' | 'remove_tag' | 'add_list' | 'remove_list' | 'add_sequence';
@@ -96,7 +97,7 @@ const resolveSequenceName = (value?: string | number | null): string => {
 interface ChipDescriptor {
     label: string;
     target: string;
-    kind: 'list' | 'tag' | 'sequence';
+    kind: 'list' | 'tag' | 'sequence' | 'link';
 }
 
 const triggerChip = computed<ChipDescriptor>(() => {
@@ -146,6 +147,12 @@ const triggerChip = computed<ChipDescriptor>(() => {
                       kind: 'tag',
                   }
                 : { label: `${attribute} changes`, target: '', kind: 'tag' };
+        case 'link_clicked':
+            return {
+                label: 'Clicks link',
+                target: `"${value ?? ''}"`,
+                kind: 'link',
+            };
         default:
             return { label: 'When', target: 'condition met', kind: 'tag' };
     }
@@ -201,6 +208,8 @@ const chipColor = (
                 bg: 'var(--bm-accent-bright-dim)',
                 fg: 'var(--bm-accent)',
             };
+        case 'link':
+            return { bg: 'var(--bm-success-light)', fg: 'var(--bm-success)' };
         case 'tag':
         default:
             return { bg: 'var(--bm-warning-light)', fg: 'var(--bm-warning)' };
@@ -211,12 +220,6 @@ const { formatDate, formatDateTime } = useDateFormat();
 
 const navigate = (): void => {
     router.visit(props.editUrl);
-};
-
-const navigateFromKeyboard = (event: KeyboardEvent): void => {
-    if (event.target !== event.currentTarget) return;
-    event.preventDefault();
-    navigate();
 };
 
 const onHover = (event: Event, on: boolean): void => {
@@ -231,9 +234,7 @@ const onHover = (event: Event, on: boolean): void => {
 
 <template>
     <div
-        class="group relative flex cursor-pointer items-stretch gap-4 px-4 py-4 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
-        tabindex="0"
-        role="button"
+        class="group relative flex cursor-pointer items-stretch gap-4 px-4 py-4 transition-colors has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring has-[a:focus-visible]:outline-none has-[a:focus-visible]:ring-inset"
         :style="{
             borderBottom: '1px solid var(--bm-border)',
             backgroundColor: automation.is_live
@@ -241,8 +242,6 @@ const onHover = (event: Event, on: boolean): void => {
                 : 'var(--bm-surface-2)',
         }"
         @click="navigate"
-        @keydown.enter="navigateFromKeyboard"
-        @keydown.space="navigateFromKeyboard"
         @mouseenter="(e) => onHover(e, true)"
         @mouseleave="(e) => onHover(e, false)"
     >
@@ -260,7 +259,7 @@ const onHover = (event: Event, on: boolean): void => {
         <!-- Main content -->
         <div class="flex min-w-0 flex-1 flex-col gap-2 pl-2">
             <div class="flex flex-wrap items-center gap-2">
-                <h3
+                <h2
                     class="truncate text-[14px] font-semibold"
                     :style="{
                         color: automation.is_live
@@ -268,8 +267,10 @@ const onHover = (event: Event, on: boolean): void => {
                             : 'var(--bm-text-2)',
                     }"
                 >
-                    {{ automation.name }}
-                </h3>
+                    <Link :href="editUrl" class="outline-none" @click.stop>
+                        {{ automation.name }}
+                    </Link>
+                </h2>
 
                 <!-- Status badge -->
                 <span
@@ -322,9 +323,7 @@ const onHover = (event: Event, on: boolean): void => {
                         fontWeight: 500,
                     }"
                 >
-                    <span :style="{ opacity: 0.7 }">{{
-                        triggerChip.label
-                    }}</span>
+                    <span>{{ triggerChip.label }}</span>
                     <span
                         v-if="triggerChip.target"
                         :style="{ fontFamily: 'var(--bm-font-mono)' }"
@@ -359,7 +358,7 @@ const onHover = (event: Event, on: boolean): void => {
                             fontWeight: 500,
                         }"
                     >
-                        <span :style="{ opacity: 0.7 }">{{ chip.label }}</span>
+                        <span>{{ chip.label }}</span>
                         <span :style="{ fontFamily: 'var(--bm-font-mono)' }">{{
                             chip.target
                         }}</span>

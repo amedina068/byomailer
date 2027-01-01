@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Client;
 use App\Models\ContactMail;
 use App\Models\Message;
+use App\Support\ContactLinkMask;
 use App\Support\ContentConditions;
 use App\Support\HtmlToText;
 use App\Support\Liquid\LiquidException;
@@ -26,6 +27,9 @@ use Carbon\CarbonInterface;
  * so the output stays the same after a contact changes. A render
  * error does not stop the export: the cell then shows the content without
  * the contact data, or no content when it has a conditional section. The first render error of an export goes to `report()`.
+ *
+ * The export hides the personal links of the contact, because a team member
+ * reads the file.
  */
 class ContactMailExport
 {
@@ -98,7 +102,7 @@ class ContactMailExport
             : $this->fallbackMessage;
         $templateData = $this->templateData($contactMail, $message?->usesLiquid() ?? false);
 
-        return array_map(SpreadsheetCell::escapeFormula(...), [
+        return array_map(fn (string $cell): string => SpreadsheetCell::escapeFormula(ContactLinkMask::text($cell)), [
             (string) $contactMail->contact?->email,
             (string) $contactMail->contact?->name,
             (string) $contactMail->status,

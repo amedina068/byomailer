@@ -47,6 +47,17 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # typescript-eslint 8 accepts TypeScript below 6.1 only. A TypeScript
+      # major update breaks `npm install` until typescript-eslint supports it.
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
+      # @types/node must match the Node major in `.nvmrc`. Update it by
+      # hand when the project moves to a new Node major.
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: docker
     directory: /

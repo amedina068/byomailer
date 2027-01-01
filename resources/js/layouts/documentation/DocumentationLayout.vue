@@ -60,19 +60,19 @@ const groupedSidebarItems = computed<NavGroup[]>(() => {
                         <span class="text-xl font-semibold">BYOMailer</span>
                     </Link>
                 </div>
-                <nav class="flex items-center gap-4">
+                <div class="flex items-center gap-4">
                     <Link v-if="$page.props.auth.user" :href="dashboard()">
                         <Button variant="outline">Dashboard</Button>
                     </Link>
                     <Link v-else :href="login()">
                         <Button variant="outline">Log in</Button>
                     </Link>
-                </nav>
+                </div>
             </div>
 
             <!-- Section Tabs -->
             <div class="flex items-center border-t px-6">
-                <div class="flex gap-1">
+                <nav class="flex gap-1" aria-label="Documentation sections">
                     <Link
                         href="/documentation/guides/getting-started"
                         class="flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors"
@@ -97,10 +97,13 @@ const groupedSidebarItems = computed<NavGroup[]>(() => {
                         <Code class="h-4 w-4" />
                         REST API
                     </Link>
-                </div>
+                </nav>
 
                 <!-- Mobile menu toggle -->
                 <button
+                    type="button"
+                    aria-label="Documentation menu"
+                    :aria-expanded="mobileMenuOpen"
                     class="ml-auto p-2 text-muted-foreground hover:text-foreground lg:hidden"
                     @click="mobileMenuOpen = !mobileMenuOpen"
                 >
@@ -114,7 +117,7 @@ const groupedSidebarItems = computed<NavGroup[]>(() => {
                 v-if="mobileMenuOpen"
                 class="border-t bg-background px-6 py-4 lg:hidden"
             >
-                <nav class="space-y-4">
+                <nav class="space-y-4" aria-label="Documentation">
                     <div
                         v-for="(group, groupIndex) in groupedSidebarItems"
                         :key="group.label ?? `group-${groupIndex}`"
@@ -166,7 +169,10 @@ const groupedSidebarItems = computed<NavGroup[]>(() => {
             >
                 <!-- Sidebar Navigation -->
                 <aside class="hidden border-r pr-6 lg:block">
-                    <nav class="sticky space-y-6 pt-8">
+                    <nav
+                        class="sticky space-y-6 pt-8"
+                        aria-label="Documentation"
+                    >
                         <div
                             v-for="(group, groupIndex) in groupedSidebarItems"
                             :key="group.label ?? `group-${groupIndex}`"

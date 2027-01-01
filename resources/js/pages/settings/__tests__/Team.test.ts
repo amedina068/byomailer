@@ -55,6 +55,7 @@ const member = (
     archived_at: null,
     created_at: '2026-11-01T00:00:00Z',
     is_current_user: isCurrentUser,
+    is_owner: false,
 });
 
 const mountPage = (
@@ -106,6 +107,19 @@ describe('Team settings page', () => {
             {},
             expect.anything(),
         );
+    });
+
+    it('shows no role list and no archive button for the owner of the instance', () => {
+        const wrapper = mountPage([
+            member(1, 'Ana', true, 'admin'),
+            { ...member(2, 'Olga', false, 'admin'), is_owner: true },
+        ]);
+
+        expect(wrapper.text()).toContain('Olga');
+        expect(wrapper.find('select[aria-label="Role of Olga"]').exists()).toBe(
+            false,
+        );
+        expect(wrapper.text()).not.toContain('Archive member');
     });
 
     it('names the member on the role select', () => {

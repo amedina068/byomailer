@@ -5,6 +5,7 @@ use App\Console\Commands\CheckCustomLinkDomains;
 use App\Console\Commands\CheckCustomTrackingDomainDns;
 use App\Console\Commands\DownloadGeoIpDatabaseCommand;
 use App\Console\Commands\EnableSesEventDestinationsCommand;
+use App\Console\Commands\ProbeVerifiedLinkDomains;
 use App\Console\Commands\ProcessVisualAutomationSteps;
 use App\Console\Commands\RefreshEmailIdentityDnsStatus;
 use App\Console\Commands\SendDueNewsletterContactMails;
@@ -14,6 +15,7 @@ use App\Console\Commands\SendSequenceBlockedDigestCommand;
 use App\Console\Commands\SendWeeklySummaryMail;
 use App\Console\Commands\SyncConfigurationSetsCommand;
 use App\Jobs\RecordQueueHeartbeat;
+use App\Models\EmailLog;
 use App\Models\WebhookDelivery;
 use App\Support\Instance\Heartbeats;
 use Carbon\CarbonInterface;
@@ -34,6 +36,7 @@ Schedule::job(new RecordQueueHeartbeat)
 Schedule::command(RefreshEmailIdentityDnsStatus::class)->everyFifteenMinutes();
 Schedule::command(CheckCustomTrackingDomainDns::class)->everyThirtyMinutes()->withoutOverlapping();
 Schedule::command(CheckCustomLinkDomains::class)->everyThirtyMinutes()->withoutOverlapping();
+Schedule::command(ProbeVerifiedLinkDomains::class)->hourly()->withoutOverlapping();
 Schedule::command(ProcessVisualAutomationSteps::class)->everyMinute()->withoutOverlapping();
 Schedule::command(SendDueNewsletterContactMails::class)->everyMinute()->withoutOverlapping();
 Schedule::command(SendDueSequenceStepContactMails::class)->everyMinute()->withoutOverlapping();
@@ -47,7 +50,11 @@ Schedule::command(DownloadGeoIpDatabaseCommand::class)
     ->at('03:00')
     ->when(fn (): bool => filled(config('services.maxmind.license_key')));
 Schedule::command(ApplyContactSunsetCommand::class)->dailyAt('04:00')->withoutOverlapping();
-Schedule::command('model:prune', ['--model' => [WebhookDelivery::class]])->daily();
+Schedule::command('model:prune', ['--model' => [WebhookDelivery::class, EmailLog::class]])->daily();
+// The `null` and `dynamodb` drivers cannot prune, and the command fails with them.
+Schedule::command('queue:prune-failed --hours=720')
+    ->dailyAt('05:00')
+    ->when(fn (): bool => ! in_array(config('queue.failed.driver'), [null, 'null', 'dynamodb'], true));
 Schedule::command(SendWeeklySummaryMail::class)
     ->hourly()
     ->days([

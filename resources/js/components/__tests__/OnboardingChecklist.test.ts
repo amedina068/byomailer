@@ -14,7 +14,7 @@ const { page, routerPost } = vi.hoisted(() => ({
 
 const checklist = (hidden = false) => ({
     completed: 1,
-    total: 3,
+    total: 4,
     hidden,
     steps: [
         {
@@ -22,6 +22,7 @@ const checklist = (hidden = false) => ({
             label: 'Connect AWS',
             completed: true,
             href: '/a',
+            method: 'get',
             adminOnly: true,
         },
         {
@@ -29,6 +30,7 @@ const checklist = (hidden = false) => ({
             label: 'Add an email identity',
             completed: false,
             href: '/b',
+            method: 'get',
             adminOnly: true,
         },
         {
@@ -36,6 +38,15 @@ const checklist = (hidden = false) => ({
             label: 'Create a list',
             completed: false,
             href: '/c',
+            method: 'get',
+            adminOnly: false,
+        },
+        {
+            key: 'newsletter',
+            label: 'Send a newsletter',
+            completed: false,
+            href: '/d',
+            method: 'post',
             adminOnly: false,
         },
     ],
@@ -45,8 +56,9 @@ page.props.onboardingChecklist = checklist();
 
 vi.mock('@inertiajs/vue3', () => ({
     Link: defineComponent({
-        props: ['href'],
-        template: '<a :href="href"><slot /></a>',
+        props: ['href', 'method', 'as'],
+        template:
+            '<component :is="as" :href="href" :data-method="method"><slot /></component>',
     }),
     usePage: () => page,
     router: { post: (...args: unknown[]) => routerPost(...args) },
@@ -103,9 +115,9 @@ describe('OnboardingChecklist', () => {
             'button[aria-controls="onboarding-checklist-panel"]',
         );
 
-        expect(toggle.text()).toContain('1/3');
+        expect(toggle.text()).toContain('1/4');
         expect(toggle.get('[data-test="setup-guide-count"]').text()).toBe(
-            '1 of 3 setup tasks done',
+            '1 of 4 setup tasks done',
         );
     });
 
@@ -130,7 +142,7 @@ describe('OnboardingChecklist', () => {
 
         const panel = wrapper.get('#onboarding-checklist-panel');
 
-        expect(panel.text()).toContain('1 of 3 setup tasks done');
+        expect(panel.text()).toContain('1 of 4 setup tasks done');
     });
 
     it('hides the guide for the user when the user presses Hide guide', async () => {
@@ -187,4 +199,28 @@ describe('OnboardingChecklist', () => {
             );
         },
     );
+
+    it.each(['admin', 'editor'])(
+        'sends a POST for the step that makes a record for an %s',
+        async (role) => {
+            page.props.auth.user = { role };
+            const wrapper = await mountOpenChecklist();
+            const button = wrapper.get('[data-step="newsletter"] button');
+
+            expect(button.attributes('href')).toBe('/d');
+            expect(button.attributes('data-method')).toBe('post');
+        },
+    );
+
+    it('shows the step that makes a record to a viewer as text', async () => {
+        page.props.auth.user = { role: 'viewer' };
+        const step = (await mountOpenChecklist()).get(
+            '[data-step="newsletter"]',
+        );
+
+        expect(step.find('button').exists()).toBe(false);
+        expect(step.text()).toContain(
+            'Ask an admin or an editor of the account to do this step.',
+        );
+    });
 });

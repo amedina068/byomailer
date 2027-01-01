@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToClient;
+use App\Models\Concerns\CountsPivotContacts;
 use App\Models\Concerns\HasUuid;
 use Database\Factories\MailListFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
 class MailList extends Model
 {
     /** @use HasFactory<MailListFactory> */
-    use BelongsToClient, HasFactory, HasUuid;
+    use BelongsToClient, CountsPivotContacts, HasFactory, HasUuid;
 
     protected $table = 'lists';
 

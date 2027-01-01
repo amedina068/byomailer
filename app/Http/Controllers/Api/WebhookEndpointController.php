@@ -10,7 +10,6 @@ use App\Http\Requests\Api\StoreWebhookEndpointRequest;
 use App\Http\Requests\Api\UpdateWebhookEndpointRequest;
 use App\Http\Resources\Api\WebhookEndpointResource;
 use App\Models\WebhookEndpoint;
-use App\Rules\ValidCursor;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
@@ -33,14 +32,10 @@ class WebhookEndpointController extends Controller
     {
         abort_unless($request->user()->isAdmin(), 403, WebhookEndpoint::ADMIN_ONLY_MESSAGE);
 
-        $request->validate([
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
-            'cursor' => ['sometimes', 'nullable', 'string', new ValidCursor('id')],
-        ]);
-
         $endpoints = WebhookEndpoint::query()
             ->latest('id')
-            ->cursorPaginate($request->integer('per_page', 25));
+            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))))
+            ->withQueryString();
 
         return WebhookEndpointResource::collection($endpoints);
     }

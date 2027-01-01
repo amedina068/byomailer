@@ -15,6 +15,7 @@
         body { margin: 0; padding: 0; background-color: #ffffff; }
         img { max-width: 100%; height: auto; }
     </style>
+    <!--[if mso]><style>body, table, td { font-family: Arial, Helvetica, sans-serif; }</style><![endif]-->
 </head>
 <body style="margin:0;padding:0;background-color:#ffffff;">
 {!! Preheader::html($previewText ?? null) !!}

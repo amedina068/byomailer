@@ -8,6 +8,7 @@ import { listTools } from './listTools';
 import { projectTools } from './projectTools';
 import { segmentTools } from './segmentTools';
 import { tagTools } from './tagTools';
+import { visualAutomationTools } from './visualAutomationTools';
 
 /** Every tool entry on the MCP server documentation page, in page order. */
 const metricsFields: Field[] = [
@@ -1445,13 +1446,14 @@ export const tools: McpTool[] = [
         id: 'tool-find-contact',
         name: 'find-contact',
         description:
-            'Look up one contact by exact email. Returns that person even when they are unsubscribed, or contact null when this account has no such email.',
+            'Look up one contact by its full email, in any letter case. Returns that person even when they are unsubscribed, or contact null when this account has no such email.',
         arguments: [
             {
                 name: 'email',
                 type: 'string',
                 required: true,
-                description: 'Exact email address to look up in this account.',
+                description:
+                    'Full email address to look up in this account, in any letter case.',
             },
         ],
         returns: [
@@ -1484,7 +1486,7 @@ export const tools: McpTool[] = [
                 type: 'string',
                 required: true,
                 description:
-                    'Email address. Reuses the account contact with this exact email when one exists.',
+                    'Email address. Reuses the account contact with this email in any letter case when one exists.',
             },
             {
                 name: 'name',
@@ -1758,7 +1760,7 @@ export const tools: McpTool[] = [
         id: 'tool-bulk-update-contacts',
         name: 'bulk-update-contacts',
         description:
-            'Update up to 100 existing contacts in one call. Each item names one contact by contact_id or exact email and has its own changes. Only the fields you send change. Tag, list and attribute changes run the live automations of the account. A failed item does not stop the other items.',
+            'Update up to 100 existing contacts in one call. Each item names one contact by contact_id or full email and has its own changes. Only the fields you send change. Tag, list and attribute changes run the live automations of the account. A failed item does not stop the other items.',
         arguments: [
             {
                 name: 'contacts',
@@ -2265,7 +2267,7 @@ export const tools: McpTool[] = [
         id: 'tool-set-sequence-status',
         name: 'set-sequence-status',
         description:
-            'Activate or pause a sequence. The first call saves nothing and returns a preview with the enrolled contacts, the pending mails, the live steps and the live automations that add contacts to the sequence. Call it again with confirm_live set to true after the user confirms. Activation runs the same checks as the dashboard. A live step without a {{ unsubscribe_url }} link or a missing postal address never blocks the activation. The result lists them in warnings.',
+            'Activate or pause a sequence. The first call saves nothing and returns a preview with the enrolled contacts, the pending mails, the live steps, and the live automations and visual automations that add contacts to the sequence. Call it again with confirm_live set to true after the user confirms. Activation runs the same checks as the dashboard. A live step without a {{ unsubscribe_url }} link or a missing postal address never blocks the activation. The result lists them in warnings.',
         arguments: [
             {
                 name: 'sequence_id',
@@ -2473,6 +2475,7 @@ export const tools: McpTool[] = [
             message: 'Automation #12 activated.',
         },
     },
+    ...visualAutomationTools,
     ...identityTools,
     ...accountProfileTools,
 ];

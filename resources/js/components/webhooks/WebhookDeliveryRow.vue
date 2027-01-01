@@ -128,6 +128,7 @@ const truncated = computed(
                             Payload
                         </p>
                         <pre
+                            tabindex="0"
                             class="overflow-x-auto p-2 text-[11px]"
                             style="
                                 background-color: var(--bm-surface-2);
@@ -146,6 +147,7 @@ const truncated = computed(
                             >
                         </p>
                         <pre
+                            tabindex="0"
                             class="overflow-x-auto p-2 text-[11px]"
                             style="
                                 background-color: var(--bm-surface-2);
@@ -162,6 +164,7 @@ const truncated = computed(
                             Error
                         </p>
                         <pre
+                            tabindex="0"
                             class="overflow-x-auto p-2 text-[11px]"
                             style="
                                 background-color: var(--bm-surface-2);

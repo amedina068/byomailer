@@ -5,12 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\EmailLogResource;
 use App\Models\EmailLog;
-use App\Rules\ValidCursor;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Pagination\Cursor;
 
 #[Group('Email logs', 'An email log is one record of the email activity of your client, for example one send, one bounce or one complaint.', weight: 10)]
 class EmailLogController extends Controller
@@ -27,11 +27,6 @@ class EmailLogController extends Controller
     #[QueryParameter('cursor', description: 'The cursor from `meta.next_cursor` or `meta.prev_cursor` of the previous response.', type: 'string')]
     public function index(Request $request): AnonymousResourceCollection
     {
-        $request->validate([
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
-            'cursor' => ['sometimes', 'nullable', 'string', new ValidCursor('logged_at', 'id')],
-        ]);
-
         $query = EmailLog::query()
             ->latest('logged_at')
             ->latest('id');
@@ -48,7 +43,17 @@ class EmailLogController extends Controller
             $query->where('recipient', 'like', '%'.$request->input('recipient').'%');
         }
 
-        $logs = $query->cursorPaginate($request->integer('per_page', 25));
+        // SQLite needs a bound on `logged_at` to start at the cursor in the
+        // index. The cursor condition alone reads all the logs of the client.
+        $cursor = Cursor::fromEncoded($request->query('cursor'));
+        $loggedAt = $cursor?->toArray()['logged_at'] ?? null;
+
+        if (is_string($loggedAt)) {
+            $query->where('logged_at', $cursor->pointsToNextItems() ? '<=' : '>=', $loggedAt);
+        }
+
+        $logs = $query->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))))
+            ->withQueryString();
 
         return EmailLogResource::collection($logs);
     }

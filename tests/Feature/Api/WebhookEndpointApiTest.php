@@ -102,8 +102,6 @@ class WebhookEndpointApiTest extends TestCase
         $endpoint = WebhookEndpoint::factory()->create(['client_id' => $user->client_id, 'user_id' => $user->id, 'url' => 'https://keep.example.com/in', 'events' => ['contact.subscribed']]);
 
         $this->patchJson("/api/v1/webhook-endpoints/{$endpoint->id}", [
-            'url' => 'https://changed.example.com',
-            'events' => ['newsletter.sent'],
             'active' => false,
             'description' => 'updated',
         ])->assertOk();

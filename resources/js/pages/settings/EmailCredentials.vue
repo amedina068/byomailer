@@ -421,8 +421,8 @@ const allPermissionsGranted = computed(() =>
                                         class="text-sm font-medium"
                                         :class="
                                             permission.granted
-                                                ? 'text-green-600 dark:text-green-400'
-                                                : 'text-red-600 dark:text-red-400'
+                                                ? 'text-green-700 dark:text-green-400'
+                                                : 'text-red-700 dark:text-red-400'
                                         "
                                     >
                                         {{

@@ -94,7 +94,8 @@ const endpoints: Endpoint[] = [
     {
         method: 'PATCH',
         path: '/api/v1/tags/{tag}',
-        description: 'Rename a tag. When a saved filter of a newsletter that can still send, a sequence, a sequence step or a segment uses the tag, the request fails with 422.',
+        description:
+            'Rename a tag. When a saved filter of a newsletter that can still send, a sequence, a sequence step or a segment uses the tag, the request fails with 422.',
         pathParams: [
             {
                 name: 'tag',
@@ -143,7 +144,8 @@ const endpoints: Endpoint[] = [
     {
         method: 'DELETE',
         path: '/api/v1/tags/{tag}',
-        description: 'Delete a tag and remove it from each contact. The removal runs the live tag automations. When a saved filter uses the tag, the request fails with 422.',
+        description:
+            'Delete a tag and remove it from each contact. The removal runs the live tag automations. When a saved filter, an automation or a visual automation uses the tag, the request fails with 422.',
         pathParams: [
             {
                 name: 'tag',

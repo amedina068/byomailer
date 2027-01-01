@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import {
     PhCheckCircle,
     PhClock,
@@ -25,15 +25,9 @@ interface ProjectOption {
     name: string;
 }
 
-interface NewsletterMetrics {
+export interface NewsletterMetrics {
     total: number;
     sent: number;
-    pending: number;
-    opened: number;
-    clicked: number;
-    bounced: number;
-    unsubscribed: number;
-    complained: number;
     open_rate: number | null;
     click_rate: number | null;
     unsubscribe_rate: number | null;
@@ -49,7 +43,8 @@ interface NewsletterRowData {
     created_at?: string | null;
     list?: NewsletterList | null;
     ab_test_enabled?: boolean | null;
-    metrics: NewsletterMetrics;
+    /** Undefined while the metrics load. */
+    metrics?: NewsletterMetrics;
 }
 
 const props = defineProps<{
@@ -77,6 +72,38 @@ const formatNumber = (value: number | null | undefined): string =>
 
 const formatRate = (rate: number | null | undefined): string =>
     rate !== null && rate !== undefined ? `${rate}%` : '—';
+
+const metricCells = computed(() => {
+    const metrics = props.newsletter.metrics;
+
+    return [
+        {
+            key: 'total',
+            value: metrics && formatNumber(metrics.total),
+            color: 'var(--bm-text-2)',
+        },
+        {
+            key: 'sent',
+            value: metrics && formatNumber(metrics.sent),
+            color: 'var(--bm-text-2)',
+        },
+        {
+            key: 'open',
+            value: metrics && formatRate(metrics.open_rate),
+            color: 'var(--bm-text-1)',
+        },
+        {
+            key: 'click',
+            value: metrics && formatRate(metrics.click_rate),
+            color: 'var(--bm-text-1)',
+        },
+        {
+            key: 'unsubscribe',
+            value: metrics && formatRate(metrics.unsubscribe_rate),
+            color: 'var(--bm-text-2)',
+        },
+    ];
+});
 
 // The server sends the labels. The icon and the colors stay keyed by the status value.
 const STATUS_STYLES: Record<
@@ -162,29 +189,27 @@ const onHover = (event: Event, on: boolean): void => {
 
 <template>
     <tr
-        class="group cursor-pointer transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--bm-accent)]"
+        class="group cursor-pointer transition-colors has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-[var(--bm-accent)]"
         style="border-bottom: 1px solid var(--bm-border)"
-        tabindex="0"
-        role="button"
         @click="navigate"
-        @keydown.enter.self.prevent="navigate"
-        @keydown.space.self.prevent="navigate"
         @mouseenter="(e) => onHover(e, true)"
         @mouseleave="(e) => onHover(e, false)"
     >
         <td class="px-4 py-3">
             <div class="flex flex-col gap-0.5">
                 <div class="flex items-center gap-2">
-                    <span
-                        class="truncate text-[13px] font-medium"
+                    <Link
+                        :href="viewUrl"
+                        class="truncate text-[13px] font-medium outline-none"
                         style="color: var(--bm-text-1)"
+                        @click.stop
                     >
                         {{
                             newsletter.title ||
                             newsletter.subject ||
                             'Untitled newsletter'
                         }}
-                    </span>
+                    </Link>
                     <span
                         v-if="newsletter.ab_test_enabled"
                         class="shrink-0 px-1.5 py-0.5 text-[9px] font-semibold tracking-wider uppercase"
@@ -268,34 +293,18 @@ const onHover = (event: Event, on: boolean): void => {
             </span>
         </td>
         <td
+            v-for="metric in metricCells"
+            :key="metric.key"
             class="px-4 py-3 text-right tabular-nums"
-            style="font-family: var(--bm-font-mono); color: var(--bm-text-2)"
+            :style="{ fontFamily: 'var(--bm-font-mono)', color: metric.color }"
         >
-            {{ formatNumber(newsletter.metrics.total) }}
-        </td>
-        <td
-            class="px-4 py-3 text-right tabular-nums"
-            style="font-family: var(--bm-font-mono); color: var(--bm-text-2)"
-        >
-            {{ formatNumber(newsletter.metrics.sent) }}
-        </td>
-        <td
-            class="px-4 py-3 text-right tabular-nums"
-            style="font-family: var(--bm-font-mono); color: var(--bm-text-1)"
-        >
-            {{ formatRate(newsletter.metrics.open_rate) }}
-        </td>
-        <td
-            class="px-4 py-3 text-right tabular-nums"
-            style="font-family: var(--bm-font-mono); color: var(--bm-text-1)"
-        >
-            {{ formatRate(newsletter.metrics.click_rate) }}
-        </td>
-        <td
-            class="px-4 py-3 text-right tabular-nums"
-            style="font-family: var(--bm-font-mono); color: var(--bm-text-2)"
-        >
-            {{ formatRate(newsletter.metrics.unsubscribe_rate) }}
+            <span
+                v-if="metric.value === undefined"
+                class="inline-block h-3.5 w-10 animate-pulse rounded align-middle"
+                style="background-color: var(--bm-surface-2)"
+                aria-hidden="true"
+            />
+            <template v-else>{{ metric.value }}</template>
         </td>
         <td
             v-if="projects && projects.length > 0 && syncUrl"

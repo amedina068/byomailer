@@ -83,6 +83,8 @@ class MessageRenderer
      * True when the message uses Liquid code and each part of it is valid
      * Liquid. Plain `{{ name }}` content and content that is not valid Liquid
      * keep the replacement from before Liquid, so they send the same as before.
+     * A message that was stored before Liquid also keeps it, until an author
+     * changes the content (`legacy_placeholders`).
      * A conditional section is always Liquid, because the old replacement
      * shows the section to every contact.
      */
@@ -95,7 +97,7 @@ class MessageRenderer
                 return true;
             }
 
-            if (Liquid::isPlain(implode("\n", $parts))) {
+            if ($this->message->legacy_placeholders || Liquid::isPlain(implode("\n", $parts))) {
                 return false;
             }
 

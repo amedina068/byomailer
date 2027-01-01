@@ -107,6 +107,7 @@ const deliveryLabel = computed(() => {
                     Template data
                 </p>
                 <pre
+                    tabindex="0"
                     class="mt-2 overflow-x-auto text-sm text-muted-foreground"
                     >{{
                         JSON.stringify(mail.template_data ?? {}, null, 2)

@@ -28,7 +28,8 @@ class ListSequencesTool extends Tool
         $search = trim((string) ($validated['search'] ?? ''));
 
         $sequences = Sequence::query()
-            ->withCount(['steps', 'contacts'])
+            ->withCount('steps')
+            ->withPivotContactsCount()
             ->when(isset($validated['status']), fn ($query) => $query->where('status', SequenceStatus::fromInput($validated['status'])))
             ->when($search !== '', fn ($query) => $query->where('name', 'like', "%{$search}%"))
             ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [SequenceStatus::Live->value])

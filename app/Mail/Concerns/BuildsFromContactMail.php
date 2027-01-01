@@ -8,7 +8,7 @@ use App\Models\Message;
 use App\Models\Newsletter;
 use App\Models\SequenceStep;
 use App\Models\TestMail;
-use App\Support\ContentSlot;
+use App\Support\EmailHtmlCleaner;
 use App\Support\HtmlToText;
 use App\Support\Liquid\LiquidException;
 use App\Support\ReplacesBlockVariables;
@@ -112,7 +112,7 @@ trait BuildsFromContactMail
         // Expand the blocks in the HTML first. The plain part is derived from
         // the expanded HTML, so a block cannot land in `text/plain` with its
         // tags intact. A stored text body gets the text rendering of the block.
-        $htmlContent = $this->replaceBlockVariables($htmlContent, $client);
+        $htmlContent = EmailHtmlCleaner::clean($this->replaceBlockVariables($htmlContent, $client));
         $previewText = $this->replaceBlockVariablesAsText($previewText, $client);
 
         $storedText = $message?->currentTemplate() === null && $message?->text_content !== null && ! $message->hasConditionalSections()
@@ -136,8 +136,6 @@ trait BuildsFromContactMail
                 $previewText = $this->renderPart($message, 'preview text', $previewText, $templateData, html: false);
             }
         }
-
-        $htmlContent = ContentSlot::unwrap($htmlContent);
 
         return [
             'htmlContent' => new HtmlString($htmlContent),

@@ -41,44 +41,9 @@ class EmailElementDefaults
      */
     public static function inline(string $html): string
     {
-        if (trim($html) === '') {
-            return $html;
-        }
-
-        return TemplatePlaceholders::shield($html, function (string $shielded) use ($html): string {
-            $document = self::load($shielded);
-            $body = $document?->getElementsByTagName('body')->item(0);
-
-            if ($body === null) {
-                return $html;
-            }
-
+        return EmailDom::transform($html, function (DOMElement $body, DOMDocument $document): void {
             self::applyDefaults($document);
-
-            $result = '';
-
-            foreach ($body->childNodes as $child) {
-                $result .= $document->saveHTML($child);
-            }
-
-            return $result;
         });
-    }
-
-    private static function load(string $html): ?DOMDocument
-    {
-        $document = new DOMDocument;
-        $previous = libxml_use_internal_errors(true);
-
-        $loaded = $document->loadHTML(
-            '<html><head><meta charset="UTF-8"/></head><body>'.$html.'</body></html>',
-            LIBXML_HTML_NODEFDTD,
-        );
-
-        libxml_clear_errors();
-        libxml_use_internal_errors($previous);
-
-        return $loaded ? $document : null;
     }
 
     private static function applyDefaults(DOMDocument $document): void

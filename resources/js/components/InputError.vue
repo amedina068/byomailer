@@ -16,7 +16,7 @@ const id = computed(() =>
 
 <template>
     <div v-show="message" data-input-error>
-        <p :id="id" role="alert" class="text-sm text-red-600 dark:text-red-500">
+        <p :id="id" role="alert" class="text-sm text-red-700 dark:text-red-500">
             {{ message }}
         </p>
     </div>

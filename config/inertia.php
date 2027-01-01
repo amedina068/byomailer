@@ -7,18 +7,13 @@ return [
     | Server Side Rendering
     |--------------------------------------------------------------------------
     |
-    | These options configure if and how Inertia uses Server Side Rendering
-    | to pre-render every initial visit made to your application's pages
-    | automatically. A separate rendering service should be available.
-    |
-    | See: https://inertiajs.com/server-side-rendering
+    | The app renders all pages in the browser. The package enables SSR by
+    | default, so this value must stay false.
     |
     */
 
     'ssr' => [
-        'enabled' => (bool) env('INERTIA_SSR_ENABLED', true),
-        'url' => 'http://127.0.0.1:13714',
-        'bundle' => base_path('bootstrap/ssr/ssr.js'),
+        'enabled' => false,
     ],
 
     /*

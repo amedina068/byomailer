@@ -6,6 +6,7 @@ use App\Models\EmailIdentity;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -21,6 +22,8 @@ class RestrictHostToLinkRoutes
      * contact-facing link routes, the Vite asset bundle the Inertia pages
      * for those routes load (`public/build/*` — static, public, safe to
      * serve on any host). The `/up` health endpoint is open on each host.
+     * The container health check calls it on localhost, and `LinkDomainProbe`
+     * calls it on a new link domain before activation.
      */
     private const ALLOWED_PATHS = [
         'unsubscribe/*',
@@ -51,6 +54,12 @@ class RestrictHostToLinkRoutes
         if (! $request->is(...self::ALLOWED_PATHS)) {
             abort(404);
         }
+
+        // The link pages load the Vite bundle as module scripts. A module
+        // script from another origin needs CORS, so an ASSET_URL on the
+        // canonical host makes the browser block the bundle and the page
+        // stays blank. Serve the assets from the link domain itself.
+        URL::useAssetOrigin($request->getSchemeAndHttpHost());
 
         return $next($request);
     }

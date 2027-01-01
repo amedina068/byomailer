@@ -46,7 +46,7 @@ The tokens are CSS variables on `:root` (light) and `.dark` (dark) in `resources
 | `--bm-sidebar` | `#111114` | Same | Sidebar background |
 | `--bm-sidebar-surface` | `#1A1A1E` | Same | Surfaces in the sidebar |
 | `--bm-sidebar-border` | `#2A2A30` | Same | Sidebar borders |
-| `--bm-sidebar-text-1` / `-2` / `-3` | `#ECECEC` / `#888888` / `#828282` | Same | Sidebar text levels. Each keeps 4.5:1 on the sidebar background |
+| `--bm-sidebar-text-1` / `-2` / `-3` | `#ECECEC` / `#A0A0A0` / `#828282` | Same | Sidebar text levels. Each keeps 4.5:1 on the sidebar background |
 
 Each semantic color also has a `-dim` token with a low alpha, for example `--bm-error-dim`.
 

@@ -1,60 +1,28 @@
 <script setup lang="ts">
-import { Head, Link, router, usePoll } from '@inertiajs/vue3';
-import {
-    PhCaretLeft,
-    PhCaretRight,
-    PhDownloadSimple,
-    PhPencilSimple,
-    PhUploadSimple,
-} from '@phosphor-icons/vue';
+import { Head, router, usePoll } from '@inertiajs/vue3';
+import { PhPencilSimple } from '@phosphor-icons/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 
 import { updateTitle as newsletterUpdateTitle } from '@/actions/App/Http/Controllers/NewsletterController';
-import NewsletterMailExportController from '@/actions/App/Http/Controllers/NewsletterMailExportController';
 import AbTestResults from '@/components/newsletters/AbTestResults.vue';
 import NewsletterActions from '@/components/newsletters/NewsletterActions.vue';
+import NewsletterRecipients, {
+    type PaginatedRecipients,
+} from '@/components/newsletters/NewsletterRecipients.vue';
 import HtmlPreview from '@/components/templates/HtmlPreview.vue';
-import { Button } from '@/components/ui/button';
 import { useDateFormat } from '@/composables/useDateFormat';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
     filterToSentence,
     type FilterSentenceContext,
 } from '@/lib/filterSentence';
-import {
-    importMethod as contactsImport,
-    show as contactShow,
-} from '@/routes/contacts';
+import type { LinkClickSummary } from '@/lib/linkClicks';
+import { importMethod as contactsImport } from '@/routes/contacts';
 import { show as newsletterShow } from '@/routes/newsletters';
 import type {
     NewsletterFilter as Filter,
     NewsletterStatusOption,
 } from '@/types/newsletters';
-
-interface Contact {
-    id: number;
-    name: string;
-    email: string;
-    contact_mail_status: string;
-}
-
-interface PaginationLink {
-    url: string | null;
-    label: string;
-    active: boolean;
-}
-
-interface PaginatedRecipients {
-    data: Contact[];
-    links: PaginationLink[];
-    current_page: number;
-    last_page: number;
-    from: number | null;
-    to: number | null;
-    total: number;
-    prev_page_url: string | null;
-    next_page_url: string | null;
-}
 
 interface NewsletterMetrics {
     total: number;
@@ -114,40 +82,9 @@ const props = defineProps<{
     recipients: PaginatedRecipients;
     recipientStatusFilter: string;
     recipientStatusOptions: string[];
+    recipientLinkFilter?: string | null;
+    linkClicks?: LinkClickSummary;
 }>();
-
-const selectedRecipientStatus = ref(props.recipientStatusFilter);
-
-const recipientStatusFilters = computed(() => [
-    'all',
-    ...props.recipientStatusOptions,
-]);
-
-const recipientExportUrl = computed(() =>
-    NewsletterMailExportController.url(props.newsletter.id, {
-        query:
-            selectedRecipientStatus.value === 'all'
-                ? {}
-                : { status: selectedRecipientStatus.value },
-    }),
-);
-
-const onRecipientStatusFilterChange = (): void => {
-    const nextFilter = selectedRecipientStatus.value;
-    const query = nextFilter === 'all' ? {} : { status: nextFilter };
-
-    router.visit(newsletterShow(props.newsletter.id, { query }).url, {
-        preserveState: true,
-        preserveScroll: true,
-        only: ['recipients', 'recipientStatusFilter', 'recipientStatusOptions'],
-    });
-};
-
-const formattedRecipientStatus = (status: string): string =>
-    status
-        .split('_')
-        .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
-        .join(' ');
 
 const breadcrumbs = [
     { title: 'Newsletters', href: newsletterShow(props.newsletter.id).url },
@@ -294,34 +231,6 @@ const importUrl = computed(() => {
     }
     return contactsImport({ query: { list_id: listId.value } }).url;
 });
-
-const recipientStatusMeta = (
-    status?: string | null,
-): { fg: string; bg: string } => {
-    const normalized = status?.toLowerCase() ?? '';
-
-    if (normalized === 'opened' || normalized === 'clicked') {
-        return { fg: 'var(--bm-success)', bg: 'var(--bm-success-dim)' };
-    }
-
-    if (normalized === 'delivered') {
-        return { fg: 'var(--bm-info)', bg: 'var(--bm-info-dim)' };
-    }
-
-    if (normalized === 'sent') {
-        return { fg: 'var(--bm-text-2)', bg: 'var(--bm-surface-2)' };
-    }
-
-    if (
-        normalized === 'bounced' ||
-        normalized === 'complained' ||
-        normalized === 'unsubscribed'
-    ) {
-        return { fg: 'var(--bm-error)', bg: 'var(--bm-error-dim)' };
-    }
-
-    return { fg: 'var(--bm-text-3)', bg: 'var(--bm-surface-2)' };
-};
 
 // While a send is in flight, poll the server so metrics and recipient
 // statuses update live. Stops automatically once the newsletter settles —
@@ -682,277 +591,16 @@ watch(
                 </div>
             </div>
 
-            <!-- Recipients -->
-            <div
-                class="rounded-[var(--bm-radius-md)] border"
-                style="
-                    background-color: var(--bm-surface);
-                    border-color: var(--bm-border);
-                    box-shadow: var(--bm-shadow-xs);
-                    overflow: hidden;
-                "
-            >
-                <div
-                    class="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3"
-                    style="border-color: var(--bm-border)"
-                >
-                    <div class="flex items-center gap-2">
-                        <h2
-                            class="text-sm font-semibold"
-                            style="color: var(--bm-text-1)"
-                        >
-                            Recipients
-                        </h2>
-                        <span
-                            class="px-1.5 py-0.5 text-[10px] tabular-nums"
-                            style="
-                                font-family: var(--bm-font-mono);
-                                background-color: var(--bm-base);
-                                border: 1px solid var(--bm-border);
-                                color: var(--bm-text-3);
-                                border-radius: 3px;
-                            "
-                        >
-                            {{ formatNumber(recipients.total) }}
-                        </span>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-3">
-                        <div
-                            class="flex items-center"
-                            style="
-                                background-color: var(--bm-base);
-                                border: 1px solid var(--bm-border);
-                                border-radius: var(--bm-radius);
-                            "
-                        >
-                            <label
-                                for="recipient-status-filter"
-                                class="pl-2.5 text-[10px] font-semibold tracking-widest uppercase"
-                                style="color: var(--bm-text-3)"
-                            >
-                                Status
-                            </label>
-                            <select
-                                id="recipient-status-filter"
-                                v-model="selectedRecipientStatus"
-                                class="bg-transparent px-2 py-1.5 text-sm focus-visible:outline-none"
-                                style="color: var(--bm-text-1)"
-                                @change="onRecipientStatusFilterChange"
-                            >
-                                <option
-                                    v-for="status in recipientStatusFilters"
-                                    :key="status"
-                                    :value="status"
-                                >
-                                    {{
-                                        status === 'all'
-                                            ? 'All statuses'
-                                            : formattedRecipientStatus(status)
-                                    }}
-                                </option>
-                            </select>
-                        </div>
-                        <Button as-child variant="outline" size="sm">
-                            <a :href="recipientExportUrl">
-                                <PhDownloadSimple :size="14" class="mr-1.5" />
-                                Export CSV
-                            </a>
-                        </Button>
-                        <Button
-                            v-if="listId"
-                            as-child
-                            variant="outline"
-                            size="sm"
-                        >
-                            <Link :href="importUrl">
-                                <PhUploadSimple :size="14" class="mr-1.5" />
-                                Import contacts
-                            </Link>
-                        </Button>
-                    </div>
-                </div>
-
-                <table class="min-w-full text-sm">
-                    <thead>
-                        <tr
-                            style="
-                                background-color: var(--bm-surface-2);
-                                border-bottom: 1px solid var(--bm-border-strong);
-                            "
-                        >
-                            <th
-                                class="px-5 py-2.5 text-left text-[10px] font-semibold tracking-widest uppercase"
-                                style="color: var(--bm-text-3)"
-                            >
-                                Recipient
-                            </th>
-                            <th
-                                class="px-5 py-2.5 text-right text-[10px] font-semibold tracking-widest uppercase"
-                                style="color: var(--bm-text-3)"
-                            >
-                                Status
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="recipient in recipients.data"
-                            :key="recipient.id"
-                            class="cursor-pointer transition-colors hover:bg-[var(--bm-surface-2)] focus-visible:outline-none"
-                            style="border-bottom: 1px solid var(--bm-border)"
-                            role="button"
-                            tabindex="0"
-                            @click="router.visit(contactShow(recipient.id).url)"
-                            @keydown.enter.prevent="
-                                router.visit(contactShow(recipient.id).url)
-                            "
-                            @keydown.space.prevent="
-                                router.visit(contactShow(recipient.id).url)
-                            "
-                        >
-                            <td class="px-5 py-3">
-                                <p
-                                    class="truncate text-[13px] font-medium"
-                                    style="color: var(--bm-text-1)"
-                                >
-                                    {{ recipient.email }}
-                                </p>
-                                <p
-                                    v-if="recipient.name"
-                                    class="truncate text-xs"
-                                    style="color: var(--bm-text-3)"
-                                >
-                                    {{ recipient.name }}
-                                </p>
-                            </td>
-                            <td class="px-5 py-3 text-right">
-                                <span
-                                    class="inline-flex items-center gap-1.5 px-2 py-0.5"
-                                    :style="{
-                                        backgroundColor: recipientStatusMeta(
-                                            recipient.contact_mail_status,
-                                        ).bg,
-                                        color: recipientStatusMeta(
-                                            recipient.contact_mail_status,
-                                        ).fg,
-                                        fontFamily: 'var(--bm-font-mono)',
-                                        fontSize: '10px',
-                                        fontWeight: 500,
-                                        borderRadius: '3px',
-                                    }"
-                                >
-                                    <span
-                                        class="size-1.5 rounded-full"
-                                        :style="{
-                                            backgroundColor:
-                                                recipientStatusMeta(
-                                                    recipient.contact_mail_status,
-                                                ).fg,
-                                        }"
-                                    ></span>
-                                    {{
-                                        formattedRecipientStatus(
-                                            recipient.contact_mail_status,
-                                        )
-                                    }}
-                                </span>
-                            </td>
-                        </tr>
-                        <tr v-if="!recipients.data.length">
-                            <td
-                                colspan="2"
-                                class="px-5 py-10 text-center text-sm"
-                                style="color: var(--bm-text-3)"
-                            >
-                                No recipients yet.
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-
-                <div
-                    v-if="recipients.last_page > 1"
-                    class="flex items-center justify-between gap-4 border-t px-5 py-3"
-                    style="border-color: var(--bm-border)"
-                >
-                    <p
-                        class="text-xs tabular-nums"
-                        style="
-                            font-family: var(--bm-font-mono);
-                            color: var(--bm-text-3);
-                        "
-                    >
-                        {{ recipients.from }}–{{ recipients.to }} of
-                        {{ formatNumber(recipients.total) }}
-                    </p>
-                    <div class="flex items-center gap-1">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            :disabled="!recipients.prev_page_url"
-                            @click="
-                                recipients.prev_page_url &&
-                                router.visit(recipients.prev_page_url, {
-                                    preserveState: true,
-                                    preserveScroll: true,
-                                })
-                            "
-                        >
-                            <PhCaretLeft :size="14" />
-                            <span class="sr-only">Previous</span>
-                        </Button>
-                        <template
-                            v-for="(link, index) in recipients.links"
-                            :key="index"
-                        >
-                            <Button
-                                v-if="
-                                    !link.label.includes('Previous') &&
-                                    !link.label.includes('Next')
-                                "
-                                variant="outline"
-                                size="sm"
-                                class="hidden tabular-nums sm:inline-flex"
-                                :style="
-                                    link.active
-                                        ? {
-                                              backgroundColor:
-                                                  'var(--bm-accent)',
-                                              color: 'var(--bm-accent-text)',
-                                              borderColor: 'var(--bm-accent)',
-                                          }
-                                        : {}
-                                "
-                                :disabled="!link.url"
-                                @click="
-                                    link.url &&
-                                    router.visit(link.url, {
-                                        preserveState: true,
-                                        preserveScroll: true,
-                                    })
-                                "
-                            >
-                                {{ link.label }}
-                            </Button>
-                        </template>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            :disabled="!recipients.next_page_url"
-                            @click="
-                                recipients.next_page_url &&
-                                router.visit(recipients.next_page_url, {
-                                    preserveState: true,
-                                    preserveScroll: true,
-                                })
-                            "
-                        >
-                            <PhCaretRight :size="14" />
-                            <span class="sr-only">Next</span>
-                        </Button>
-                    </div>
-                </div>
-            </div>
+            <!-- Links and recipients -->
+            <NewsletterRecipients
+                :newsletter-id="newsletter.id"
+                :recipients="recipients"
+                :status-filter="recipientStatusFilter"
+                :status-options="recipientStatusOptions"
+                :link-filter="recipientLinkFilter"
+                :link-clicks="linkClicks"
+                :import-url="listId ? importUrl : null"
+            />
         </section>
     </AppLayout>
 </template>

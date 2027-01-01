@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToClient;
+use App\Models\Concerns\CountsPivotContacts;
 use App\Models\Concerns\HasUuid;
 use Database\Factories\TagFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class Tag extends Model
 {
     /** @use HasFactory<TagFactory> */
-    use BelongsToClient, HasFactory, HasUuid;
+    use BelongsToClient, CountsPivotContacts, HasFactory, HasUuid;
 
     protected $guarded = [];
 

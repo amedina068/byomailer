@@ -8,6 +8,108 @@ This file lists the changes to the code for each release. The release notes for 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
+**This version has security corrections. Update as soon as possible.** Version 0.2.0 and earlier have the faults.
+
+Before you update:
+
+1. Make a backup.
+2. If you want to keep the email logs for more than 90 days, set `EMAIL_LOG_RETENTION_DAYS`. The value `0` keeps all of them.
+3. Look at the failed queue jobs. The app now deletes the failed jobs that are older than 30 days.
+
+After you update:
+
+1. Run `php artisan byomailer:doctor`.
+2. Run `php artisan byomailer:contacts:duplicates`. It lists the contacts that have the same email in a different letter case, and changes nothing.
+3. Look at the API tokens, the webhooks and the members of your team. Delete the ones that you do not know.
+4. If you use an NGINX file from `deploy/nginx`, copy the new version.
+5. If you run BYOMailer from the source, use PHP 8.4.1 or later.
+
+The API now answers `400` or `422` to input that it cannot read. Before, it ignored this input.
+
+### Security
+
+- Contacts: the personal unsubscribe, preferences and opt-in links of a contact show as `[hidden]` in the dashboard, the exports, the API, the MCP tools and the logs. The links in the emails do not change and continue to work. The email log does not show the raw message.
+- Team: an admin cannot archive the owner of the instance or change the role of the owner.
+- Newsletters: **New newsletter** is now a form with a CSRF token, and only a person who can write can use it. A bookmark of `/newsletters/create` opens the list of newsletters.
+- Network: BYOMailer refuses more reserved address ranges for the webhooks, the storage endpoint and the tracking domains. If `TRACKING_PROXY_IP` is a private address, the check of a tracking domain now fails.
+- Login: each account has a limit of 20 tries per hour, from all addresses together. A known device has its own count, so another person cannot lock the owner out. The login accepts the email only as it is stored, in any letter case.
+- Password: a password reset, and `byomailer:user:password`, revoke all the API tokens of the user. After a reset, create a new token for each integration. A password change on the **Password** page keeps the tokens.
+- `byomailer:user:password` also shows a one-time login link.
+- Email: a new email address on the **Profile** page needs the current password. The old address gets an email about the change.
+- Logs and sessions: the access log of NGINX hides the query of each URL and the tokens in the links. The session does not keep the secret keys, the tokens and the codes of a form that has an error.
+- The Composer and npm packages with published security advisories are updated.
+
+### Added
+
+- `GET /api/v1/contacts` has an `email` filter that returns the contact with this exact email. It is much faster than `search` when an account has many contacts.
+- A "Link clicked" trigger for simple and visual automations. It starts when a contact clicks a link with a name in an email, for example a link named `black-friday`. In a visual automation, the trigger is one of the 1 to 5 entry points and follows the re-entry setting.
+- The API newsletter endpoints and the MCP tools `create-newsletter-tool`, `update-newsletter-tool`, `create-sequence-step-tool` and `update-sequence-step-tool` accept `markdown_content` in place of `html_content`. The server converts the Markdown to HTML with the default styles of the dashboard editor. The API also accepts `markdown_content_b` for variant B of an A/B test.
+- The MCP server has `view-account-profile-tool` and `update-account-profile-tool`. An AI client can read and change the postal address, the timezone and the sunset rule of the account. The MCP postal address warning names `update-account-profile-tool`.
+- The MCP server can set the Reply-To address and the custom link domain of a sender identity, and it can check the link domain DNS record. It can also list, read, create and update email templates. An update to a template that a scheduled newsletter or a live sequence uses needs the confirmation of the user. The web form now refuses template HTML that is larger than 500 KB.
+- MCP server: the new tools `list-lists`, `create-list`, `update-list`, `create-topic`, `update-topic` and `delete-topic` manage mailing lists and their topics. A change of the opt-in setting and a topic delete show a preview first and need the confirmation of the user.
+- The MCP server can list, create, update, archive and restore saved segments. A filter change to a segment that a scheduled newsletter or a live sequence uses needs the confirmation of the user.
+- The MCP server has tools for tags, contact attribute defaults and projects: `list-tags`, `rename-tag`, `delete-tag`, `list-contact-attributes`, `update-contact-attribute-default`, `list-projects`, `create-project`, `update-project` and `delete-project`. A tag delete and a project delete show a preview first and need the confirmation of the user.
+- Link report: newsletters and sequence steps show the clicks of each link and the contacts who clicked it. Give a link a name in the Link name field of the editor or with the `data-bm-link` attribute. A named link keeps its clicks together when its URL changes. The API has `GET /api/v1/newsletters/{newsletterId}/links`, `GET /api/v1/sequences/{sequenceId}/steps/{sequenceStepId}/links` and their `/links/contacts` endpoints. The MCP server has `link-clicks-tool`.
+- A custom tracking domain can use a CNAME record to AWS with the Cloudflare proxy on. The Caddy tracking proxy is now optional. The identity page shows the CNAME record for your AWS region.
+- Visual automations have five new actions: send a webhook, set a custom attribute, remove the contact from a sequence, exit the automation, and start another automation.
+- REST API and MCP server: the new `/api/v1/visual-automations` endpoints and the tools `list-visual-automations`, `visual-automation-details`, `view-visual-automation-options`, `create-visual-automation`, `update-visual-automation` and `set-visual-automation-status` build, read and run visual automations. A new automation is a draft. A status change through the MCP server shows a preview first and needs the confirmation of the user.
+- A visual automation condition can check engagement, a custom attribute or a saved segment. An engagement condition checks for an open or a click in the last N days, in all mails or in one sequence. A random split sends a percent of the contacts to the Yes branch.
+- Visual automations have goals and exit conditions. Each one is a tag, a list, a subscribed topic or a sequence. A contact that meets one leaves the automation, also from a delay. The contacts page counts and filters the converted and the exited contacts. The REST API and the MCP tools read and write them in `workflow.goals` and `workflow.exit_conditions`.
+- A visual automation has a re-entry setting. With "Again after the contact leaves", a contact can enter the automation again after the earlier run ends, after an optional wait of 0 to 365 days. The default stays "Only one time".
+- Visual automations have a "Send email" step. It sends one email to each contact. The builder, the report, the REST API and the MCP tools show the numbers of each step: sent, delivered, opened, clicked, bounced and unsubscribed.
+- A visual automation can start when a custom attribute changes, when a new contact subscribes, when an unsubscribed contact subscribes again, or when an API call names a contact. A workflow can have 1 to 5 triggers. Each trigger starts its own path. `POST /api/v1/visual-automations/{id}/trigger` starts a live automation for one contact.
+
+### Changed
+
+- `GET /api/v1/newsletters` counts only the mails of the newsletters on the page. On an account with many mails, a small page or a filter is much faster. The response does not change.
+- The API refuses input that it cannot read. A broken JSON body gets `400`. A list for a text parameter, a `per_page` that is not a whole number, a `cursor` that is not valid, an empty filter in `filters`, and a change of the `url` or the `events` of a webhook endpoint get `422`. Before, the API answered `200` and ignored the input, or answered `500`. An empty filter made a newsletter for all the contacts.
+- The pages, the API and the MCP tools that show the number of contacts of a tag, a list, a topic or a sequence load faster on accounts with many contacts. The numbers do not change. On SQLite, the upgrade adds an index to three tables.
+- The dashboard opens without a count of all the mails of the account. The statistics load after the page and can be 60 seconds old. The number of unsubscribes now counts the contacts that unsubscribed themselves, not the mails.
+- The Docker image uses less memory. The PHP commands no longer use OPcache, because each command filled its own copy. The web server continues to use OPcache. To turn it on again for the commands, set `PHP_OPCACHE_ENABLE_CLI=1`.
+- The two Docker Compose files start MySQL with `--performance-schema=OFF --mysqlx=OFF`. The next `docker compose up -d` creates the MySQL container again and keeps the data. To use `performance_schema` or the `sys` schema, remove the first option from the compose file.
+- The email log no longer keeps the full list of mail headers (`mail.headers` and `mail.headersTruncated`) in `sns_payload`, so each row uses less space. The log page and `GET /api/v1/email-logs` do not show these keys for new events. `mail.commonHeaders` still has the sender, the recipient and the subject. The old rows do not change.
+- The app deletes the email logs that are older than 90 days, one time each day. Before, it kept all of them. To keep them for a different time, set `EMAIL_LOG_RETENTION_DAYS` before you upgrade. To keep all of them, set it to `0`.
+- A contact update that sends the same tags and lists again now queues no jobs for them. Before, each such update queued up to six jobs that did nothing. The visual automations and the webhooks also queue no job when the account has no live visual automation or no active endpoint.
+- Horizon now uses two supervisors, not seven. The queue workers use approximately 60% less memory when the server is idle. `HORIZON_SENDING_MAX_PROCESSES` (default 2) and `HORIZON_BACKGROUND_MAX_PROCESSES` (default 4) set the maximum number of workers. The newsletters keep their own workers. The other queues share workers, so the webhooks wait while a large import runs. If you changed `config/horizon.php`, move your values to the new supervisors `sending` and `background`.
+- The newsletter list opens before its metrics load. The list no longer downloads the body of each newsletter. The metrics of a newsletter that was sent more than 7 days ago can be 24 hours old.
+- `composer.json` now requires PHP 8.4.1 or later. The locked packages already needed it, so an install on PHP 8.3 failed with a platform error.
+- The scheduler now deletes the failed queue jobs that are older than 30 days, each day at 05:00 UTC. The first run after the upgrade deletes all the old failed jobs permanently. If you want to inspect or retry them, do so before you upgrade.
+- The scheduler no longer keeps a PHP process in memory. The Docker image and Supervisor use the small shell loop `deploy/scheduler.sh`, and systemd uses a timer. Each of them starts `php artisan schedule:run` at the start of each minute. A Docker install needs no action. The old systemd and Supervisor files continue to work. To use the new files, do these steps:
+  - systemd: Run `sudo systemctl disable --now byomailer-scheduler.service`. Copy `byomailer-scheduler.service` and `byomailer-scheduler.timer` from `deploy/systemd/` to `/etc/systemd/system/`, and set your folder and your user in the service. Then run `sudo systemctl daemon-reload` and `sudo systemctl enable --now byomailer-scheduler.timer`. Do not enable the service, because the timer starts it.
+  - Supervisor: Copy the new `[program:byomailer-scheduler]` section from `deploy/supervisor/byomailer.conf`. Then run `sudo supervisorctl reread` and `sudo supervisorctl update`.
+- The sequence page opens before its statistics are ready. The numbers show a placeholder until they load. The statistics also need fewer database queries and less memory on large sequences. The numbers do not change.
+- Visual automations now refuse a workflow that the engine cannot run: a loop, two paths into one step, a condition path without a Yes or No branch, a step without a tag, list, topic or sequence, more than 200 steps, or a delay of more than one year. You cannot save a live visual automation. Pause it first. Activation checks the stored workflow again and names the step with the problem. You cannot delete a tag that an automation uses.
+
+### Removed
+
+- Server-side rendering (SSR). `npm run build` no longer writes `bootstrap/ssr/ssr.js`, and the app renders all pages in the browser. The app ignores `INERTIA_SSR_ENABLED`, so you can remove it from `.env`. If a process manager runs `php artisan inertia:start-ssr`, remove that process.
+
+### Fixed
+
+- The app is easier to read and to use with a keyboard or a screen reader. The sidebar text, the badges and the red, green and amber text have more contrast. Each page has a main heading and landmarks. The rows of the newsletter, segment and automation lists have a real link, and the copy buttons and the code blocks and the wide tables work with the keyboard. The pages that a contact opens from an email have the same corrections. The QR code of two-factor authentication keeps its colors with a dark operating system.
+- With a dark operating system, some text was light on a light background, for example the warnings and the methods of the API reference. BYOMailer has a light theme only and now always uses it.
+- Only an admin of the account can open or change the email identities, the AWS credentials, the storage settings and the AWS setup page. An Editor or a Viewer gets a 403, and the settings menu does not show these pages to them. The MCP tools that create or change an identity are admin-only too.
+- An Editor or a Viewer no longer sees links to the admin-only pages on the dashboard, in the Setup Guide, on the list edit page, in the SES permission banner and on the Reputation page. In their place, a short text tells them to ask an admin of the account.
+- In each list of the API, `links.next` and `links.prev` keep the filters and `per_page`. Before, the links had only the cursor, so a client that followed them got records without the filters.
+- `GET /api/v1/email-logs` and `GET /api/v1/sequences` return each record one time when a client reads all the pages. Before, they could leave out records with the same time or the same name, and the live sequences or the drafts of a later page. A `cursor` of these two lists from before the update does not work after it.
+- Sent emails have shorter HTML. The email no longer repeats the base font, size, and color on each paragraph. A template with `{{ content }}` in a paragraph no longer adds an empty paragraph above the content.
+- The plain text part of an email is easier to read. A link shows as `text (url)`, list text stays next to its bullet, and an image link does not repeat the text link to the same page. Apostrophes and `&` no longer show as HTML entities in emails that BYOMailer sends one at a time.
+- One person is one contact, also when the letter case of the email is different. Before, on SQLite, `Ada@example.com` was a second and subscribed contact, also after `ada@example.com` unsubscribed. The API, the MCP server, the dashboard and the import now find the first contact, and the contact keeps the first text of its email. If an old database has two contacts for one email and one of them unsubscribed, bounced or complained, none of them gets mail. `php artisan byomailer:contacts:duplicates` lists these contacts and changes nothing. SQLite ignores the letter case of A to Z only, so `JOSÉ@example.com` and `josé@example.com` stay two contacts there.
+- An address on the suppression list gets no newsletter when its contact has capital letters in the email. Before, SQLite did not find the address in the list.
+- Email events that come at the same moment for one contact, for example the clicks of a link scanner, no longer cause a deadlock on MySQL. If a deadlock occurs, the app applies the event again. The status of a mail no longer goes back from `opened` to `delivered` when the two events come together. A deadlock no longer stops a contact in a sequence when a step is skipped.
+- The "Recipients" number of the latest newsletters on the dashboard counted a mail two times when it bounced, or when its contact unsubscribed or complained. It now shows the same number as the newsletter list.
+- `docker stop` now stops the services of the container. Before, the container ignored the stop signal, and Docker killed it after 10 seconds, or after 60 seconds with Docker Compose. The queue worker can now finish its job before the container stops.
+- Emails now fit phone screens. The email has a width limit of 640 pixels, a line height of 1.5, and images that shrink to the screen width. Dark mode does not change the colors of the email in clients that respect the light color scheme. Opt-in emails use the same layout as newsletters.
+- `byomailer:status` shows the version of the Docker image, for example `0.3.0`. Before, it showed `1.0.0+no-version-set`. An image that you build from a clone shows `dev`.
+- The installer tells you when your user cannot use Docker, and gives the fix. Before, it said that the Docker daemon did not answer.
+- The unsubscribe, resubscribe, opt-in, and preference pages on a custom link domain load their scripts and styles from the link domain. Before, the pages were blank when `ASSET_URL` pointed at the main app host, because the browser blocked the scripts from the other host.
+- The role list of each team member now shows the current role of the member. Before, it showed "Admin", and "Update" with no change made the member an admin. "Update" stays off until you pick a different role.
+- The visual automation builder keeps the flow when you insert a condition on a connection. The next step goes to the Yes branch. A saved condition connection with no branch opens on the free branch. A new action never defaults to "Unsubscribe contact", and a step with no tag, list or sequence shows a link to make one. Errors show in the step that has the problem. The delay accepts only whole numbers, up to 365 days. The builder asks before you leave with unsaved changes, and it fits all steps in the canvas, with zoom buttons. The delete dialog shows the contacts at the step and the steps under a condition. The contacts page of an automation shows the enrollment status.
+- Visual automations no longer stop or stay active forever. A chain of instant actions now runs in one minute. An action whose tag, list, or sequence was deleted is skipped. An add-sequence step ends when the contact finishes or leaves the sequence, or when the contact cannot get mail. A remove-tag or remove-list action removes only its own tag or list. Unsubscribed contacts are no longer enrolled.
+- The weekly summary email no longer goes to a deactivated user or to a person who did not accept the invitation.
+
 ## [0.2.0] - 2026-11-26
 
 BYOMailer runs in one container with no settings, and AI agents can install and operate it.
@@ -172,6 +274,7 @@ The first public release.
 - Each response sends `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. Another site cannot show the app in a frame.
 - The WebAuthn libraries that Fortify loads (`web-auth/webauthn-lib`, `web-auth/cose-lib`, `spomky-labs/pki-framework`, `spomky-labs/cbor-php`) are updated to versions that fix 40 known security advisories.
 
-[Unreleased]: https://github.com/amedina068/byomailer/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/amedina068/byomailer/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/amedina068/byomailer/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/amedina068/byomailer/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/amedina068/byomailer/releases/tag/v0.1.0

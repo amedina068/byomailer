@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\SequenceStatus;
 use App\Events\ContactAttributesChanged;
+use App\Events\ContactClickedLink;
 use App\Events\ContactListsSynced;
 use App\Events\ContactSequencesSynced;
 use App\Events\ContactTagsSynced;
@@ -11,6 +12,7 @@ use App\Jobs\SendOptInEmailJob;
 use App\Models\Concerns\BelongsToClient;
 use App\Models\Concerns\HasUuid;
 use App\Services\ContactFilterService;
+use App\Support\AutomationDefinition;
 use Database\Factories\ContactFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -36,6 +38,11 @@ class Contact extends Model
      * @var list<string>
      */
     protected $guarded = [];
+
+    /**
+     * @var list<string>
+     */
+    protected $hidden = ['email_key'];
 
     /**
      * When true, system-initiated unsubscribe transitions (SES bounce/complaint)
@@ -84,8 +91,19 @@ class Contact extends Model
             return;
         }
 
-        if ($this->hasLiveAutomationsFor(['attribute_changed'])) {
+        if ($this->hasLiveAutomationsFor(['attribute_changed']) || $this->hasLiveVisualAutomations()) {
             ContactAttributesChanged::dispatch($this, $changes);
+        }
+    }
+
+    /**
+     * Start the link automations for a click on a named link. One cheap query
+     * skips the event when the client has no live automation that can match.
+     */
+    public function clickedLink(string $linkName): void
+    {
+        if ($this->hasLiveAutomationsFor([AutomationDefinition::LINK_CLICKED]) || $this->hasLiveVisualAutomations()) {
+            ContactClickedLink::dispatch($this, $linkName);
         }
     }
 
@@ -290,6 +308,10 @@ class Contact extends Model
      */
     private function dispatchListsSynced(array $result): void
     {
+        if (! $this->syncChangedMembership($result)) {
+            return;
+        }
+
         $hasRelevantAutomations = $this->hasLiveAutomationsFor(['contact_added_to_list', 'removed_from_list'])
             || $this->hasLiveVisualAutomations();
 
@@ -330,6 +352,63 @@ class Contact extends Model
             ? $this->tags()->syncWithoutDetaching($tags)
             : $this->tags()->sync($tags);
 
+        $this->dispatchTagsSynced($result);
+
+        return $result;
+    }
+
+    /**
+     * Remove these tags from the contact. The other tags stay, also a tag
+     * that another process adds at the same time. Like syncTags(), it fires
+     * `ContactTagsSynced` with only the removed tags.
+     *
+     * Each tag has its own DELETE, and the row count of the DELETE tells if
+     * this call removed the tag. When another process removes the same tag
+     * first, the event does not list it.
+     *
+     * @param  array<int, int>  $tagIds
+     * @return array{attached: array<int, int>, detached: array<int, int>, updated: array<int, int>}
+     */
+    public function detachTags(array $tagIds): array
+    {
+        $detached = [];
+
+        foreach (array_unique(array_map(intval(...), $tagIds)) as $tagId) {
+            if ($this->tags()->detach($tagId) > 0) {
+                $detached[] = $tagId;
+            }
+        }
+
+        $result = ['attached' => [], 'detached' => $detached, 'updated' => []];
+
+        if ($detached !== []) {
+            $this->dispatchTagsSynced($result);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Many API clients send the same lists and tags again on each update. Such
+     * a sync adds nothing and removes nothing, so it fires no event. The
+     * `updated` ids only have new pivot values, and no listener reads them.
+     *
+     * @param  array{attached?: array<int, int>, detached?: array<int, int>, updated?: array<int, int>}  $result
+     */
+    private function syncChangedMembership(array $result): bool
+    {
+        return ! empty($result['attached']) || ! empty($result['detached']);
+    }
+
+    /**
+     * @param  array{attached?: array<int, int>, detached?: array<int, int>, updated?: array<int, int>}  $result
+     */
+    private function dispatchTagsSynced(array $result): void
+    {
+        if (! $this->syncChangedMembership($result)) {
+            return;
+        }
+
         $hasRelevantAutomations = $this->hasLiveAutomationsFor(['tag_added', 'removed_tag'])
             || $this->hasLiveVisualAutomations();
 
@@ -341,8 +420,6 @@ class Contact extends Model
         if ($hasRelevantAutomations || $hasSequencesWithTagFilters) {
             ContactTagsSynced::dispatch($this, $result);
         }
-
-        return $result;
     }
 
     /**
@@ -447,9 +524,54 @@ class Contact extends Model
     }
 
     /**
-     * True when BYOMailer must not mail this contact: the contact unsubscribed,
-     * or the sunset sweep marked it inactive.
+     * Contacts with this email in any letter case. `email_key` is a generated
+     * column: the email in lowercase. The database makes the two sides in
+     * lowercase, so they follow the same rule on each engine.
+     *
+     * @param  Builder<Contact>  $query
      */
+    public function scopeWhereEmail(Builder $query, string $email): void
+    {
+        $query->whereRaw($query->qualifyColumn('email_key').' = LOWER(?)', [$email]);
+    }
+
+    /**
+     * The contact with this email in any letter case. An old database can have
+     * more than one contact for an email. Then the contact with the same text
+     * comes first, and then the oldest contact.
+     *
+     * @param  Builder<Contact>  $query
+     */
+    public static function firstWithEmail(Builder $query, string $email): ?self
+    {
+        $contacts = $query->whereEmail($email)->orderBy('id')->get();
+
+        return $contacts->firstWhere('email', $email) ?? $contacts->first();
+    }
+
+    /**
+     * The other contacts of the client with this email in another letter case.
+     * Only a contact from before the letter case rule has copies.
+     *
+     * @return Builder<Contact>
+     */
+    public function copies(): Builder
+    {
+        return self::withoutGlobalScopes()
+            ->where('client_id', $this->client_id)
+            ->whereEmail($this->email)
+            ->whereKeyNot($this->getKey());
+    }
+
+    /**
+     * A bounce and a complaint also unsubscribe the contact, so this check
+     * includes them.
+     */
+    public function hasUnsubscribedCopy(): bool
+    {
+        return $this->copies()->whereNotNull('unsubscribed_at')->exists();
+    }
+
     /**
      * The suppression row of this address, from the client or global. When
      * there are more rows, a row that the client cannot remove comes first.
@@ -464,9 +586,13 @@ class Contact extends Model
         return $rows->first(fn (BlacklistedEmail $row): bool => ! $row->isRemovable()) ?? $rows->first();
     }
 
+    /**
+     * True when BYOMailer must not mail this contact: the contact or a copy of
+     * it unsubscribed, or the sunset sweep marked the contact inactive.
+     */
     public function isExcludedFromSending(): bool
     {
-        return $this->unsubscribed_at !== null || $this->sunset_at !== null;
+        return $this->unsubscribed_at !== null || $this->sunset_at !== null || $this->hasUnsubscribedCopy();
     }
 
     /**
@@ -480,10 +606,13 @@ class Contact extends Model
     }
 
     /**
-     * Contacts of one client that BYOMailer may mail now: mailable, and the
-     * address is not suppressed. A suppressed address is on the blacklist of
-     * the client, or on the global blacklist (a hard bounce or a complaint
-     * from any account).
+     * Contacts of one client that BYOMailer may mail now: mailable, no copy of
+     * the contact unsubscribed, and the address is not suppressed. A suppressed
+     * address is on the blacklist of the client, or on the global blacklist (a
+     * hard bounce or a complaint from any account).
+     *
+     * Only SQLite can have copies. The unique index of MySQL and MariaDB
+     * refuses them, and the copy check makes a large count slow there.
      *
      * The newsletter recipient query and each newsletter chunk use this rule.
      * A chunk can wait for hours in the rate limiter, so it checks again
@@ -495,9 +624,15 @@ class Contact extends Model
     {
         $query->where('contacts.client_id', $clientId)
             ->mailable()
+            ->when($query->getModel()->getConnection()->getDriverName() === 'sqlite', fn (Builder $query) => $query->whereNotExists(fn (QueryBuilder $copies) => $copies
+                ->from('contacts as copies')
+                ->whereColumn('copies.client_id', 'contacts.client_id')
+                ->whereColumn('copies.email_key', 'contacts.email_key')
+                ->whereNotNull('copies.unsubscribed_at')
+                ->selectRaw('1')))
             ->whereNotExists(function (QueryBuilder $sub) use ($clientId): void {
                 $sub->from('blacklisted_emails')
-                    ->whereColumn('blacklisted_emails.email', 'contacts.email')
+                    ->whereColumn('blacklisted_emails.email', 'contacts.email_key')
                     ->where(function (QueryBuilder $scope) use ($clientId): void {
                         $scope->where('blacklisted_emails.client_id', $clientId)
                             ->orWhereNull('blacklisted_emails.client_id');

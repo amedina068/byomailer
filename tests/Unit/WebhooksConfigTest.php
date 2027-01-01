@@ -16,9 +16,14 @@ class WebhooksConfigTest extends TestCase
         $this->assertSame(60, config('webhooks.delivery_rate_per_minute'));
     }
 
-    public function test_horizon_defines_webhooks_supervisor(): void
+    /**
+     * A slow endpoint holds a worker until `webhooks.timeout_seconds`. The
+     * other queues of the supervisor come first, so they do not wait for it.
+     */
+    public function test_horizon_runs_the_webhooks_after_the_other_background_jobs(): void
     {
-        $this->assertArrayHasKey('webhooks', config('horizon.defaults'));
-        $this->assertSame(['webhooks'], config('horizon.defaults.webhooks.queue'));
+        $queues = config('horizon.defaults.background.queue');
+
+        $this->assertSame('webhooks', end($queues));
     }
 }

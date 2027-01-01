@@ -64,7 +64,7 @@ class NewsletterResource extends JsonResource
     /**
      * @return array<string, int|float|null>
      */
-    private function metrics(): array
+    public function metrics(): array
     {
         $sent = (int) ($this->sent_count ?? 0);
         $delivered = (int) ($this->delivered_count ?? 0);

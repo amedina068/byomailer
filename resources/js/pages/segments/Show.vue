@@ -321,7 +321,13 @@ const goTo = (url: string | null): void => {
                     </p>
                 </div>
 
-                <div v-if="hasMatches" class="mt-4 overflow-x-auto">
+                <div
+                    v-if="hasMatches"
+                    class="mt-4 overflow-x-auto"
+                    role="region"
+                    aria-label="Contacts in this segment"
+                    tabindex="0"
+                >
                     <table class="min-w-full text-sm">
                         <thead class="bm-table-head">
                             <tr>

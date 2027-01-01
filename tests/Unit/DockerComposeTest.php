@@ -33,4 +33,18 @@ class DockerComposeTest extends TestCase
         $this->assertSame('always', $service['restart']);
         $this->assertSame(['php', 'artisan', 'ses-events:poll'], $service['command']);
     }
+
+    /**
+     * Performance Schema holds more than half of the memory of an idle MySQL.
+     */
+    #[DataProvider('composeFiles')]
+    public function test_mysql_starts_without_the_features_that_the_app_does_not_use(string $file): void
+    {
+        $compose = Yaml::parseFile(dirname(__DIR__, 2).'/'.$file, Yaml::PARSE_CUSTOM_TAGS);
+
+        $this->assertSame(
+            ['mysqld', '--performance-schema=OFF', '--mysqlx=OFF'],
+            $compose['services']['mysql']['command'] ?? null,
+        );
+    }
 }

@@ -1,7 +1,7 @@
 // Writes .env.e2e for the Playwright end-to-end tests.
 //
 // The file starts from .env.example. The overrides below make the app run on
-// its own: a separate SQLite file, no real mail, no queue worker, no SSR, and
+// its own: a separate SQLite file, no real mail, no queue worker, and
 // no call to AWS. The script keeps the APP_KEY of an earlier .env.e2e. If no
 // earlier key exists, it generates a new key. .gitignore excludes .env.e2e.
 //
@@ -58,7 +58,6 @@ const overrides = {
     // not block a second test run in the same minute.
     CACHE_STORE: 'array',
     MAIL_MAILER: 'array',
-    INERTIA_SSR_ENABLED: 'false',
     // Each AWS SDK call goes to a closed local port and fails at once.
     AWS_ENDPOINT_URL: 'http://aws-calls-are-blocked-in-e2e.localhost:1',
 };

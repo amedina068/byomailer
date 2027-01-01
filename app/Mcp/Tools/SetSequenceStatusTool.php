@@ -17,7 +17,7 @@ use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 
-#[Description('Activate (status "live") or pause (status "draft", or its alias "paused") a sequence. The result returns the stored status: "live" or "draft". A paused sequence has the status "draft". This affects real contacts, so the first call only returns a preview: the change, the enrolled contacts, the pending mails, the live steps and the live automations that add contacts to the sequence. Nothing is saved. Show the preview to the user, and after the user confirms, call the tool again with the same arguments and confirm_live set to true. Never set confirm_live without that confirmation. A sequence sends only through its live steps, so activate the steps with set-sequence-step-status too. The dashboard runs the same checks: activation fails when the account cannot send email. A live step without a {{ unsubscribe_url }} link or a missing postal address never blocks the activation. The preview and the result list them in warnings. Show the warnings to the user. Find sequence ids with list-sequences-tool.')]
+#[Description('Activate (status "live") or pause (status "draft", or its alias "paused") a sequence. The result returns the stored status: "live" or "draft". A paused sequence has the status "draft". This affects real contacts, so the first call only returns a preview: the change, the enrolled contacts, the pending mails, the live steps, and the live automations and visual automations that add contacts to the sequence. Nothing is saved. Show the preview to the user, and after the user confirms, call the tool again with the same arguments and confirm_live set to true. Never set confirm_live without that confirmation. A sequence sends only through its live steps, so activate the steps with set-sequence-step-status too. The dashboard runs the same checks: activation fails when the account cannot send email. A live step without a {{ unsubscribe_url }} link or a missing postal address never blocks the activation. The preview and the result list them in warnings. Show the warnings to the user. Find sequence ids with list-sequences-tool.')]
 class SetSequenceStatusTool extends Tool
 {
     use ConfirmsLiveEdits, FormatsComplianceWarnings;
@@ -105,7 +105,7 @@ class SetSequenceStatusTool extends Tool
     }
 
     /**
-     * @param  array{enrolled_contacts: int, pending_mails: int, pending_mails_due_now: int, live_steps: int, total_steps: int, live_automation_ids: list<int>}  $impact
+     * @param  array{enrolled_contacts: int, pending_mails: int, pending_mails_due_now: int, live_steps: int, total_steps: int, live_automation_ids: list<int>, live_visual_automation_ids: list<int>}  $impact
      * @return list<string>
      */
     private function activationEffects(array $impact): array
@@ -123,7 +123,7 @@ class SetSequenceStatusTool extends Tool
     }
 
     /**
-     * @param  array{enrolled_contacts: int, pending_mails: int, pending_mails_due_now: int, live_steps: int, total_steps: int, live_automation_ids: list<int>}  $impact
+     * @param  array{enrolled_contacts: int, pending_mails: int, pending_mails_due_now: int, live_steps: int, total_steps: int, live_automation_ids: list<int>, live_visual_automation_ids: list<int>}  $impact
      * @return list<string>
      */
     private function pauseEffects(array $impact): array
@@ -136,6 +136,10 @@ class SetSequenceStatusTool extends Tool
 
         if ($impact['live_automation_ids'] !== []) {
             $effects[] = 'Live automations '.implode(', ', $impact['live_automation_ids']).' add contacts to this sequence. Those contacts are skipped while it is paused.';
+        }
+
+        if ($impact['live_visual_automation_ids'] !== []) {
+            $effects[] = 'Live visual automations '.implode(', ', $impact['live_visual_automation_ids']).' add contacts to this sequence. Those contacts are skipped while it is paused.';
         }
 
         return $effects;

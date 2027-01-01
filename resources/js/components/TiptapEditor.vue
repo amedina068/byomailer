@@ -100,7 +100,6 @@ const fromEditorHtml = (html: string): string => {
 const uploading = ref(false);
 const uploadError = ref<string | null>(null);
 const isLinkModalOpen = ref(false);
-const linkModalInitialUrl = ref('');
 const isGalleryModalOpen = ref(false);
 const isBlockModalOpen = ref(false);
 
@@ -217,26 +216,7 @@ defineExpose({
 });
 
 const openLinkModal = (): void => {
-    if (!editor.value || props.disabled) {
-        return;
-    }
-
-    const previousUrl = editor.value.getAttributes('link').href ?? '';
-    linkModalInitialUrl.value = previousUrl;
-    isLinkModalOpen.value = true;
-};
-
-const handleLinkConfirm = (url: string): void => {
-    if (!editor.value) {
-        return;
-    }
-
-    editor.value
-        .chain()
-        .focus()
-        .extendMarkRange('link')
-        .setLink({ href: url })
-        .run();
+    isLinkModalOpen.value = Boolean(editor.value) && !props.disabled;
 };
 
 const triggerImageUpload = (): void => {
@@ -566,7 +546,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
         <div
             v-if="uploadError"
-            class="border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
+            class="border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
         >
             {{ uploadError }}
             <button
@@ -616,9 +596,8 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
         <InsertLinkModal
             :is-open="isLinkModalOpen"
-            :initial-url="linkModalInitialUrl"
+            :editor="editor"
             @update:is-open="(open: boolean) => (isLinkModalOpen = open)"
-            @confirm="handleLinkConfirm"
         />
 
         <ImageGalleryModal

@@ -77,7 +77,7 @@ npm run test:e2e
 
 `npm run test:e2e` starts the app itself. It does these steps:
 
-1. `tests/e2e/prepare-env.mjs` writes `.env.e2e` from `.env.example`. The file sets a new SQLite file in the temporary folder, the `array` mailer, the `sync` queue, no SSR, and an AWS endpoint on a closed local port.
+1. `tests/e2e/prepare-env.mjs` writes `.env.e2e` from `.env.example`. The file sets a new SQLite file in the temporary folder, the `array` mailer, the `sync` queue, and an AWS endpoint on a closed local port.
 2. `php artisan migrate:fresh --env=e2e --seed --seeder="Database\Seeders\E2eSeeder"` makes a known state. The seeder makes the owner `e2e@example.com` with the password `password`, one tag, and one contact.
 3. `php artisan serve --env=e2e` serves the app on port 8123.
 
@@ -88,6 +88,7 @@ The tests need no `.env` file and no secret. The script keeps the `APP_KEY` of a
 You can change the defaults with these variables:
 
 - `E2E_PORT`: the port of the app. The default is `8123`.
+- `E2E_SETUP_PORT`: the port of the second server, for the setup page. The default is the next port after `E2E_PORT`.
 - `E2E_PHP`: the PHP binary. The default is `php`.
 - `E2E_DATABASE`: the path of the SQLite file.
 - `E2E_BROWSER_CHANNEL`: set it to `chrome` to use the installed Google Chrome instead of the Chromium of Playwright.
@@ -104,7 +105,9 @@ CI=true npm run test:e2e
 
 If a test fails, Playwright writes a trace to `test-results/`. With `CI` set, it also writes an HTML report to `playwright-report/`. When the CI job fails, it uploads the two folders as the `playwright-report` artifact.
 
-The tests do not cover the setup page and the sign-up page. The seeder makes the owner, so the setup page is closed. Registration is off by default. One test makes sure that the setup page answers 404.
+`tests/e2e/accessibility.spec.ts` runs [axe](https://github.com/dequelabs/axe-core) on the public pages, the login, the setup page and the dashboard. It scans each page at desktop width with a light and with a dark operating system, and at phone width. A new fault fails the test. If you add a page, add its address to that file. Do not switch off a rule. If a fault must stay, name it in `KnownFault` with its reason.
+
+The setup page closes when a user exists. For this reason, Playwright starts a second server with an empty database for the scan of the setup page. The tests do not create the owner there. The tests do not cover the sign-up page, because registration is off by default.
 
 ## Code style and checks
 
@@ -138,9 +141,11 @@ CI also runs `composer audit --locked`. The audit reads `composer.lock` and repo
 composer audit --locked
 ```
 
+If you change the `Dockerfile` or a file in `deploy/docker/`, build the image and run `bash tests/docker/image-test.sh byomailer:test 1.2.3`. The test starts the image on an empty volume, and then runs the status and doctor commands. It needs Docker and `jq`. CI runs it on each pull request. To test the upgrade from the last release, run `bash tests/docker/upgrade-test.sh byomailer:test 1.2.3`.
+
 A new push to a pull request cancels the CI run of the old commit. Each push to `main` runs to the end.
 
-If you change `install.sh`, run `shellcheck install.sh`. The installer keeps all its code in functions, and its last line calls `main`. A partial download then runs nothing. Before you open the pull request, run the installer with `--dry-run`.
+If you change `install.sh`, run `shellcheck install.sh` and `bash tests/install/installer-test.sh`. The tests use stub commands, so they need no Docker. The installer keeps all its code in functions, and its last line calls `main`. A partial download then runs nothing. Before you open the pull request, run the installer with `--dry-run`.
 
 If you change the install steps or a `byomailer:` command, also change `README.md` and `INSTALL.md`. `INSTALL.md` gives the steps to an AI agent, so each command and each JSON field in it must be correct.
 
@@ -171,6 +176,7 @@ A `Client` has many users. Each resource model uses the `BelongsToClient` trait,
 - Send each campaign email through `UserMailerFactory::mailerFor($user)`, so it uses the SES credentials of the account. Do not use `Mail::to()` for campaign email.
 - Gate each new send path with `EmailSendingGate::evaluate()`. Check the content with `SendableContentCheck::problems()` before a newsletter or a sequence step goes live. That check blocks a blank subject or a blank body.
 - Show the result of `SendableContentCheck::warnings()` to the user. It reports content without `{{ unsubscribe_url }}` and accounts without a postal address. These are the responsibility of the sender, so they never block a send.
+- Pass the HTML of each send path through `EmailHtmlCleaner::clean()`. It removes the slot marker and the styles that repeat the base style of `emails.newsletter`. Make the plain text part with `HtmlToText::convert()`.
 - If you add a route that a contact opens from an email, add its path to `RestrictHostToLinkRoutes::ALLOWED_PATHS`. Build its URL through `ContactMail::linkDomainHost()`, so it works on custom link domains.
 - Content uses Liquid. `App\Support\Liquid` renders it in a sandbox: no file system, no PHP objects, a time limit, an output limit and a loop limit. Each `{{ }}` output in HTML is escaped. Content with only `{{ variable }}` placeholders is plain. The old replacement (`ReplacesTemplateVariables`) still renders plain content and content that is not valid Liquid, so their output does not change. `tests/Feature/LegacyContentRenderTest.php` locks that output.
 - Render a message only through `Message::render()`. It picks Liquid or the old replacement, and it checks the rendered HTML of Liquid content for unsafe HTML. The mailable adds `unsubscribe_url` and `opt_in_url` when it renders the email.
@@ -212,7 +218,9 @@ docker run --rm --entrypoint php -v byomailer:/data ghcr.io/amedina068/byomailer
 
 Fix each listed record. Then replace the running container as the Upgrade section of the README shows.
 
-The two commands change nothing. There is no migration and no new setting.
+The two commands change nothing. There is no new setting.
+
+An email that is stored before the update sends the same as before. Before this release, `{% if %}` and `{{ name | upcase }}` were only text. The migration marks each stored message that has such text in `messages.legacy_placeholders`, and the message keeps the old replacement. Liquid starts for the message when an author changes its content.
 
 A stored audience filter that BYOMailer cannot read in full now reaches nobody, not every contact. This applies to empty or unusable values, a broken date, and a missing or foreign segment. A newsletter send with a missing or foreign segment stops and is marked failed. Other such filters reach no contact. A live sequence with such a filter exits its contacts.
 

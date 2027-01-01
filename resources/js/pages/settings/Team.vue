@@ -27,6 +27,8 @@ interface TeamMember {
     archived_at: string | null;
     created_at: string;
     is_current_user: boolean;
+    /** The owner of the instance. Another member cannot change the owner. */
+    is_owner: boolean;
 }
 
 interface RoleOption {
@@ -109,7 +111,7 @@ const breadcrumbs = [
 </script>
 
 <template>
-    <AppLayout :breadcrumbs="breadcrumbs">
+    <AppLayout :breadcrumbs="breadcrumbs" title="Team settings">
         <Head title="Team settings" />
 
         <h1 class="sr-only">Team settings</h1>
@@ -296,6 +298,7 @@ const breadcrumbs = [
                                         v-if="
                                             canManageTeam &&
                                             !member.is_current_user &&
+                                            !member.is_owner &&
                                             !memberIsPending(member) &&
                                             !memberIsArchived(member)
                                         "
@@ -341,6 +344,7 @@ const breadcrumbs = [
                                         v-if="
                                             canManageTeam &&
                                             !member.is_current_user &&
+                                            !member.is_owner &&
                                             !memberIsArchived(member)
                                         "
                                         class="flex flex-col items-start gap-2"

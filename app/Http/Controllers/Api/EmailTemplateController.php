@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\EmailTemplateResource;
 use App\Models\EmailTemplate;
-use App\Rules\ValidCursor;
 use Dedoc\Scramble\Attributes\Group;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Dedoc\Scramble\Attributes\Response;
@@ -28,8 +27,7 @@ class EmailTemplateController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $request->validate([
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
-            'cursor' => ['sometimes', 'nullable', 'string', new ValidCursor('id')],
+            'per_page' => ['sometimes', 'integer', 'min:1'],
         ]);
 
         $templates = EmailTemplate::query()
@@ -37,7 +35,8 @@ class EmailTemplateController extends Controller
             ->when(! $request->boolean('archived'), fn ($q) => $q->whereNull('archived_at'))
             ->when($request->has('is_default'), fn ($q) => $q->where('is_default', $request->boolean('is_default')))
             ->latest('id')
-            ->cursorPaginate($request->integer('per_page', 25));
+            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))))
+            ->withQueryString();
 
         return EmailTemplateResource::collection($templates);
     }

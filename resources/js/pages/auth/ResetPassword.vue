@@ -85,6 +85,15 @@ const inputEmail = ref(props.email);
                     />
                 </div>
 
+                <p
+                    class="text-sm text-muted-foreground"
+                    data-test="reset-password-tokens-note"
+                >
+                    The new password ends your other sessions and revokes all
+                    your API tokens. After the reset, create a new token for
+                    each integration that uses one.
+                </p>
+
                 <Button
                     type="submit"
                     class="mt-4 w-full"

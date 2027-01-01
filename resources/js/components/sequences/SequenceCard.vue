@@ -103,12 +103,12 @@ const stats = computed(() => [
             </span>
             <div class="min-w-0">
                 <div class="flex items-center gap-2">
-                    <h3
+                    <h2
                         class="truncate text-sm font-medium"
                         style="color: var(--bm-text-1)"
                     >
                         {{ sequence.name }}
-                    </h3>
+                    </h2>
                     <span
                         class="inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5"
                         :style="{

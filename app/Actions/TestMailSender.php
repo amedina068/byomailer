@@ -35,10 +35,15 @@ abstract class TestMailSender
         EmailIdentity $emailIdentity,
         array $contentVariableDefaults = [],
     ): ContactMail {
-        $contact = Contact::withoutGlobalScopes()->firstOrCreate(
-            ['email' => $user->email, 'client_id' => $user->client_id],
-            ['user_id' => $user->id, 'name' => $user->name],
-        );
+        $contact = Contact::firstWithEmail(
+            Contact::withoutGlobalScopes()->where('client_id', $user->client_id),
+            $user->email,
+        ) ?? Contact::create([
+            'client_id' => $user->client_id,
+            'user_id' => $user->id,
+            'email' => $user->email,
+            'name' => $user->name,
+        ]);
 
         $testMail = TestMail::create([
             'client_id' => $user->client_id,

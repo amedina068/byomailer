@@ -61,15 +61,7 @@ const countLabel = computed((): string =>
     props.count === undefined ? '' : props.count.toLocaleString(),
 );
 
-/**
- * A click anywhere on the row opens the segment, for the mouse. Keyboard
- * users open it from the name link. A click on the link does its own visit.
- */
-const navigateFromRow = (event: MouseEvent): void => {
-    if ((event.target as HTMLElement).closest('a')) {
-        return;
-    }
-
+const navigate = (): void => {
     router.visit(props.viewUrl);
 };
 
@@ -94,9 +86,9 @@ const onArchiveAction = (event: Event): void => {
 
 <template>
     <tr
-        class="group cursor-pointer transition-colors"
+        class="group cursor-pointer transition-colors has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ring"
         style="border-bottom: 1px solid var(--bm-border)"
-        @click="navigateFromRow"
+        @click="navigate"
         @mouseenter="(e) => onHover(e, true)"
         @mouseleave="(e) => onHover(e, false)"
     >
@@ -104,9 +96,10 @@ const onArchiveAction = (event: Event): void => {
             <div class="flex max-w-48 flex-col gap-0.5 sm:max-w-xs">
                 <Link
                     :href="viewUrl"
-                    class="truncate rounded-[var(--bm-radius-sm)] text-[13px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    class="truncate text-[13px] font-medium outline-none"
                     style="color: var(--bm-text-1)"
                     :title="segment.name"
+                    @click.stop
                 >
                     {{ segment.name }}
                 </Link>

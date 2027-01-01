@@ -21,7 +21,7 @@ class SequenceStatsController extends Controller
     {
         $sequence = Sequence::query()
             ->with('steps')
-            ->withCount('contacts')
+            ->withPivotContactsCount()
             ->findOrFail($sequenceId);
 
         return SequenceStatsResource::make($sequence)->response();

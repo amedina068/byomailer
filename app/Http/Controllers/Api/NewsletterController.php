@@ -11,7 +11,6 @@ use App\Http\Requests\Api\StoreNewsletterRequest;
 use App\Http\Requests\Api\UpdateNewsletterRequest;
 use App\Http\Resources\Api\NewsletterResource;
 use App\Models\Newsletter;
-use App\Rules\ValidCursor;
 use App\Services\NewsletterScheduleService;
 use App\Support\EmailMarkdown;
 use Carbon\Carbon;
@@ -46,15 +45,13 @@ class NewsletterController extends Controller
             'status' => ['sometimes', 'string', Rule::enum(NewsletterStatus::class)],
             'search' => ['sometimes', 'nullable', 'string', 'max:255'],
             'project' => ['sometimes', 'integer'],
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
-            'cursor' => ['sometimes', 'nullable', 'string', new ValidCursor('id')],
+            'per_page' => ['sometimes', 'integer', 'min:1'],
+            'cursor' => ['sometimes', 'nullable', 'string'],
         ]);
 
         $search = trim((string) $request->input('search', ''));
 
         $newsletters = Newsletter::query()
-            ->with(['message.emailIdentity', 'messageB', 'segment', 'projects:projects.id'])
-            ->withMetricsCounts()
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->input('status')))
             ->when($request->filled('project'), fn ($query) => $query->whereHas(
                 'projects',
@@ -67,7 +64,21 @@ class NewsletterController extends Controller
                 });
             })
             ->latest('id')
-            ->cursorPaginate($request->integer('per_page', 25));
+            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))), ['id'])
+            ->withQueryString();
+
+        // The metrics count each mail of a newsletter. Without the ids of this
+        // page, the query counts the mails of all the newsletters of the client.
+        $ids = $newsletters->getCollection()->modelKeys();
+
+        $newsletters->setCollection(
+            Newsletter::query()
+                ->whereKey($ids)
+                ->with(['message.emailIdentity', 'messageB', 'segment', 'projects:projects.id'])
+                ->withMetricsCounts($ids)
+                ->latest('id')
+                ->get(),
+        );
 
         return NewsletterResource::summaryCollection($newsletters);
     }

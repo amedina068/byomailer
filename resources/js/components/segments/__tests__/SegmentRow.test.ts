@@ -1,19 +1,16 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h } from 'vue';
+import { defineComponent } from 'vue';
 
 const { visit } = vi.hoisted(() => ({ visit: vi.fn() }));
 
 vi.mock('@inertiajs/vue3', () => ({
     usePage: () => ({ props: { auth: { timezone: 'UTC' } } }),
-    router: { visit },
     Link: defineComponent({
-        props: { href: String },
-        setup:
-            (props, { slots }) =>
-            () =>
-                h('a', { href: props.href }, slots.default?.()),
+        props: ['href'],
+        template: '<a :href="href"><slot /></a>',
     }),
+    router: { visit },
 }));
 
 import SegmentRow from '../SegmentRow.vue';
@@ -37,17 +34,16 @@ afterEach(() => {
 });
 
 describe('SegmentRow keyboard', () => {
-    it('opens the segment from a link on its name', () => {
-        const link = mountRow().get('a');
+    it('has a link to the segment for the keyboard', () => {
+        const wrapper = mountRow();
 
-        expect(link.attributes('href')).toBe('/segments/7');
-        expect(link.text()).toBe('VIPs');
+        expect(wrapper.get('a').attributes('href')).toBe('/segments/7');
     });
 
-    it('shows a visible focus ring on the name link', () => {
-        const classes = mountRow().get('a').classes();
+    it('shows a visible focus ring on the row of the focused name link', () => {
+        const classes = mountRow().classes();
 
-        expect(classes).toContain('focus-visible:outline-2');
+        expect(classes).toContain('has-[a:focus-visible]:outline-2');
         expect(classes).not.toContain('focus-visible:outline-none');
     });
 

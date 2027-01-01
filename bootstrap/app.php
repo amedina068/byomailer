@@ -6,7 +6,6 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LogoutDeactivatedUser;
 use App\Http\Middleware\RedirectLoopbackHost;
 use App\Http\Middleware\RedirectToSetup;
-use App\Http\Middleware\RejectInvalidJsonBody;
 use App\Http\Middleware\RestrictHostToLinkRoutes;
 use App\Http\Middleware\TrustProxies;
 use App\Http\Middleware\ValidateSignatureWithPreviousUrls;
@@ -61,10 +60,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'one-click-unsubscribe/*',
         ]);
 
-        // A JSON body that does not decode gets 400. Laravel reads it as an
-        // empty body, and the request then runs with no input.
-        $middleware->api(append: [RejectInvalidJsonBody::class]);
-
         $middleware->web(append: [
             HandleAppearance::class,
             HandleInertiaRequests::class,
@@ -87,12 +82,25 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // A form with an error keeps its input in the session, in plain text.
+        // Laravel leaves out only the passwords.
+        $exceptions->dontFlash(['secret_access_key', 'secret_key', 'token', 'code', 'recovery_code']);
+
         // The API and the MCP server always answer errors with JSON. Without
         // this, a client that does not send `Accept: application/json` gets
         // a redirect to the login page or an HTML error page.
         $rendersJson = fn (Request $request): bool => $request->is('api/*', 'mcp') || $request->expectsJson();
 
         $exceptions->shouldRenderJsonWhen($rendersJson);
+
+        // A cursor of another list, or of an old version, does not have the
+        // order columns of this list.
+        $exceptions->render(fn (UnexpectedValueException $exception, Request $request): ?JsonResponse => $request->is('api/*') && $request->query('cursor') !== null && str_contains($exception->getMessage(), 'in pagination item')
+            ? response()->json([
+                'message' => 'The cursor is not from this list. Start again from the first page.',
+                'errors' => ['cursor' => ['The cursor is not from this list. Start again from the first page.']],
+            ], 422)
+            : null);
 
         // Name the missing record, not the PHP model class. This applies to
         // the API and to each dashboard request that asks for JSON.

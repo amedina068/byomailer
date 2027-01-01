@@ -3,10 +3,13 @@ import { Head, Link } from '@inertiajs/vue3';
 import { PhMagnifyingGlass, PhPlus } from '@phosphor-icons/vue';
 import { computed } from 'vue';
 
-import NewsletterRow from '@/components/newsletters/NewsletterRow.vue';
+import NewsletterRow, {
+    type NewsletterMetrics,
+} from '@/components/newsletters/NewsletterRow.vue';
 import ProjectFilterDropdown from '@/components/projects/ProjectFilterDropdown.vue';
 import SesPermissionBanner from '@/components/SesPermissionBanner.vue';
 import { Button } from '@/components/ui/button';
+import { useCanWrite } from '@/composables/useCanWrite';
 import { useProjectFilter } from '@/composables/useProjectFilter';
 import { useUrlQueryParam } from '@/composables/useUrlQueryParam';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -30,20 +33,6 @@ interface ProjectOption {
     name: string;
 }
 
-interface NewsletterMetrics {
-    total: number;
-    sent: number;
-    pending: number;
-    opened: number;
-    clicked: number;
-    bounced: number;
-    unsubscribed: number;
-    complained: number;
-    open_rate: number | null;
-    click_rate: number | null;
-    unsubscribe_rate: number | null;
-}
-
 interface Newsletter {
     id: number;
     title?: string | null;
@@ -51,19 +40,20 @@ interface Newsletter {
     status: string;
     scheduled_at?: string | null;
     sent_at?: string | null;
-    created_at?: string | null;
     list?: NewsletterList | null;
     ab_test_enabled?: boolean | null;
     project_ids?: number[];
-    metrics: NewsletterMetrics;
 }
 
 const props = defineProps<{
     newsletters: Newsletter[];
+    metrics?: Record<number, NewsletterMetrics>;
     newsletterStatuses: NewsletterStatusOption[];
     projects: ProjectOption[];
     missingPermissions: string[];
 }>();
+
+const canWrite = useCanWrite();
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -90,6 +80,21 @@ const { validProjectIds } = useProjectFilter(
     () => props.projects,
     projectFilter,
 );
+
+const NO_METRICS: NewsletterMetrics = {
+    total: 0,
+    sent: 0,
+    open_rate: null,
+    click_rate: null,
+    unsubscribe_rate: null,
+};
+
+/**
+ * The metrics load after the list. A project change reloads the list only, so
+ * a newsletter that is new since then has no metrics yet.
+ */
+const metricsFor = (id: number): NewsletterMetrics | undefined =>
+    props.metrics && (props.metrics[id] ?? NO_METRICS);
 
 const statusCounts = computed(() => {
     const counts: Record<string, number> = { all: props.newsletters.length };
@@ -159,7 +164,7 @@ const filteredNewsletters = computed(() => {
                         filter, and track every send.
                     </p>
                 </div>
-                <Button as-child size="sm">
+                <Button v-if="canWrite" as-child size="sm">
                     <Link
                         :href="newsletterCreate().url"
                         class="inline-flex items-center gap-1.5"
@@ -270,9 +275,12 @@ const filteredNewsletters = computed(() => {
                         "
                     >
                         <p class="text-sm" style="color: var(--bm-text-3)">
-                            No newsletters yet. Draft one to start sending.
+                            No newsletters yet.
+                            <template v-if="canWrite">
+                                Draft one to start sending.
+                            </template>
                         </p>
-                        <Button as-child size="sm">
+                        <Button v-if="canWrite" as-child size="sm">
                             <Link
                                 :href="newsletterCreate().url"
                                 class="inline-flex items-center gap-1.5"
@@ -354,7 +362,10 @@ const filteredNewsletters = computed(() => {
                         <NewsletterRow
                             v-for="newsletter in filteredNewsletters"
                             :key="newsletter.id"
-                            :newsletter="newsletter"
+                            :newsletter="{
+                                ...newsletter,
+                                metrics: metricsFor(newsletter.id),
+                            }"
                             :statuses="props.newsletterStatuses"
                             :view-url="newsletterShow(newsletter.id).url"
                             :project-ids="newsletter.project_ids ?? []"

@@ -35,6 +35,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property string|null $from_name
  * @property int|null $email_identity_id
  * @property int|null $email_template_id
+ * @property string|null $template_slot_content
+ * @property bool $legacy_placeholders
  * @property AbVariant|null $variant
  * @property string $messageable_type
  * @property int $messageable_id
@@ -57,6 +59,13 @@ class Message extends Model
      */
     protected $guarded = [];
 
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'legacy_placeholders' => false,
+    ];
+
     private ?MessageRenderer $renderer = null;
 
     /**
@@ -73,7 +82,29 @@ class Message extends Model
     {
         return [
             'variant' => AbVariant::class,
+            'legacy_placeholders' => 'boolean',
         ];
+    }
+
+    /**
+     * A message from before Liquid keeps the old replacement until an author
+     * changes its content. A send and `messages:resync-templates` also write
+     * the HTML and the text of a message with a template. That is not a change
+     * of an author, so those two columns count only with no template.
+     */
+    protected static function booted(): void
+    {
+        static::updating(function (Message $message): void {
+            $authorColumns = ['subject', 'preview_text', 'markdown_content', 'template_slot_content', 'email_template_id'];
+
+            if ($message->email_template_id === null) {
+                array_push($authorColumns, 'html_content', 'text_content');
+            }
+
+            if ($message->legacy_placeholders && $message->isDirty($authorColumns)) {
+                $message->legacy_placeholders = false;
+            }
+        });
     }
 
     /**

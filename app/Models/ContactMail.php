@@ -242,6 +242,24 @@ class ContactMail extends Model
     }
 
     /**
+     * Lock the contact row, then the row of this mail, and read both again.
+     * Call it at the start of a transaction.
+     *
+     * A transaction that changes the mails of one contact must lock the contact
+     * first. A second transaction for that contact then waits and does not
+     * deadlock. The new models have no state from an earlier attempt, so a
+     * retry of the transaction writes each change again. The method returns
+     * null when the mail no longer exists.
+     */
+    public function lockWithContact(): ?self
+    {
+        $contact = Contact::withoutGlobalScopes()->lockForUpdate()->find($this->contact_id);
+        $contactMail = self::withoutGlobalScopes()->lockForUpdate()->find($this->getKey());
+
+        return $contactMail?->setRelation('contact', $contact);
+    }
+
+    /**
      * Scope mails to a single sequence step, excluding contacts who have
      * progressed to any later step in the same sequence or who have already
      * finished the sequence. Used to count or list contacts "currently at"

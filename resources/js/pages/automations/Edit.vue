@@ -18,7 +18,8 @@ type ConditionType =
     | 'removed_tag'
     | 'added_to_sequence'
     | 'sequence_finished'
-    | 'attribute_changed';
+    | 'attribute_changed'
+    | 'link_clicked';
 
 type AutomationPayload = {
     id: number;
@@ -48,6 +49,7 @@ const props = defineProps<{
     tags: SelectOption[];
     sequences: SelectOption[];
     attributes: string[];
+    linkNames: string[];
     updateRoute: string;
     destroyRoute: string;
     statusRoute: string;
@@ -85,7 +87,10 @@ const breadcrumbs = [
 </script>
 
 <template>
-    <AppLayout :breadcrumbs="breadcrumbs">
+    <AppLayout
+        :breadcrumbs="breadcrumbs"
+        :title="`Edit automation ${props.automation.name}`"
+    >
         <Head :title="`Edit automation · ${props.automation.name}`" />
 
         <h1 class="sr-only">Edit automation {{ props.automation.name }}</h1>
@@ -104,7 +109,7 @@ const breadcrumbs = [
                 <span class="text-sm font-medium">Live</span>
             </label>
             <button
-                class="text-sm text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                class="text-sm text-red-700 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
                 @click="confirmingDelete = true"
             >
                 Delete automation
@@ -118,6 +123,7 @@ const breadcrumbs = [
             :tags="props.tags"
             :sequences="props.sequences"
             :attributes="props.attributes"
+            :link-names="props.linkNames"
             :automation="props.automation"
         />
 

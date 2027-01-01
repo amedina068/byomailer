@@ -281,13 +281,15 @@ class SesPermissionCheckTest extends TestCase
             'status' => 'live',
         ]);
 
-        Tenant::run($user->client_id, fn () => $contact->syncSequences([$sequence->id], true));
-
+        // The mail fake replaces the mail manager, so the mock of the factory
+        // must exist before the sequence event resolves the automation engine.
         $mockMailerFactory = Mockery::mock(UserMailerFactory::class);
         $mockMailerFactory->shouldReceive('mailerFor')
             ->once()
             ->andReturnUsing(fn () => new PendingMail(Mail::getFacadeRoot()));
         $this->app->instance(UserMailerFactory::class, $mockMailerFactory);
+
+        Tenant::run($user->client_id, fn () => $contact->syncSequences([$sequence->id], true));
 
         $this->withoutSesSendingLimit();
 

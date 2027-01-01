@@ -110,11 +110,11 @@ const hasSnsPayload = computed(() => props.emailLog.sns_payload !== null);
             <div
                 class="rounded-xl border border-sidebar-border/60 bg-card p-6 dark:border-sidebar-border"
             >
-                <h3
+                <h2
                     class="mb-4 text-sm font-semibold tracking-wide text-muted-foreground uppercase"
                 >
                     Details
-                </h3>
+                </h2>
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <div>
                         <p class="text-xs text-muted-foreground">Provider</p>
@@ -169,12 +169,13 @@ const hasSnsPayload = computed(() => props.emailLog.sns_payload !== null);
             <div
                 class="rounded-xl border border-sidebar-border/60 bg-card p-6 dark:border-sidebar-border"
             >
-                <h3
+                <h2
                     class="mb-4 text-sm font-semibold tracking-wide text-muted-foreground uppercase"
                 >
                     Request Payload
-                </h3>
+                </h2>
                 <pre
+                    tabindex="0"
                     v-if="hasRequestPayload"
                     class="overflow-x-auto rounded-md border border-border bg-background p-4 font-mono text-xs text-foreground"
                     >{{ formatJson(emailLog.request_payload) }}</pre>
@@ -186,12 +187,13 @@ const hasSnsPayload = computed(() => props.emailLog.sns_payload !== null);
             <div
                 class="rounded-xl border border-sidebar-border/60 bg-card p-6 dark:border-sidebar-border"
             >
-                <h3
+                <h2
                     class="mb-4 text-sm font-semibold tracking-wide text-muted-foreground uppercase"
                 >
                     Response Payload
-                </h3>
+                </h2>
                 <pre
+                    tabindex="0"
                     v-if="hasResponsePayload"
                     class="overflow-x-auto rounded-md border border-border bg-background p-4 font-mono text-xs text-foreground"
                     >{{ formatJson(emailLog.response_payload) }}</pre>
@@ -203,12 +205,13 @@ const hasSnsPayload = computed(() => props.emailLog.sns_payload !== null);
             <div
                 class="rounded-xl border border-sidebar-border/60 bg-card p-6 dark:border-sidebar-border"
             >
-                <h3
+                <h2
                     class="mb-4 text-sm font-semibold tracking-wide text-muted-foreground uppercase"
                 >
                     SNS Payload
-                </h3>
+                </h2>
                 <pre
+                    tabindex="0"
                     v-if="hasSnsPayload"
                     class="overflow-x-auto rounded-md border border-border bg-background p-4 font-mono text-xs text-foreground"
                     >{{ formatJson(emailLog.sns_payload) }}</pre>

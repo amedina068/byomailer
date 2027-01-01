@@ -15,6 +15,7 @@ const props = defineProps<{
     tags: SelectOption[];
     sequences: SelectOption[];
     attributes: string[];
+    linkNames: string[];
     storeRoute: string;
 }>();
 
@@ -25,7 +26,7 @@ const breadcrumbs = [
 </script>
 
 <template>
-    <AppLayout :breadcrumbs="breadcrumbs">
+    <AppLayout :breadcrumbs="breadcrumbs" title="Create automation">
         <Head title="Create automation" />
 
         <h1 class="sr-only">Create automation</h1>
@@ -37,6 +38,7 @@ const breadcrumbs = [
             :tags="props.tags"
             :sequences="props.sequences"
             :attributes="props.attributes"
+            :link-names="props.linkNames"
         />
     </AppLayout>
 </template>

@@ -102,16 +102,16 @@ class ConventionsTest extends TestCase
      */
     private const LONG_VUE_FILES = [
         'resources/js/components/newsletters/FiltersForm.vue' => 673,
-        'resources/js/components/TiptapEditor.vue' => 783,
+        'resources/js/components/TiptapEditor.vue' => 762,
         'resources/js/pages/contacts/Show.vue' => 1453,
-        'resources/js/pages/Dashboard.vue' => 1035,
+        'resources/js/pages/Dashboard.vue' => 808,
         'resources/js/pages/documentation/api/Newsletters.vue' => 1101,
         'resources/js/pages/documentation/Api.vue' => 737,
         'resources/js/pages/newsletters/Create.vue' => 1661,
-        'resources/js/pages/newsletters/Show.vue' => 983,
-        'resources/js/pages/sequences/Show.vue' => 1086,
+        'resources/js/pages/newsletters/Show.vue' => 606,
+        'resources/js/pages/sequences/Show.vue' => 758,
         'resources/js/pages/sequences/steps/Show.vue' => 884,
-        'resources/js/pages/visual-automations/Show.vue' => 871,
+        'resources/js/pages/visual-automations/Show.vue' => 866,
     ];
 
     /**
@@ -131,7 +131,6 @@ class ConventionsTest extends TestCase
         'App\Services\ContactMailQuery::forUser' => 83,
         'App\Services\EmailIdentityProvisioningService::provision' => 93,
         'App\Services\SendNewsletterService::send' => 138,
-        'App\Services\VisualAutomationEngine::processEnrollment' => 82,
     ];
 
     /**
@@ -340,6 +339,20 @@ class ConventionsTest extends TestCase
 
         $this->assertSame([], $offenders, 'Return one response type from a controller method. Give the other client '
             .'its own controller method or invokable controller: '.implode(', ', $offenders));
+    }
+
+    public function test_contact_counts_do_not_join_the_contacts_table(): void
+    {
+        $offenders = array_values(array_filter(
+            $this->phpFilesIn('app'),
+            fn (string $path): bool => preg_match(
+                '/->(with|load)Count\(\s*(\[[^\]]*)?[\'"]contacts( as \w+)?[\'"]/',
+                file_get_contents($this->app->basePath($path)),
+            ) === 1,
+        ));
+
+        $this->assertSame([], $offenders, 'Use `withPivotContactsCount()` or `pivotContactsCount()` of `CountsPivotContacts`. '
+            .'`withCount(\'contacts\')` reads one contact row for each pivot row: '.implode(', ', $offenders));
     }
 
     /**

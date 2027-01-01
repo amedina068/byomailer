@@ -185,7 +185,13 @@ describe('row actions on touch', () => {
         expectCenteredTouchTarget(editName);
         expect(editName).toContain('sm:pointer-fine:opacity-0');
         expect(editName).not.toMatch(/class="[^"]*(?<!:)opacity-0/);
-        expect(page).toMatch(
+
+        const cards = readFileSync(
+            'resources/js/components/sequences/SequenceStatCards.vue',
+            'utf8',
+        );
+
+        expect(cards).toMatch(
             /class="[^"]*\btouch-target\b[^"]*"[^>]*>\s*View more/,
         );
     });

@@ -3,6 +3,7 @@
 namespace App\Support\Instance;
 
 use App\Models\User;
+use App\Support\ContactCopies;
 use Closure;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Redis;
@@ -56,7 +57,7 @@ class InstanceDoctor
             return $checks;
         }
 
-        return [...$checks, ...$this->sesChecks(), $this->geoip()];
+        return [...$checks, $this->contactCopies(), ...$this->sesChecks(), $this->geoip()];
     }
 
     /**
@@ -233,6 +234,20 @@ class InstanceDoctor
         return User::query()->where('is_owner', true)->exists()
             ? DoctorCheck::ok('owner', 'An owner account exists.')
             : DoctorCheck::warn('owner', 'This instance has no owner yet.', 'Run php artisan byomailer:install --name="Your Name" --email=you@example.com --json, or open the setup URL.');
+    }
+
+    /** @return DoctorResult */
+    private function contactCopies(): array
+    {
+        try {
+            $count = ContactCopies::count();
+        } catch (Throwable $exception) {
+            return DoctorCheck::warn('contact_copies', 'The contacts cannot be read ('.class_basename($exception).').', 'Run php artisan migrate --force. Then run php artisan byomailer:doctor again.');
+        }
+
+        return $count === 0
+            ? DoctorCheck::ok('contact_copies', 'Each email has one contact.')
+            : DoctorCheck::warn('contact_copies', "{$count} emails have more than one contact, because the letter case is different. If one of them unsubscribed, no contact of that email gets mail.", 'Run php artisan byomailer:contacts:duplicates to see them. The command changes nothing.');
     }
 
     /**

@@ -47,7 +47,7 @@ onMounted(() => {
         <div class="mx-auto flex w-full max-w-sm flex-col gap-6">
             <p
                 v-if="tokenWasWrong"
-                class="text-sm font-medium text-red-600 dark:text-red-500"
+                class="text-sm font-medium text-red-700 dark:text-red-500"
                 role="alert"
             >
                 The token in this URL is not correct.

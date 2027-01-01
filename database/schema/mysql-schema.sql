@@ -176,6 +176,9 @@ CREATE TABLE `contact_mail_clicks` (
   `clicked_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `link_name` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `user_agent` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `ip_address` varchar(45) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `contact_mail_clicks_contact_mail_id_foreign` (`contact_mail_id`),
   KEY `contact_mail_clicks_contact_id_foreign` (`contact_id`),
@@ -302,6 +305,7 @@ CREATE TABLE `contacts` (
   `soft_bounce_count` smallint unsigned NOT NULL DEFAULT '0',
   `last_engaged_at` timestamp NULL DEFAULT NULL,
   `sunset_at` timestamp NULL DEFAULT NULL,
+  `email_key` varchar(255) COLLATE utf8mb4_unicode_ci GENERATED ALWAYS AS (lower(`email`)) VIRTUAL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `contacts_uuid_unique` (`uuid`),
   UNIQUE KEY `contacts_client_id_email_unique` (`client_id`,`email`),
@@ -309,6 +313,7 @@ CREATE TABLE `contacts` (
   KEY `contacts_timezone_index` (`timezone`),
   KEY `contacts_country_index` (`country`),
   KEY `contacts_client_sunset_index` (`client_id`,`sunset_at`,`last_engaged_at`,`created_at`),
+  KEY `contacts_client_email_key_index` (`client_id`,`email_key`,`unsubscribed_at`),
   CONSTRAINT `contacts_client_id_foreign` FOREIGN KEY (`client_id`) REFERENCES `clients` (`id`) ON DELETE CASCADE,
   CONSTRAINT `contacts_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -593,6 +598,7 @@ CREATE TABLE `messages` (
   `variant` varchar(1) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `legacy_placeholders` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   KEY `messages_user_id_foreign` (`user_id`),
   KEY `messages_messageable_type_messageable_id_index` (`messageable_type`,`messageable_id`),
@@ -914,6 +920,7 @@ CREATE TABLE `visual_automation_contact_steps` (
   `node_id` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `status` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending',
   `wait_until` timestamp NULL DEFAULT NULL,
+  `next_check_at` timestamp NULL DEFAULT NULL,
   `processed_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -921,7 +928,26 @@ CREATE TABLE `visual_automation_contact_steps` (
   UNIQUE KEY `va_contact_steps_enrollment_node_unique` (`enrollment_id`,`node_id`),
   KEY `visual_automation_contact_steps_enrollment_id_status_index` (`enrollment_id`,`status`),
   KEY `visual_automation_contact_steps_node_id_index` (`node_id`),
+  KEY `va_contact_steps_status_wait_until_index` (`status`,`wait_until`),
+  KEY `va_contact_steps_status_next_check_at_index` (`status`,`next_check_at`),
   CONSTRAINT `visual_automation_contact_steps_enrollment_id_foreign` FOREIGN KEY (`enrollment_id`) REFERENCES `visual_automation_enrollments` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `visual_automation_emails`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `visual_automation_emails` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `client_id` bigint unsigned NOT NULL,
+  `visual_automation_id` bigint unsigned NOT NULL,
+  `node_id` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `va_emails_automation_node_unique` (`visual_automation_id`,`node_id`),
+  KEY `visual_automation_emails_client_id_foreign` (`client_id`),
+  CONSTRAINT `visual_automation_emails_client_id_foreign` FOREIGN KEY (`client_id`) REFERENCES `clients` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `visual_automation_emails_visual_automation_id_foreign` FOREIGN KEY (`visual_automation_id`) REFERENCES `visual_automations` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `visual_automation_enrollments`;
@@ -931,15 +957,19 @@ CREATE TABLE `visual_automation_enrollments` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `visual_automation_id` bigint unsigned NOT NULL,
   `contact_id` bigint unsigned NOT NULL,
+  `active_contact_id` bigint unsigned DEFAULT NULL,
   `status` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'active',
+  `start_depth` tinyint unsigned NOT NULL DEFAULT '0',
   `enrolled_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `completed_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `exit_reason` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `va_enrollments_automation_contact_unique` (`visual_automation_id`,`contact_id`),
+  UNIQUE KEY `va_enrollments_automation_active_contact_unique` (`visual_automation_id`,`active_contact_id`),
   KEY `visual_automation_enrollments_contact_id_foreign` (`contact_id`),
   KEY `visual_automation_enrollments_status_index` (`status`),
+  KEY `va_enrollments_automation_contact_index` (`visual_automation_id`,`contact_id`),
   CONSTRAINT `visual_automation_enrollments_contact_id_foreign` FOREIGN KEY (`contact_id`) REFERENCES `contacts` (`id`) ON DELETE CASCADE,
   CONSTRAINT `visual_automation_enrollments_visual_automation_id_foreign` FOREIGN KEY (`visual_automation_id`) REFERENCES `visual_automations` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -954,6 +984,8 @@ CREATE TABLE `visual_automations` (
   `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `status` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'draft',
   `workflow` json NOT NULL,
+  `reentry` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'never',
+  `reentry_wait_days` smallint unsigned DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -1137,4 +1169,13 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (111,'2026_11_17_00
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (112,'2026_11_17_000003_add_deactivated_at_to_users_table',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (113,'2026_11_18_000001_add_client_foreign_keys',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (114,'2026_11_19_171019_add_last_dispatched_contact_id_to_newsletters_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (115,'2026_12_18_154230_add_setup_guide_hidden_at_to_users_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (115,'2026_12_17_000001_add_next_check_at_to_visual_automation_contact_steps_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (116,'2026_12_17_100000_add_reentry_to_visual_automations',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (117,'2026_12_17_200000_create_visual_automation_emails_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (118,'2026_12_18_154230_add_setup_guide_hidden_at_to_users_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (119,'2026_12_21_100000_add_link_name_and_client_details_to_contact_mail_clicks_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (120,'2026_12_22_042959_add_exit_reason_to_visual_automation_enrollments_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (121,'2026_12_22_120000_add_start_depth_to_visual_automation_enrollments_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (122,'2026_12_29_150000_add_record_indexes_to_contact_pivot_tables',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (123,'2026_12_31_000001_add_email_key_to_contacts_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (124,'2027_01_01_000001_add_legacy_placeholders_to_messages_table',1);

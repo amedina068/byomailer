@@ -107,7 +107,7 @@ const reset = (): void => {
 
             <p
                 v-if="errorMessage"
-                class="mt-2 font-mono text-[11px] text-red-600 dark:text-red-400"
+                class="mt-2 font-mono text-[11px] text-red-700 dark:text-red-400"
             >
                 {{ errorMessage }}
             </p>

@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\SesBulkEmailService;
 use App\Services\SesClientManager;
 use App\Services\SesTenantService;
+use App\Support\EmailHtmlCleaner;
 use Aws\Result;
 use Aws\SesV2\SesV2Client;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -76,6 +77,38 @@ class EmailHtmlShellTest extends TestCase
         $body = substr($html, (int) strpos($html, '<body'));
 
         $this->assertLessThan(strpos($body, 'max-width:640px'), strpos($body, 'Snippet text'));
+    }
+
+    public function test_the_document_sets_the_base_style_that_the_cleaner_removes(): void
+    {
+        $html = (new NewsletterMail($this->makeContactMail('<p>Body</p>')))->render();
+
+        foreach (EmailHtmlCleaner::BASE_STYLE as $property => $value) {
+            $this->assertStringContainsString("{$property}:{$value};", $html);
+        }
+    }
+
+    public function test_both_send_paths_clean_the_slot_and_the_repeated_styles(): void
+    {
+        $style = 'font-family: Arial, Helvetica, sans-serif; font-size: 16px; color: #1f2937; margin-top: 0; margin-bottom: 16px';
+        $contactMail = $this->makeContactMail("<p style=\"{$style}\"><div data-slot=\"content\"><p style=\"{$style}\">Hello</p></div></p><hr>");
+        $user = $contactMail->contact->user;
+
+        foreach ([
+            (new NewsletterMail($contactMail))->render(),
+            $this->captureSesTemplateHtml($contactMail->mailable, $user),
+        ] as $html) {
+            $this->assertMatchesRegularExpression('/color:#1f2937;">\s*<p style="margin: 0 0 16px">Hello<\/p><hr>\s*<\/div>/', $html);
+        }
+    }
+
+    public function test_the_plain_part_has_no_html_entities(): void
+    {
+        $contactMail = $this->makeContactMail('<p>It\'s <a href="https://example.com/?a=1&amp;b=2">here</a> & "now"</p>');
+        $contactMail->mailable->message()->update(['text_content' => null]);
+        $contactMail->refresh();
+
+        (new NewsletterMail($contactMail))->assertSeeInText('It\'s here (https://example.com/?a=1&b=2) & "now"', false);
     }
 
     private function assertDocumentShell(string $html): void
