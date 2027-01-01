@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+
 import {
     ELEMENT_DEFAULTS,
     defaultsToCss,
     inlineElementDefaults,
 } from '../elementDefaults';
+
+import parityCases from './elementDefaultsParity.json';
 
 describe('ELEMENT_DEFAULTS map', () => {
     it('covers h1, h2, h3, p, ul, ol, blockquote, a', () => {
@@ -67,9 +70,7 @@ describe('inlineElementDefaults', () => {
     });
 
     it('preserves an existing inline font-size while filling the missing color/family', () => {
-        const out = inlineElementDefaults(
-            '<p style="font-size: 24px">x</p>',
-        );
+        const out = inlineElementDefaults('<p style="font-size: 24px">x</p>');
         expect(out).toContain('font-size: 24px');
         expect(out).not.toContain('font-size: 16px');
         expect(out).toContain('color: #1f2937');
@@ -83,13 +84,19 @@ describe('inlineElementDefaults', () => {
     });
 
     it('inlines color + text-decoration on bare <a> tags', () => {
-        const out = inlineElementDefaults('<p><a href="https://x.com">link</a></p>');
+        const out = inlineElementDefaults(
+            '<p><a href="https://x.com">link</a></p>',
+        );
         expect(out).toMatch(/<a[^>]+style="[^"]*color: #2563eb[^"]*"/);
-        expect(out).toMatch(/<a[^>]+style="[^"]*text-decoration: underline[^"]*"/);
+        expect(out).toMatch(
+            /<a[^>]+style="[^"]*text-decoration: underline[^"]*"/,
+        );
     });
 
     it('preserves an existing inline color on <a> while filling decoration', () => {
-        const out = inlineElementDefaults('<p><a href="x" style="color: #ff0000">red</a></p>');
+        const out = inlineElementDefaults(
+            '<p><a href="x" style="color: #ff0000">red</a></p>',
+        );
         expect(out).toContain('color: #ff0000');
         expect(out).not.toContain('color: #2563eb');
         expect(out).toContain('text-decoration: underline');
@@ -115,9 +122,7 @@ describe('inlineElementDefaults', () => {
     });
 
     it('respects user-overridden color even if it equals the default', () => {
-        const out = inlineElementDefaults(
-            '<p style="color: #1f2937">x</p>',
-        );
+        const out = inlineElementDefaults('<p style="color: #1f2937">x</p>');
         expect(out).toContain('color: #1f2937');
         // Defaults still fill family + size.
         expect(out).toContain('font-family');
@@ -130,5 +135,12 @@ describe('inlineElementDefaults', () => {
         );
         expect(out).toContain('color: #ff0000');
         expect(out).toContain('font-family: Arial');
+    });
+});
+
+// tests/Unit/EmailElementDefaultsTest.php runs the same cases on the PHP port.
+describe('inlineElementDefaults parity with the server', () => {
+    it.each(parityCases)('$name', ({ input, expected }) => {
+        expect(inlineElementDefaults(input)).toBe(expected);
     });
 });

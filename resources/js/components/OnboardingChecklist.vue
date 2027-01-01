@@ -5,15 +5,30 @@ import { computed, ref } from 'vue';
 
 import { Button } from '@/components/ui/button';
 import Progress from '@/components/ui/progress/Progress.vue';
-import type { AppPageProps } from '@/types';
+import { useCanWrite } from '@/composables/useCanWrite';
+import { useIsAdmin } from '@/composables/useIsAdmin';
+import type { AppPageProps, OnboardingChecklistStep } from '@/types';
 
 const page = usePage<AppPageProps>();
 const isOpen = ref(false);
+const isAdmin = useIsAdmin();
+const canWrite = useCanWrite();
 
 const checklist = computed(() => page.props.onboardingChecklist);
 const isCompleted = computed(
     () => checklist.value?.completed === checklist.value?.total,
 );
+
+/** The people that a member must ask, or null when the member can do the step. */
+function whoToAsk(step: OnboardingChecklistStep): string | null {
+    if (step.adminOnly && !isAdmin.value) {
+        return 'an admin';
+    }
+
+    return step.method === 'post' && !canWrite.value
+        ? 'an admin or an editor'
+        : null;
+}
 
 function toggle(): void {
     isOpen.value = !isOpen.value;
@@ -33,15 +48,20 @@ function toggle(): void {
             <div
                 v-if="isOpen"
                 id="onboarding-checklist-panel"
+                role="region"
+                aria-labelledby="onboarding-checklist-title"
                 class="absolute right-0 bottom-14 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-card shadow-lg"
             >
                 <div
                     class="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-3"
                 >
                     <div>
-                        <h3 class="text-sm font-semibold text-foreground">
+                        <h2
+                            id="onboarding-checklist-title"
+                            class="text-sm font-semibold text-foreground"
+                        >
                             Getting Started
-                        </h3>
+                        </h2>
                         <p class="text-xs text-muted-foreground">
                             <span class="font-mono">{{
                                 checklist.completed
@@ -63,6 +83,7 @@ function toggle(): void {
 
                 <div class="px-4 pt-3 pb-1">
                     <Progress
+                        aria-label="Completed steps"
                         :value="checklist.completed"
                         :max="checklist.total"
                         class="h-1.5"
@@ -73,6 +94,7 @@ function toggle(): void {
                     <div
                         v-for="(step, index) in checklist.steps"
                         :key="step.key"
+                        :data-step="step.key"
                         class="group relative"
                     >
                         <div
@@ -89,10 +111,32 @@ function toggle(): void {
                             </span>
                         </div>
 
+                        <div
+                            v-else-if="whoToAsk(step)"
+                            class="flex items-start gap-3 rounded-lg px-3 py-2.5 text-sm"
+                        >
+                            <span
+                                class="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-border font-mono text-xs font-medium text-muted-foreground"
+                            >
+                                {{ index + 1 }}
+                            </span>
+                            <span class="flex flex-col">
+                                <span class="font-medium text-foreground">
+                                    {{ step.label }}
+                                </span>
+                                <span class="text-xs text-muted-foreground">
+                                    Ask {{ whoToAsk(step) }} of the account to
+                                    do this step.
+                                </span>
+                            </span>
+                        </div>
+
                         <Link
                             v-else
                             :href="step.href"
-                            class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-accent"
+                            :method="step.method"
+                            :as="step.method === 'post' ? 'button' : 'a'"
+                            class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-accent"
                         >
                             <span
                                 class="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-primary text-xs font-medium text-primary"

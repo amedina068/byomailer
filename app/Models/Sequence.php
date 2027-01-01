@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\SequenceStatus;
 use App\Models\Concerns\BelongsToClient;
+use App\Models\Concerns\CountsPivotContacts;
 use App\Models\Concerns\HasProjects;
 use App\Models\Concerns\ResolvesSegmentFilters;
 use App\Services\SequenceStepScheduler;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * @property SequenceStatus $status
@@ -23,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 class Sequence extends Model
 {
     /** @use HasFactory<SequenceFactory> */
-    use BelongsToClient, DetectsTemplateVariables, HasFactory, HasProjects, ResolvesSegmentFilters;
+    use BelongsToClient, CountsPivotContacts, DetectsTemplateVariables, HasFactory, HasProjects, ResolvesSegmentFilters;
 
     /**
      * @var list<string>
@@ -95,10 +97,9 @@ class Sequence extends Model
      */
     public function scopeWithContactCounts(Builder $query): Builder
     {
-        return $query->withCount([
-            'contacts',
-            'contacts as completed_count' => fn (Builder $contacts): Builder => $contacts->whereNotNull('contact_sequence.completed_at'),
-        ]);
+        return $query
+            ->withPivotContactsCount()
+            ->withPivotContactsCount('completed_count', fn (QueryBuilder $pivot): QueryBuilder => $pivot->whereNotNull('completed_at'));
     }
 
     /**

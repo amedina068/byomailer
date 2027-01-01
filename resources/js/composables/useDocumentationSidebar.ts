@@ -174,6 +174,12 @@ export function useDocumentationSidebar(activePage: string): DocumentationNav {
             ],
         },
         {
+            slug: 'api-link-clicks',
+            title: 'Link Clicks',
+            href: '/documentation/api/link-clicks',
+            group: 'Content',
+        },
+        {
             slug: 'api-projects',
             title: 'Projects',
             href: '/documentation/api/projects',
@@ -184,6 +190,20 @@ export function useDocumentationSidebar(activePage: string): DocumentationNav {
                 { title: 'Create Project', method: 'POST' },
                 { title: 'Update Project', method: 'PATCH' },
                 { title: 'Delete Project', method: 'DELETE' },
+            ],
+        },
+        {
+            slug: 'api-visual-automations',
+            title: 'Visual Automations',
+            href: '/documentation/api/visual-automations',
+            group: 'Content',
+            children: [
+                { title: 'List All', method: 'GET' },
+                { title: 'Get Visual Automation', method: 'GET' },
+                { title: 'Create Visual Automation', method: 'POST' },
+                { title: 'Update Visual Automation', method: 'PATCH' },
+                { title: 'Change Status', method: 'PATCH' },
+                { title: 'Delete Visual Automation', method: 'DELETE' },
             ],
         },
         {

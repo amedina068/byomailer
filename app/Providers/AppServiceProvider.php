@@ -115,6 +115,12 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perSecond($jobsPerSecond)->by($job->user->id);
         });
 
+        // The profile form checks the password only for a new email. A stolen
+        // session must not guess the password there.
+        RateLimiter::for('email-change', fn (Request $request) => $request->user()->isNewEmail($request->input('email'))
+            ? Limit::perMinute(6)->by('email-change:'.$request->user()->id)
+            : Limit::none());
+
         RateLimiter::for('newsletter-test-mail', fn (Request $request) => Limit::perMinute(5)->by(optional($request->user())->id ?: $request->ip()));
 
         RateLimiter::for('newsletter-preview', fn (Request $request) => Limit::perMinute(30)->by(optional($request->user())->id ?: $request->ip()));
@@ -129,6 +135,8 @@ class AppServiceProvider extends ServiceProvider
             ->by((string) ($request->user()?->id ?: $request->ip())));
 
         RateLimiter::for('webhook-test-ping', fn (Request $request) => Limit::perMinute(10)->by(optional($request->user())->client_id ?: $request->ip()));
+
+        RateLimiter::for('visual-automation-trigger', fn (Request $request) => Limit::perMinute(60)->by(optional($request->user())->id ?: $request->ip()));
     }
 
     protected function configureDefaults(): void

@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\EmailLog;
+use App\Support\ContactLinkMask;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -24,9 +25,9 @@ class EmailLogResource extends JsonResource
             'message_id' => $this->message_id,
             'status' => $this->status,
             'error' => $this->error,
-            'request_payload' => $this->request_payload,
-            'response_payload' => $this->response_payload,
-            'sns_payload' => $this->sns_payload,
+            'request_payload' => ContactLinkMask::sesPayload($this->request_payload),
+            'response_payload' => ContactLinkMask::sesPayload($this->response_payload),
+            'sns_payload' => ContactLinkMask::sesPayload($this->sns_payload),
             'logged_at' => $this->logged_at,
             'created_at' => $this->created_at,
         ];

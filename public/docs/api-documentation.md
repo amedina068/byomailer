@@ -956,7 +956,7 @@ Headers
 
 ### POST `/api/v1/newsletters`
 
-Create a new newsletter. Defaults to `"draft"` status. Set `status` to `"live"` to send — this requires `subject`, `html_content`, a verified `email_identity_id`, and `scheduled_at`. If `scheduled_at` is in the future the newsletter is stored as `"scheduled"` and queued by the scheduler when due; otherwise it is dispatched immediately with status `"queued"`. `scheduled_at` is **required when `status` is `"live"`** and **prohibited otherwise**. It must be an ISO 8601 datetime in **UTC** and accepts values up to 60 seconds in the past (clock skew tolerance). If `title` is omitted, it defaults to `"Untitled newsletter"`. The `html_content` is automatically converted to plain text for the `text_content` field.
+Create a new newsletter. Defaults to `"draft"` status. Set `status` to `"live"` to send — this requires `subject`, `html_content` or `markdown_content`, a verified `email_identity_id`, and `scheduled_at`. If `scheduled_at` is in the future the newsletter is stored as `"scheduled"` and queued by the scheduler when due; otherwise it is dispatched immediately with status `"queued"`. `scheduled_at` is **required when `status` is `"live"`** and **prohibited otherwise**. It must be an ISO 8601 datetime in **UTC** and accepts values up to 60 seconds in the past (clock skew tolerance). If `title` is omitted, it defaults to `"Untitled newsletter"`. The `html_content` is automatically converted to plain text for the `text_content` field.
 
 When `status` is `"live"`, the response has `meta.warnings`: a list of compliance warnings, for example content without `{{ unsubscribe_url }}` or an account without a postal address. Warnings never block the send. Show them to the user. For a draft, `meta.warnings` is an empty list.
 
@@ -967,7 +967,8 @@ When `status` is `"live"`, the response has `meta.warnings`: a list of complianc
 | `title` | string | No | Newsletter title. Defaults to `"Untitled newsletter"`. |
 | `subject` | string | required\_if `status=live` | Email subject. May contain `{{ variables }}`. |
 | `preview_text` | string | No | Optional inbox preheader (max 255 chars). Shown next to the subject in clients like Gmail and Apple Mail. May contain `{{ variables }}`. |
-| `html_content` | string | required\_if `status=live` | HTML body. Validated against the `SafeHtml` rule. |
+| `html_content` | string | required\_if `status=live` and no `markdown_content` | HTML body. Validated against the `SafeHtml` rule. Stored as sent. |
+| `markdown_content` | string | No | Body as GitHub-flavored Markdown, in place of `html_content`. Do not send both. See "Markdown body" below. |
 | `status` | string | No | `"draft"` (default) or `"live"`. |
 | `scheduled_at` | string | required\_if `status=live` | ISO 8601 datetime in **UTC**. Required when `status` is `"live"`; prohibited otherwise. Must be at-or-after the current time (60s clock-skew tolerance). |
 | `email_identity_id` | integer | required\_if `status=live` | ID of a verified `email_identity` belonging to the client. |
@@ -975,10 +976,39 @@ When `status` is `"live"`, the response has `meta.warnings`: a list of complianc
 | `ab_test_enabled` | boolean | No | When `true`, `subject_b` and `html_content_b` are required. |
 | `subject_b` | string | required\_if `ab_test_enabled=true` | Subject for the B variant. |
 | `preview_text_b` | string | No | Optional preheader for the B variant (max 255). |
-| `html_content_b` | string | required\_if `ab_test_enabled=true` | HTML body for the B variant. |
+| `html_content_b` | string | required\_if `ab_test_enabled=true` and no `markdown_content_b` | HTML body for the B variant. |
+| `markdown_content_b` | string | No | Markdown body for the B variant, in place of `html_content_b`. Do not send both. |
 | `content_variables` | object | No | Map of `{{ variable }}` defaults: `{ "first_name": "Friend" }`. |
 | `filters` | array | No | Audience filters. See the Filters reference. Max 20. |
 | `project_ids` | array | No | Numeric project IDs to assign the newsletter to (see Projects section). Replaces the full set; `[]` detaches all. |
+
+**Markdown body**
+
+Send `markdown_content` to write the body in Markdown. The server converts it to HTML and adds the default inline styles of the dashboard editor to `p`, `h1`, `h2`, `h3`, `ul`, `ol`, `blockquote` and `a`. You do not write inline styles. The server stores only the HTML, so the response and the dashboard show `html_content`.
+
+- A request that sends `markdown_content` and `html_content` together returns **422**: `The markdown content field prohibits html content from being present.`
+- `{{ variable }}` placeholders stay as they are, also in a link: `[Unsubscribe]({{ unsubscribe_url }})`.
+- Raw HTML in the Markdown stays. The converted HTML must pass the `SafeHtml` rule. A `<script>` tag becomes text. A link with an unsafe scheme, for example `javascript:`, loses its `href`.
+- The Markdown and the converted HTML have the same limit as `html_content`: 524288 characters.
+- With an `email_template_id`, the converted HTML goes into the `{{ content }}` slot of the template.
+- `html_content` that you send is stored as it is. The server adds no styles to it.
+
+Body (Markdown)
+
+```json
+{
+  "title": "March Product Update",
+  "subject": "What's new in March",
+  "markdown_content": "# March Update\n\nHere is **what is new**.\n\n- Faster sends\n- A new editor\n\n[Unsubscribe]({{ unsubscribe_url }})"
+}
+```
+
+The stored `html_content` of this request starts with:
+
+```html
+<h1 style="font-family: Georgia, &quot;Times New Roman&quot;, serif; font-size: 32px; color: #111827; font-weight: 700; margin-top: 24px; margin-bottom: 12px">March Update</h1>
+<p style="font-family: Arial, Helvetica, sans-serif; font-size: 16px; color: #1f2937; font-weight: 400; margin-top: 0; margin-bottom: 16px">Here is <strong>what is new</strong>.</p>
+```
 
 **Request**
 
@@ -1112,7 +1142,7 @@ Body (minimal draft — title auto-generated)
 
 ### PATCH `/api/v1/newsletters/{newsletterId}`
 
-Update an existing draft or scheduled newsletter. Queued, ab\_testing, sent, or failed newsletters return **422** with a `status` validation error (not 404). A request with only `title` and `project_ids` changes these labels in any status. A change to a scheduled newsletter must keep a subject and a body, or it returns **422**. Sending `filters` removes a saved segment from the newsletter. All fields are optional but at least one must be provided. When setting `status` to `"live"`, the newsletter must have `subject`, `html_content`, and a verified `email_identity_id` — either provided in this request or already saved on the newsletter. `scheduled_at` is rejected unless `status` is `"live"`. Setting `status` to `"draft"`, or `scheduled_at` to `null` with no `status`, returns a scheduled newsletter to draft and clears `scheduled_at`. If the send started first, a `"draft"` or `"live"` request returns **422** with a `status` validation error and nothing changes. A `"live"` request returns `meta.warnings`, the same as create. Disabling A/B (`ab_test_enabled=false`) deletes the variant-B message.
+Update an existing draft or scheduled newsletter. Queued, ab\_testing, sent, or failed newsletters return **422** with a `status` validation error (not 404). A request with only `title` and `project_ids` changes these labels in any status. A change to a scheduled newsletter must keep a subject and a body, or it returns **422**. Sending `filters` removes a saved segment from the newsletter. All fields are optional but at least one must be provided. When setting `status` to `"live"`, the newsletter must have `subject`, `html_content`, and a verified `email_identity_id` — either provided in this request or already saved on the newsletter. To replace the body with Markdown, send `markdown_content` (or `markdown_content_b`) in place of `html_content` (or `html_content_b`). The rules are the same as in "Markdown body" of the create endpoint. `scheduled_at` is rejected unless `status` is `"live"`. Setting `status` to `"draft"`, or `scheduled_at` to `null` with no `status`, returns a scheduled newsletter to draft and clears `scheduled_at`. If the send started first, a `"draft"` or `"live"` request returns **422** with a `status` validation error and nothing changes. A `"live"` request returns `meta.warnings`, the same as create. Disabling A/B (`ab_test_enabled=false`) deletes the variant-B message.
 
 **Request**
 
@@ -1285,6 +1315,97 @@ Replace the content variable defaults of a draft or scheduled newsletter. The `c
 **Response:** the same shape as `GET /api/v1/newsletters/{newsletterId}/variables`.
 
 **Errors:** `422` when `content_variables` is missing, when a default is longer than 255 characters, or when the newsletter is sending or sent. `404` when the newsletter does not belong to your account.
+
+### Link clicks
+
+The link endpoints report who clicked which link in a newsletter or a sequence step.
+
+- **Named links:** add a `data-bm-link` attribute to an `<a>` tag, for example `<a href="https://example.com/sale" data-bm-link="black-friday">`. A named link groups all clicks under its link name, also when the URL changes.
+- BYOMailer changes a link name to lowercase letters, digits and dashes. For example, "Black Friday" becomes `black-friday`. The maximum length is 100 characters.
+- Only emails that you send after you give the link a name carry the link name.
+- **Unnamed links** group by URL. The URL has no `utm_*` parameters and no `#fragment`.
+- Each link has a **link key**: `name:<link name>` or `url:<url>`. Use the link key to list the contacts who clicked that link.
+- `click_rate` is the unique contacts divided by the delivered mails, times 100. If no mail is delivered, `click_rate` is `null`.
+- **Bot clicks:** BYOMailer does not filter bot clicks yet. The clicks can include link scanners, for example Microsoft Safe Links and Mimecast.
+
+### GET `/api/v1/newsletters/{newsletterId}/links`
+
+List the links of a newsletter with their clicks. The links with the most unique contacts come first.
+
+**Response – 200**
+
+```json
+{
+  "data": {
+    "delivered": 3,
+    "links": [
+      {
+        "key": "name:black-friday",
+        "name": "black-friday",
+        "url": "https://example.com/sale",
+        "unique_contacts": 2,
+        "total_clicks": 3,
+        "click_rate": 66.67
+      },
+      {
+        "key": "url:https://example.com/blog",
+        "name": null,
+        "url": "https://example.com/blog",
+        "unique_contacts": 1,
+        "total_clicks": 1,
+        "click_rate": 33.33
+      }
+    ]
+  }
+}
+```
+
+**Errors:** `404` when the newsletter does not belong to your account.
+
+### GET `/api/v1/newsletters/{newsletterId}/links/contacts`
+
+List the contacts who clicked one link of a newsletter, cursor-paginated.
+
+Query Parameters
+
+| Parameter | Type   | Description |
+|-----------|--------|-------------|
+| link      | string | Required. A link key from the link list, for example `name:black-friday` or `url:https://example.com/blog`. |
+| per_page  | int    | Results per page (default 50, max 200). |
+| cursor    | string | Cursor for the next/previous page (see Pagination section). |
+
+**Example:** `GET /api/v1/newsletters/12/links/contacts?link=name:black-friday&per_page=50`
+
+**Response – 200**
+
+```json
+{
+  "data": [
+    {
+      "contact_mail_id": 9081,
+      "contact_id": 42,
+      "email": "john@example.com",
+      "name": "John Doe",
+      "clicks": 2,
+      "first_clicked_at": "2026-10-27T14:05:12+00:00"
+    }
+  ],
+  "links": {
+    "first": null,
+    "last": null,
+    "prev": null,
+    "next": "https://byomailer.example/api/v1/newsletters/12/links/contacts?link=name%3Ablack-friday&per_page=50&cursor=eyJpZCI6OTA4MSwiX3BvaW50c1RvTmV4dEl0ZW1zIjp0cnVlfQ"
+  },
+  "meta": {
+    "path": "https://byomailer.example/api/v1/newsletters/12/links/contacts",
+    "per_page": 50,
+    "next_cursor": "eyJpZCI6OTA4MSwiX3BvaW50c1RvTmV4dEl0ZW1zIjp0cnVlfQ",
+    "prev_cursor": null
+  }
+}
+```
+
+**Errors:** `422` when `link` is missing, or when `link` does not start with `name:` or `url:` ("The link must be a key from the link list."). `404` when the newsletter does not belong to your account.
 
 ## Sequences
 
@@ -1489,6 +1610,77 @@ Get delivery and engagement stats for a single sequence step. Contacts are count
   }
 }
 ```
+
+### GET `/api/v1/sequences/{sequenceId}/steps/{sequenceStepId}/links`
+
+List the links of a sequence step with their clicks. The response has the same shape as `GET /api/v1/newsletters/{newsletterId}/links`. For named links, link keys and bot clicks, see [Link clicks](#link-clicks).
+
+**Response – 200**
+
+```json
+{
+  "data": {
+    "delivered": 316,
+    "links": [
+      {
+        "key": "name:pricing",
+        "name": "pricing",
+        "url": "https://example.com/pricing",
+        "unique_contacts": 64,
+        "total_clicks": 81,
+        "click_rate": 20.25
+      }
+    ]
+  }
+}
+```
+
+**Errors:** `404` when the step does not belong to the sequence or to your account.
+
+### GET `/api/v1/sequences/{sequenceId}/steps/{sequenceStepId}/links/contacts`
+
+List the contacts who clicked one link of a sequence step, cursor-paginated. The query parameters and the response have the same shape as `GET /api/v1/newsletters/{newsletterId}/links/contacts`.
+
+Query Parameters
+
+| Parameter | Type   | Description |
+|-----------|--------|-------------|
+| link      | string | Required. A link key from the link list, for example `name:pricing`. |
+| per_page  | int    | Results per page (default 50, max 200). |
+| cursor    | string | Cursor for the next/previous page (see Pagination section). |
+
+**Example:** `GET /api/v1/sequences/7/steps/31/links/contacts?link=name:pricing`
+
+**Response – 200**
+
+```json
+{
+  "data": [
+    {
+      "contact_mail_id": 5520,
+      "contact_id": 42,
+      "email": "john@example.com",
+      "name": "John Doe",
+      "clicks": 1,
+      "first_clicked_at": "2026-10-27T09:12:40+00:00"
+    }
+  ],
+  "links": {
+    "first": null,
+    "last": null,
+    "prev": null,
+    "next": null
+  },
+  "meta": {
+    "path": "https://byomailer.example/api/v1/sequences/7/steps/31/links/contacts",
+    "per_page": 50,
+    "next_cursor": null,
+    "prev_cursor": null
+  }
+}
+```
+
+**Errors:** `422` when `link` is missing, or when `link` is not a link key. `404` when the step does not belong to the sequence or to your account.
 
 ## Projects
 
@@ -2258,3 +2450,296 @@ Response `201`:
 - `GET /api/v1/webhook-endpoints/{id}/deliveries` — cursor-paginated delivery log
 - `POST /api/v1/webhook-endpoints/{id}/test` — queue a test delivery (`202`, rate-limited)
 - `POST /api/v1/webhook-endpoints/{id}/secret` — rotate the secret (returned once)
+
+---
+
+## Visual Automations
+
+A visual automation is a workflow graph. It has 1 to 5 triggers, then actions, delays and yes or no conditions. The dashboard shows it on a canvas. A new automation is a draft. A draft enrolls no contact. A live automation cannot be changed: pause it with the status endpoint, change it, then switch it on again.
+
+The `workflow` object has two lists of steps, and two optional lists of rules:
+
+- `nodes`: each step has an `id`, a `type` (`trigger`, `action`, `condition` or `delay`), a `position` (`x`, `y` on the canvas) and `data`.
+  - A trigger has `trigger_type` and an optional `value` (the list, tag or sequence id). With no value, each record starts the automation. The `attribute_changed` trigger has an optional `attribute_key`. The `contact_subscribed`, `contact_resubscribed` and `api` triggers have no value. The `link_clicked` trigger has no value and needs `link_name`: the name of a link (`data-bm-link`), 1 to 100 characters with a letter or a digit. It starts when a contact clicks a link with that name. The match ignores case, spaces and punctuation, so "Black Friday" matches `black-friday`.
+  - An action has `action_type` and a `value` (the tag, list, sequence or automation id). `unsubscribe_contact`, `exit_automation`, `webhook` (`url`) and `set_attribute` (`attribute_key`, `attribute_value`) have no value.
+  - A `send_email` action has the id of its email in `value`. Write the email first with `PUT /api/v1/visual-automations/{visualAutomationId}/emails/{nodeId}`. A draft can have a `send_email` step with no value.
+  - A condition has `condition_type` and a `value` (the tag, list, topic, sequence or segment id). `opened_email` and `clicked_email` need `days`, and their sequence is optional. `attribute` needs `attribute_key`, `operator` and, for most operators, `attribute_value`. `random_split` needs `percent` and has no value.
+  - A delay has `duration` and `unit` (`minutes`, `hours` or `days`). The maximum is one year.
+- `edges`: each connection has an `id`, a `source` and a `target` node id. A connection from a condition has `sourceHandle` set to `yes` or `no`.
+- `goals`: optional, up to 10 rules. A contact that meets one goal leaves the automation as converted.
+- `exit_conditions`: optional, up to 10 rules. A contact that meets one exit condition leaves the automation.
+
+Each goal and exit condition has a `type` (`has_tag`, `in_list`, `subscribed_to_topic` or `in_sequence`) and a `value` (the tag, list, topic or sequence id). The engine checks the rules before each step and each minute, also while a contact waits in a delay or for a sequence. A contact that already meets a rule when it enters leaves before the first step. If a contact meets a goal and an exit condition, the goal wins. The re-entry setting then applies as after any other end.
+
+A workflow has 1 to 5 triggers and at most 200 nodes and 200 edges. Each trigger is an entry point with its own path. Each step has at most one step before it, and the graph has no loop. The save gets the same checks as the dashboard. Each record id must belong to your account.
+
+The re-entry setting decides if a contact can enter the automation again:
+
+- `reentry`: `never` (the default) lets a contact enter one time only. `after_exit` lets a contact enter again after the earlier run ends.
+- `reentry_wait_days`: only for `after_exit`. The minimum number of days since the earlier run ended, from 0 to 365. Null or 0 means at once. A save of `never` clears it.
+
+### GET `/api/v1/visual-automations`
+
+Return the visual automations of the client, newest first. Cursor-paginated (`per_page` default 25, max 100, `cursor` for the next or previous page). Filter with `?status=draft` or `?status=live`. `enrollments_count` is the number of contacts that entered the automation. `active_enrollments_count` is the number of contacts in it now.
+
+**Response – 200**
+
+```json
+{
+  "data": [
+    {
+      "id": 4,
+      "name": "Welcome flow",
+      "status": "live",
+      "workflow": {
+        "nodes": [
+          { "id": "trigger-1", "type": "trigger", "position": { "x": 0, "y": 0 }, "data": { "trigger_type": "contact_added_to_list", "value": 1 } },
+          { "id": "action-1", "type": "action", "position": { "x": 0, "y": 200 }, "data": { "action_type": "add_tag", "value": 3 } }
+        ],
+        "edges": [
+          { "id": "edge-1", "source": "trigger-1", "target": "action-1" }
+        ]
+      },
+      "reentry": "never",
+      "reentry_wait_days": null,
+      "enrollments_count": 120,
+      "active_enrollments_count": 8,
+      "created_at": "2026-12-01T10:00:00.000000Z",
+      "updated_at": "2026-12-02T09:30:00.000000Z",
+      "project_ids": [2]
+    }
+  ],
+  "meta": {
+    "path": "https://byomailer.example/api/v1/visual-automations",
+    "per_page": 25,
+    "next_cursor": null,
+    "prev_cursor": null
+  }
+}
+```
+
+### GET `/api/v1/visual-automations/{visualAutomationId}`
+
+Return one visual automation with its whole workflow graph. The response has the same fields as one item of the list.
+
+**Response – 404**
+
+```json
+{
+  "message": "No visual automation with ID 99 exists in this account."
+}
+```
+
+### POST `/api/v1/visual-automations`
+
+Create a draft visual automation. `reentry`, `reentry_wait_days` and `project_ids` are optional.
+
+**Body**
+
+```json
+{
+  "name": "Welcome flow",
+  "workflow": {
+    "nodes": [
+      { "id": "trigger-1", "type": "trigger", "position": { "x": 0, "y": 0 }, "data": { "trigger_type": "contact_added_to_list", "value": 1 } },
+      { "id": "delay-1", "type": "delay", "position": { "x": 0, "y": 200 }, "data": { "duration": 2, "unit": "days" } },
+      { "id": "condition-1", "type": "condition", "position": { "x": 0, "y": 400 }, "data": { "condition_type": "has_tag", "value": 3 } },
+      { "id": "action-1", "type": "action", "position": { "x": -200, "y": 600 }, "data": { "action_type": "add_sequence", "value": 7 } },
+      { "id": "action-2", "type": "action", "position": { "x": 200, "y": 600 }, "data": { "action_type": "add_tag", "value": 3 } }
+    ],
+    "edges": [
+      { "id": "edge-1", "source": "trigger-1", "target": "delay-1" },
+      { "id": "edge-2", "source": "delay-1", "target": "condition-1" },
+      { "id": "edge-3", "source": "condition-1", "target": "action-1", "sourceHandle": "yes" },
+      { "id": "edge-4", "source": "condition-1", "target": "action-2", "sourceHandle": "no" }
+    ],
+    "goals": [{ "type": "has_tag", "value": 5 }],
+    "exit_conditions": [{ "type": "in_list", "value": 9 }]
+  },
+  "reentry": "after_exit",
+  "reentry_wait_days": 30,
+  "project_ids": [2]
+}
+```
+
+**Response – 201**
+
+The new automation, with `"status": "draft"`.
+
+**Validation Error – 422**
+
+Each error key is the path of the field with the problem.
+
+```json
+{
+  "message": "Select the type of each action. (and 1 more error)",
+  "errors": {
+    "workflow.nodes.3.data.action_type": ["Select the type of each action."],
+    "workflow.nodes": ["One or more selected tags are deleted or do not belong to your account."]
+  }
+}
+```
+
+### PATCH `/api/v1/visual-automations/{visualAutomationId}`
+
+Change the fields that you send: `name`, `workflow`, `reentry`, `reentry_wait_days` or `project_ids`. A field that you do not send keeps its value. A sent `workflow` replaces the whole stored workflow, with its `goals` and `exit_conditions`. Only `project_ids` can change on a live automation.
+
+**Body**
+
+```json
+{
+  "name": "Welcome flow v2"
+}
+```
+
+**Response – 200**
+
+The updated automation.
+
+**Live automation – 422**
+
+```json
+{
+  "message": "This automation is live. Pause it before you change it.",
+  "errors": {
+    "workflow": ["This automation is live. Pause it before you change it."]
+  }
+}
+```
+
+### PATCH `/api/v1/visual-automations/{visualAutomationId}/status`
+
+Set `status` to `live` to switch the automation on, or to `draft` to pause it. Before the automation goes live, the stored workflow gets the same checks as in the dashboard: the save rules, a step after the trigger, and a live sequence in each `add_sequence` step. A live automation enrolls the contacts that match its trigger from now on. A paused automation enrolls no contact. The contacts in it wait at their step until it goes live again.
+
+**Body**
+
+```json
+{
+  "status": "live"
+}
+```
+
+**Response – 200**
+
+The automation with its new status.
+
+**Activation problem – 422**
+
+```json
+{
+  "message": "The selected sequence must be live before it can be used in an automation.",
+  "errors": {
+    "status": ["The selected sequence must be live before it can be used in an automation."]
+  }
+}
+```
+
+### DELETE `/api/v1/visual-automations/{visualAutomationId}`
+
+Delete the automation. The contacts in it stop at their current step.
+
+**Response – 204**
+
+No body.
+
+**Automation in use – 422**
+
+Another automation starts this automation with a `start_automation` step. Remove that step first.
+
+```json
+{
+  "message": "These items use the automation: visual automation \"Welcome flow\" (#5). Remove the automation from them, then delete the automation.",
+  "errors": {
+    "automation": ["These items use the automation: visual automation \"Welcome flow\" (#5). Remove the automation from them, then delete the automation."]
+  }
+}
+```
+
+### POST `/api/v1/visual-automations/{visualAutomationId}/trigger`
+
+Start a live automation for one contact through its first `api` trigger. Send `contact_id` or the full `email`, not both. The letter case of the email is not important. The contact starts at the steps after that trigger. The limit is 60 requests each minute for each user.
+
+**Body**
+
+```json
+{
+  "contact_id": 12
+}
+```
+
+**Response – 201**
+
+```json
+{
+  "data": {
+    "enrolled": true,
+    "enrollment_id": 31,
+    "contact_id": 12,
+    "visual_automation_id": 4
+  }
+}
+```
+
+**Response – 200**
+
+The contact is in the automation now, or the re-entry setting does not let it enter again. Nothing changed. `enrolled` is `false`, and `enrollment_id` is the newest enrollment of the contact.
+
+**Validation Error – 422**
+
+The automation is not live or has no `api` trigger (`visual_automation`). No contact of your account has this id or email, or the contact is unsubscribed (`contact_id` or `email`).
+
+### GET `/api/v1/visual-automations/{visualAutomationId}/emails`
+
+Return the email of each `send_email` step, with its content, its sender and its numbers. Each number counts distinct contacts. A contact that entered the automation again counts one time. `failed` counts the contacts that did not get the email, for example a suppressed address.
+
+**Response – 200**
+
+```json
+{
+  "data": [
+    {
+      "id": 7,
+      "node_id": "action-2",
+      "subject": "Welcome, {{ name }}",
+      "preview_text": null,
+      "html_content": "<p>Hello</p><p><a href=\"{{ unsubscribe_url }}\">Unsubscribe</a></p>",
+      "template_slot_content": null,
+      "email_identity_id": 3,
+      "email_template_id": null,
+      "sender": { "email": "hello@example.com", "name": "Example", "verified": true },
+      "stats": { "sent": 120, "delivered": 118, "opened": 64, "clicked": 21, "bounced": 2, "unsubscribed": 1, "failed": 3 }
+    }
+  ]
+}
+```
+
+### PUT `/api/v1/visual-automations/{visualAutomationId}/emails/{nodeId}`
+
+Create or change the email of the `send_email` step `nodeId`. The step does not have to be in the saved workflow yet. A field that you do not send keeps its value. Send `html_content` or `markdown_content`, not both. Then put the returned `id` in the `value` of the step and save the workflow with `PATCH /api/v1/visual-automations/{visualAutomationId}`.
+
+Before the automation goes live, the email needs a subject, content and a verified sender. Put `{{ unsubscribe_url }}` in the content.
+
+**Body**
+
+```json
+{
+  "subject": "Welcome, {{ name }}",
+  "markdown_content": "Hello\n\n[Unsubscribe]({{ unsubscribe_url }})",
+  "email_identity_id": 3
+}
+```
+
+**Response – 201 or 200**
+
+201 for a new email, 200 for a changed email. The body has the same fields as one item of the list.
+
+**Live automation – 422**
+
+```json
+{
+  "message": "This automation is live. Pause it before you change it.",
+  "errors": {
+    "email": ["This automation is live. Pause it before you change it."]
+  }
+}
+```

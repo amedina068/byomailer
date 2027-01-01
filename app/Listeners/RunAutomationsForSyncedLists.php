@@ -9,6 +9,8 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 
 class RunAutomationsForSyncedLists implements ShouldQueue
 {
+    public int $timeout = 60;
+
     public function __construct(private AutomationRunner $automationRunner) {}
 
     public function viaQueue(): string

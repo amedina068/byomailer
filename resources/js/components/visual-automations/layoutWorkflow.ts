@@ -6,6 +6,7 @@
  * 2. Calculating subtree widths bottom-up
  * 3. Assigning positions top-down
  */
+import { branchLabel } from './conditionRules';
 
 export interface WorkflowNode {
     id: string;
@@ -32,17 +33,19 @@ interface TreeNode {
 }
 
 const NODE_WIDTH = 280;
-const NODE_HEIGHT = 200;
+// The tallest card (a target with an empty state, a warning or errors) is
+// about 240px. A smaller value lets a card cover the insert button.
+const NODE_HEIGHT = 240;
 const GAP_X = 60;
 const GAP_Y = 80;
+/** The height of the round button of InsertStepNode.vue. */
+const INSERT_BUTTON_SIZE = 28;
 
 /**
- * Build a tree structure from the flat graph, starting at the trigger node.
+ * Build one tree for each trigger node, in the order of the nodes. Each
+ * trigger is an entry point with its own path.
  */
-function buildTree(
-    nodes: WorkflowNode[],
-    edges: WorkflowEdge[],
-): TreeNode | null {
+function buildForest(nodes: WorkflowNode[], edges: WorkflowEdge[]): TreeNode[] {
     const nodeMap = new Map<string, WorkflowNode>();
     for (const node of nodes) {
         nodeMap.set(node.id, node);
@@ -56,11 +59,7 @@ function buildTree(
         outgoing.get(edge.source)!.push(edge);
     }
 
-    const triggerNode = nodes.find((n) => n.type === 'trigger');
-    if (!triggerNode) {
-        return null;
-    }
-
+    const triggers = nodes.filter((n) => n.type === 'trigger');
     const visited = new Set<string>();
 
     function buildSubtree(nodeId: string): TreeNode | null {
@@ -78,12 +77,8 @@ function buildTree(
         const children: TreeNode[] = [];
 
         if (node.type === 'condition') {
-            const yesEdge = nodeEdges.find(
-                (e) => e.sourceHandle === 'yes',
-            );
-            const noEdge = nodeEdges.find(
-                (e) => e.sourceHandle === 'no',
-            );
+            const yesEdge = nodeEdges.find((e) => e.sourceHandle === 'yes');
+            const noEdge = nodeEdges.find((e) => e.sourceHandle === 'no');
 
             if (yesEdge) {
                 const child = buildSubtree(yesEdge.target);
@@ -115,7 +110,9 @@ function buildTree(
         };
     }
 
-    return buildSubtree(triggerNode.id);
+    return triggers
+        .map((trigger) => buildSubtree(trigger.id))
+        .filter((tree): tree is TreeNode => tree !== null);
 }
 
 /**
@@ -186,12 +183,7 @@ function assignPositions(
             const halfWidth = tree.subtreeWidth / 2;
             const childCenter =
                 centerX - halfWidth + tree.children[0].subtreeWidth / 2;
-            assignPositions(
-                tree.children[0],
-                childCenter,
-                childY,
-                positions,
-            );
+            assignPositions(tree.children[0], childCenter, childY, positions);
         } else {
             assignPositions(tree.children[0], centerX, childY, positions);
         }
@@ -214,21 +206,31 @@ function assignPositions(
 }
 
 /**
- * Main layout function. Takes workflow nodes and edges, returns positioned nodes.
+ * Main layout function. Takes workflow nodes and edges, returns positioned
+ * nodes. The tree of each trigger gets its own column, side by side, and
+ * the columns together are centered on x = 0.
  */
 export function layoutWorkflow(
     nodes: WorkflowNode[],
     edges: WorkflowEdge[],
 ): WorkflowNode[] {
-    const tree = buildTree(nodes, edges);
-    if (!tree) {
+    const forest = buildForest(nodes, edges);
+    if (!forest.length) {
         return nodes;
     }
 
-    calculateWidths(tree);
+    forest.forEach(calculateWidths);
 
+    const totalWidth =
+        forest.reduce((sum, tree) => sum + tree.subtreeWidth, 0) +
+        GAP_X * (forest.length - 1);
     const positions = new Map<string, { x: number; y: number }>();
-    assignPositions(tree, 0, 0, positions);
+    let left = -totalWidth / 2;
+
+    for (const tree of forest) {
+        assignPositions(tree, left + tree.subtreeWidth / 2, 0, positions);
+        left += tree.subtreeWidth + GAP_X;
+    }
 
     return nodes.map((node) => {
         const pos = positions.get(node.id);
@@ -262,10 +264,7 @@ export function calculatePlaceholders(
 ): PlaceholderEndpoint[] {
     const endpoints: PlaceholderEndpoint[] = [];
 
-    const hasConnection = (
-        nodeId: string,
-        handle: string | null,
-    ): boolean =>
+    const hasConnection = (nodeId: string, handle: string | null): boolean =>
         edges.some(
             (edge) =>
                 edge.source === nodeId &&
@@ -308,9 +307,7 @@ export function calculatePlaceholders(
                 sourceHandle: handle,
                 label:
                     node.type === 'condition'
-                        ? handle === 'yes'
-                            ? 'Yes'
-                            : 'No'
+                        ? branchLabel(node.data, handle)
                         : null,
                 position: {
                     x: placeholderX,
@@ -333,16 +330,9 @@ export function calculatePlaceholders(
             continue;
         }
 
-        // Don't show insert buttons on the trigger→first-node edge if trigger has only one child
-        // Actually, show insert on all edges for maximum flexibility
-
-        const midX =
-            (sourceNode.position.x + targetNode.position.x) / 2 +
-            NODE_WIDTH / 2;
-        const midY =
-            (sourceNode.position.y + targetNode.position.y) / 2 +
-            NODE_HEIGHT / 2;
-
+        // Each node has one incoming edge, so a button in the gap right
+        // above the target never overlaps the button of another edge. The
+        // midpoint of a long diagonal edge can sit on another edge.
         endpoints.push({
             id: `insert-${edge.id}`,
             sourceId: edge.source,
@@ -350,8 +340,8 @@ export function calculatePlaceholders(
             label: null,
             insertOnEdgeId: edge.id,
             position: {
-                x: midX - NODE_WIDTH / 2,
-                y: midY - 20,
+                x: targetNode.position.x,
+                y: targetNode.position.y - GAP_Y / 2 - INSERT_BUTTON_SIZE / 2,
             },
         });
     }
@@ -359,4 +349,4 @@ export function calculatePlaceholders(
     return endpoints;
 }
 
-export { NODE_WIDTH, NODE_HEIGHT, GAP_X, GAP_Y };
+export { GAP_X, GAP_Y, NODE_HEIGHT, NODE_WIDTH };

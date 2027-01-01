@@ -13,7 +13,7 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('Look up one contact in the authenticated account by exact email. Returns the contact even when they are unsubscribed, or contact null when this account has no such email. The result includes the tags, lists, and sequences of the contact. To list or filter many contacts, use list-contacts.')]
+#[Description('Look up one contact in the authenticated account by its full email, in any letter case. Returns the contact even when they are unsubscribed, or contact null when this account has no such email. The result includes the tags, lists, and sequences of the contact. To list or filter many contacts, use list-contacts.')]
 class FindContactTool extends Tool
 {
     protected string $name = 'find-contact';
@@ -24,10 +24,10 @@ class FindContactTool extends Tool
             'email' => ['required', 'email', 'max:255'],
         ]);
 
-        $contact = Contact::query()
-            ->select(['id', 'email', 'name', 'unsubscribed_at'])
-            ->where('email', $validated['email'])
-            ->first();
+        $contact = Contact::firstWithEmail(
+            Contact::query()->select(['id', 'email', 'name', 'unsubscribed_at']),
+            $validated['email'],
+        );
 
         return Response::structured([
             'contact' => $contact ? $membership->describe($contact) : null,
@@ -41,7 +41,7 @@ class FindContactTool extends Tool
     {
         return [
             'email' => $schema->string()
-                ->description('Exact email address to look up in this account.')
+                ->description('Full email address to look up in this account. The letter case is not important.')
                 ->required(),
         ];
     }

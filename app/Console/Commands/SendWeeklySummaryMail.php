@@ -76,10 +76,16 @@ class SendWeeklySummaryMail extends Command
         return self::SUCCESS;
     }
 
+    /**
+     * A pending invitation has the role that the person gets after the
+     * invitation, so only `invite_expires_at` shows that it is pending.
+     */
     protected function scopeActiveUsers(Builder|Relation $query): Builder|Relation
     {
         return $query
             ->whereNull('archived_at')
+            ->whereNull('deactivated_at')
+            ->whereNull('invite_expires_at')
             ->where('role', '!=', UserRole::Invited->value);
     }
 

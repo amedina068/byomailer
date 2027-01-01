@@ -2,7 +2,7 @@
 #
 # Horizon processes all the queues of the app: default, newsletter,
 # sequences, automations, ses-events, tracking-domains and webhooks.
-# config/horizon.php sets the workers of each queue.
+# config/horizon.php sets the supervisors and the number of workers.
 #
 # Install:
 #   sudo cp byomailer-horizon.service /etc/systemd/system/

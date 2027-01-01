@@ -1,9 +1,16 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent } from 'vue';
 
 const { visit } = vi.hoisted(() => ({ visit: vi.fn() }));
 
-vi.mock('@inertiajs/vue3', () => ({ router: { visit } }));
+vi.mock('@inertiajs/vue3', () => ({
+    Link: defineComponent({
+        props: ['href'],
+        template: '<a :href="href"><slot /></a>',
+    }),
+    router: { visit },
+}));
 
 import SegmentRow from '../SegmentRow.vue';
 
@@ -26,12 +33,10 @@ afterEach(() => {
 });
 
 describe('SegmentRow keyboard', () => {
-    it('opens the segment when Enter is pressed on the row', async () => {
+    it('has a link to the segment for the keyboard', () => {
         const wrapper = mountRow();
 
-        await wrapper.trigger('keydown', { key: 'Enter' });
-
-        expect(visit).toHaveBeenCalledWith('/segments/7');
+        expect(wrapper.get('a').attributes('href')).toBe('/segments/7');
     });
 
     it('does not open the segment when Enter or Space is pressed on Archive', async () => {
@@ -47,7 +52,7 @@ describe('SegmentRow keyboard', () => {
     it('shows a visible focus ring on the row', () => {
         const classes = mountRow().classes();
 
-        expect(classes).toContain('focus-visible:outline-2');
+        expect(classes).toContain('has-[a:focus-visible]:outline-2');
         expect(classes).not.toContain('focus-visible:outline-none');
     });
 });

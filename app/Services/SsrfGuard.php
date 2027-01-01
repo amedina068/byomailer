@@ -7,6 +7,22 @@ use Closure;
 
 class SsrfGuard
 {
+    /**
+     * Special ranges that the filter flags of PHP do not cover.
+     *
+     * @var array<string, int>
+     */
+    private const BLOCKED_RANGES = [
+        '100.64.0.0' => 10,    // Carrier-grade NAT
+        '192.0.0.0' => 24,     // IETF protocol assignments
+        '192.0.2.0' => 24,     // Documentation
+        '192.88.99.0' => 24,   // 6to4 relay
+        '198.18.0.0' => 15,    // Benchmark of network devices
+        '198.51.100.0' => 24,  // Documentation
+        '203.0.113.0' => 24,   // Documentation
+        '224.0.0.0' => 4,      // Multicast
+    ];
+
     private ?Closure $dnsResolver = null;
 
     /**
@@ -126,9 +142,10 @@ class SsrfGuard
             return true;
         }
 
-        // Carrier-grade NAT 100.64.0.0/10 is not covered by the reserved-range flag.
-        if ($this->inCidr($ip, '100.64.0.0', 10)) {
-            return true;
+        foreach (self::BLOCKED_RANGES as $subnet => $bits) {
+            if ($this->inCidr($ip, $subnet, $bits)) {
+                return true;
+            }
         }
 
         return false;

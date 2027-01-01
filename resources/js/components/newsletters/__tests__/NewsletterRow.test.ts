@@ -4,16 +4,33 @@ import { defineComponent } from 'vue';
 
 const { visit } = vi.hoisted(() => ({ visit: vi.fn() }));
 
-vi.mock('@inertiajs/vue3', () => ({ router: { visit } }));
+vi.mock('@inertiajs/vue3', () => ({
+    Link: defineComponent({
+        props: ['href'],
+        template: '<a :href="href"><slot /></a>',
+    }),
+    router: { visit },
+}));
 vi.mock('@/components/projects/ProjectQuickAssign.vue', () => ({
     default: defineComponent({
         template: '<button type="button" data-test="assign">Assign</button>',
     }),
 }));
 
-import NewsletterRow from '../NewsletterRow.vue';
+import NewsletterRow, { type NewsletterMetrics } from '../NewsletterRow.vue';
 
-const mountRow = (status = 'draft') =>
+const noMetrics = {
+    total: 0,
+    sent: 0,
+    open_rate: null,
+    click_rate: null,
+    unsubscribe_rate: null,
+};
+
+const mountRow = (
+    status = 'draft',
+    metrics: NewsletterMetrics | undefined = noMetrics,
+) =>
     mount(NewsletterRow, {
         attachTo: document.body,
         props: {
@@ -30,19 +47,7 @@ const mountRow = (status = 'draft') =>
                 title: 'April update',
                 subject: 'April update',
                 status,
-                metrics: {
-                    total: 0,
-                    sent: 0,
-                    pending: 0,
-                    opened: 0,
-                    clicked: 0,
-                    bounced: 0,
-                    unsubscribed: 0,
-                    complained: 0,
-                    open_rate: null,
-                    click_rate: null,
-                    unsubscribe_rate: null,
-                },
+                metrics,
             },
         },
     });
@@ -52,12 +57,10 @@ describe('Newsletter row', () => {
         visit.mockReset();
     });
 
-    it('opens the newsletter when the user presses Enter on the row', async () => {
+    it('has a link to the newsletter for the keyboard', () => {
         const wrapper = mountRow();
 
-        await wrapper.find('tr').trigger('keydown', { key: 'Enter' });
-
-        expect(visit).toHaveBeenCalledWith('/newsletters/7');
+        expect(wrapper.get('a').attributes('href')).toBe('/newsletters/7');
     });
 
     it('does not open the newsletter when Enter is pressed on a nested control', async () => {
@@ -76,10 +79,34 @@ describe('Newsletter row', () => {
     it('shows a visible focus style on the row', () => {
         const row = mountRow().find('tr');
 
-        expect(row.classes()).toContain('focus-visible:outline-2');
+        expect(row.classes()).toContain('has-[a:focus-visible]:outline-2');
     });
 
     it('shows the status label that the server sends', () => {
         expect(mountRow('ab_testing').text()).toContain('A/B testing');
+    });
+
+    it('shows the metrics in the order of the table header', () => {
+        const wrapper = mountRow('draft', {
+            total: 1200,
+            sent: 1100,
+            open_rate: 41.5,
+            click_rate: 7.2,
+            unsubscribe_rate: null,
+        });
+
+        expect(
+            wrapper
+                .findAll('td')
+                .slice(2, 7)
+                .map((cell) => cell.text()),
+        ).toEqual([
+            (1200).toLocaleString(),
+            (1100).toLocaleString(),
+            '41.5%',
+            '7.2%',
+            '—',
+        ]);
+        expect(wrapper.find('.animate-pulse').exists()).toBe(false);
     });
 });

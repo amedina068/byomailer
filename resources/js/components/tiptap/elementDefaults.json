@@ -1,0 +1,73 @@
+{
+    "properties": {
+        "fontFamily": "font-family",
+        "fontSize": "font-size",
+        "color": "color",
+        "fontWeight": "font-weight",
+        "marginTop": "margin-top",
+        "marginBottom": "margin-bottom",
+        "textDecoration": "text-decoration"
+    },
+    "elements": {
+        "p": {
+            "fontFamily": "Arial, Helvetica, sans-serif",
+            "fontSize": "16px",
+            "color": "#1f2937",
+            "fontWeight": "400",
+            "marginTop": "0",
+            "marginBottom": "16px"
+        },
+        "h1": {
+            "fontFamily": "Georgia, \"Times New Roman\", serif",
+            "fontSize": "32px",
+            "color": "#111827",
+            "fontWeight": "700",
+            "marginTop": "24px",
+            "marginBottom": "12px"
+        },
+        "h2": {
+            "fontFamily": "Georgia, \"Times New Roman\", serif",
+            "fontSize": "24px",
+            "color": "#111827",
+            "fontWeight": "700",
+            "marginTop": "20px",
+            "marginBottom": "10px"
+        },
+        "h3": {
+            "fontFamily": "Georgia, \"Times New Roman\", serif",
+            "fontSize": "20px",
+            "color": "#111827",
+            "fontWeight": "600",
+            "marginTop": "16px",
+            "marginBottom": "8px"
+        },
+        "ul": {
+            "fontFamily": "Arial, Helvetica, sans-serif",
+            "fontSize": "16px",
+            "color": "#1f2937",
+            "fontWeight": "400",
+            "marginTop": "0",
+            "marginBottom": "16px"
+        },
+        "ol": {
+            "fontFamily": "Arial, Helvetica, sans-serif",
+            "fontSize": "16px",
+            "color": "#1f2937",
+            "fontWeight": "400",
+            "marginTop": "0",
+            "marginBottom": "16px"
+        },
+        "blockquote": {
+            "fontFamily": "Georgia, \"Times New Roman\", serif",
+            "fontSize": "16px",
+            "color": "#4b5563",
+            "fontWeight": "400",
+            "marginTop": "16px",
+            "marginBottom": "16px"
+        },
+        "a": {
+            "color": "#2563eb",
+            "textDecoration": "underline"
+        }
+    }
+}

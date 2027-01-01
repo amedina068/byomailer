@@ -16,7 +16,7 @@ class TagController extends Controller
     public function index(Request $request): Response
     {
         $tags = Tag::query()
-            ->withCount('contacts')
+            ->withPivotContactsCount()
             ->latest('id')
             ->get();
 

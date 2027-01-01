@@ -1,4 +1,4 @@
-openapi: 3.1.0
+openapi: 3.1.2
 info:
   title: BYOMailer
   version: 1.0.0
@@ -53,6 +53,9 @@ tags:
   -
     name: Webhooks
     description: 'A webhook endpoint receives a signed `POST` request when an event occurs. Only an admin can manage webhook endpoints. Each delivery has the headers `X-Byomailer-Event`, `X-Byomailer-Delivery`, `X-Byomailer-Timestamp` and `X-Byomailer-Signature`. The signature is `sha256=` and the HMAC-SHA256 hex digest of the timestamp, a dot and the raw body, with the endpoint secret as the key.'
+  -
+    name: 'Visual automations'
+    description: 'A visual automation is a workflow of triggers, actions, delays and conditions. A trigger starts the workflow for a contact. A workflow can have 1 to 5 triggers.'
 security:
   -
     http: []
@@ -92,6 +95,12 @@ paths:
             type: array
             items:
               type: integer
+        -
+          name: email
+          in: query
+          description: 'Return only the contact with this full email, in any letter case. To find one contact, use this filter. It is much faster than `search`.'
+          schema:
+            type: string
         -
           name: search
           in: query
@@ -185,10 +194,6 @@ paths:
                   - data
                   - links
                   - meta
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -206,6 +211,10 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/contacts/{contactId}':
     get:
       operationId: v1.contacts.show
@@ -232,12 +241,6 @@ paths:
                     $ref: '#/components/schemas/ContactResource'
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
         429:
           description: 'Too many requests'
           content:
@@ -255,6 +258,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
     put:
       operationId: v1.contacts.update
       description: |-
@@ -290,14 +299,6 @@ paths:
                     $ref: '#/components/schemas/ContactResource'
                 required:
                   - data
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -315,6 +316,14 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
     patch:
       operationId: v1.contacts.patch
       description: |-
@@ -350,14 +359,6 @@ paths:
                     $ref: '#/components/schemas/ContactResource'
                 required:
                   - data
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -375,13 +376,23 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/lists/{listId}/contacts':
     post:
       operationId: v1.lists.contacts.store
       description: |-
         Adds the contact with this email to the list. If the email is new, the
         contact is created and the response is 201. If the contact exists, it is
-        updated and the response is 200. When the list has opt-in and the contact is
+        updated and the response is 200. The letter case of the email is not
+        important: `Ada@example.com` and `ada@example.com` are one contact, and the
+        contact keeps the first text of its email. When the list has opt-in and the contact is
         new on the list, the contact gets a confirmation email. A newsletter or a
         sequence reaches the contact through this list only after it confirms. Tags
         in `tags` are created when they do not exist. A new contact with a
@@ -415,6 +426,23 @@ paths:
                     $ref: '#/components/schemas/ContactResource'
                 required:
                   - data
+        429:
+          description: 'Too many requests'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: 'Error overview.'
+                required:
+                  - message
+          headers:
+            Retry-After:
+              description: 'The number of seconds to wait before you send the request again.'
+              schema:
+                type: integer
         404:
           $ref: '#/components/responses/ModelNotFoundException'
         401:
@@ -434,23 +462,6 @@ paths:
                   - data
         403:
           $ref: '#/components/responses/AuthorizationException'
-        429:
-          description: 'Too many requests'
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  message:
-                    type: string
-                    description: 'Error overview.'
-                required:
-                  - message
-          headers:
-            Retry-After:
-              description: 'The number of seconds to wait before you send the request again.'
-              schema:
-                type: integer
   '/contacts/{contactId}/unsubscribe':
     post:
       operationId: v1.contacts.unsubscribe
@@ -479,12 +490,6 @@ paths:
                     $ref: '#/components/schemas/ContactResource'
                 required:
                   - data
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -502,6 +507,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/contacts/{contactId}/subscribe':
     post:
       operationId: v1.contacts.subscribe
@@ -543,6 +554,23 @@ paths:
                     $ref: '#/components/schemas/ContactResource'
                 required:
                   - data
+        429:
+          description: 'Too many requests'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: 'Error overview.'
+                required:
+                  - message
+          headers:
+            Retry-After:
+              description: 'The number of seconds to wait before you send the request again.'
+              schema:
+                type: integer
         422:
           description: 'The contact unsubscribed through an email link, or the address is on a suppression list that cannot be removed (`contact`). The address has a bounce suppression and `remove_suppression` is not true (`remove_suppression`).'
           content:
@@ -572,23 +600,6 @@ paths:
           $ref: '#/components/responses/AuthenticationException'
         403:
           $ref: '#/components/responses/AuthorizationException'
-        429:
-          description: 'Too many requests'
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  message:
-                    type: string
-                    description: 'Error overview.'
-                required:
-                  - message
-          headers:
-            Retry-After:
-              description: 'The number of seconds to wait before you send the request again.'
-              schema:
-                type: integer
   '/lists/{listId}/contacts/{contactId}':
     delete:
       operationId: v1.lists.contacts.destroy
@@ -623,12 +634,6 @@ paths:
                     $ref: '#/components/schemas/ContactResource'
                 required:
                   - data
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -646,6 +651,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   /lists:
     get:
       operationId: v1.lists.index
@@ -733,12 +744,6 @@ paths:
                   - data
                   - links
                   - meta
-        422:
-          $ref: '#/components/responses/ValidationException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -756,6 +761,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        422:
+          $ref: '#/components/responses/ValidationException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
     post:
       operationId: v1.lists.store
       description: 'Creates a list with the given name. A list name is unique in your account.'
@@ -780,12 +791,6 @@ paths:
                     $ref: '#/components/schemas/MailListResource'
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -803,6 +808,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/lists/{listId}':
     patch:
       operationId: v1.lists.update
@@ -835,14 +846,6 @@ paths:
                     $ref: '#/components/schemas/MailListResource'
                 required:
                   - data
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -860,6 +863,14 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
     delete:
       operationId: v1.lists.destroy
       description: |-
@@ -879,14 +890,6 @@ paths:
       responses:
         204:
           description: 'No content'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -904,6 +907,14 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/lists/{listId}/topics':
     get:
       operationId: v1.lists.topics.index
@@ -932,12 +943,6 @@ paths:
                       $ref: '#/components/schemas/TopicResource'
                 required:
                   - data
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -955,6 +960,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
     post:
       operationId: v1.lists.topics.store
       description: |-
@@ -988,14 +999,6 @@ paths:
                     $ref: '#/components/schemas/TopicResource'
                 required:
                   - data
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -1013,6 +1016,14 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/lists/{listId}/topics/{topicId}':
     patch:
       operationId: v1.lists.topics.update
@@ -1051,14 +1062,6 @@ paths:
                     $ref: '#/components/schemas/TopicResource'
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
         429:
           description: 'Too many requests'
           content:
@@ -1076,6 +1079,14 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
     delete:
       operationId: v1.lists.topics.destroy
       description: |-
@@ -1100,14 +1111,6 @@ paths:
       responses:
         204:
           description: 'No content'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
         429:
           description: 'Too many requests'
           content:
@@ -1125,6 +1128,14 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        422:
+          $ref: '#/components/responses/ValidationException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
   /tags:
     get:
       operationId: v1.tags.index
@@ -1148,10 +1159,6 @@ paths:
                       $ref: '#/components/schemas/TagResource'
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -1169,6 +1176,10 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
     post:
       operationId: v1.tags.store
       description: 'Creates a tag. A tag name is unique in your account.'
@@ -1193,12 +1204,6 @@ paths:
                     $ref: '#/components/schemas/TagResource'
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -1216,6 +1221,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/tags/{tag}':
     patch:
       operationId: v1.tags.update
@@ -1252,14 +1263,6 @@ paths:
                     $ref: '#/components/schemas/TagResource'
                 required:
                   - data
-        422:
-          $ref: '#/components/responses/ValidationException'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -1277,12 +1280,22 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        422:
+          $ref: '#/components/responses/ValidationException'
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
     delete:
       operationId: v1.tags.destroy
       description: |-
         Deletes the tag and removes it from each contact. The removal runs the
         live tag automations of your client. When a saved filter uses the tag,
-        the response is 422, as for a rename.
+        the response is 422, as for a rename. When the trigger, a condition or
+        an action of an automation or a visual automation uses the tag, the
+        response is 422 too.
       summary: 'Delete a tag'
       tags:
         - Tags
@@ -1297,14 +1310,6 @@ paths:
       responses:
         204:
           description: 'No content'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -1322,6 +1327,14 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        422:
+          $ref: '#/components/responses/ValidationException'
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   /newsletters:
     get:
       operationId: v1.newsletters.index
@@ -1431,12 +1444,6 @@ paths:
                   - data
                   - links
                   - meta
-        422:
-          $ref: '#/components/responses/ValidationException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -1454,15 +1461,26 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        422:
+          $ref: '#/components/responses/ValidationException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
     post:
       operationId: v1.newsletters.store
       description: |-
         Creates a draft newsletter. To schedule it, send `status: live` with
-        `scheduled_at`, `subject`, `html_content` and a verified
-        `email_identity_id`. A `scheduled_at` in the past or now queues the send at
-        once. The send checks the content, the sender and the sending permissions
-        of your AWS account first. `meta.warnings` lists the compliance warnings of
-        a scheduled or queued newsletter. They never block the send.
+        `scheduled_at`, `subject`, `html_content` or `markdown_content`, and a
+        verified `email_identity_id`. A `scheduled_at` in the past or now queues
+        the send at once. The send checks the content, the sender and the sending
+        permissions of your AWS account first. `meta.warnings` lists the
+        compliance warnings of a scheduled or queued newsletter. They never block
+        the send.
+
+        Send the body as `html_content` or as `markdown_content`, not both. The
+        server converts Markdown to HTML with the styles of the dashboard editor
+        and stores the HTML. `markdown_content_b` does the same for variant B.
       summary: 'Create a newsletter'
       tags:
         - Newsletters
@@ -1492,12 +1510,6 @@ paths:
                 required:
                   - data
                   - meta
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -1515,6 +1527,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   /newsletters/contacts/preview:
     post:
       operationId: v1.newsletters.contacts.preview
@@ -1543,12 +1561,6 @@ paths:
                     minimum: 0
                 required:
                   - count
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -1566,6 +1578,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/newsletters/{newsletterId}':
     get:
       operationId: v1.newsletters.show
@@ -1594,12 +1612,6 @@ paths:
                     $ref: '#/components/schemas/NewsletterResource'
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
         429:
           description: 'Too many requests'
           content:
@@ -1617,6 +1629,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
     patch:
       operationId: v1.newsletters.update
       description: |-
@@ -1683,20 +1701,11 @@ paths:
                               type: string
                             minItems: 0
                             maxItems: 0
-                            additionalItems: false
                         required:
                           - warnings
                     required:
                       - data
                       - meta
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -1714,6 +1723,14 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
     delete:
       operationId: v1.newsletters.destroy
       description: |-
@@ -1733,6 +1750,23 @@ paths:
       responses:
         204:
           description: 'No content'
+        429:
+          description: 'Too many requests'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: 'Error overview.'
+                required:
+                  - message
+          headers:
+            Retry-After:
+              description: 'The number of seconds to wait before you send the request again.'
+              schema:
+                type: integer
         404:
           $ref: '#/components/responses/ModelNotFoundException'
         422:
@@ -1760,6 +1794,74 @@ paths:
           $ref: '#/components/responses/AuthenticationException'
         403:
           $ref: '#/components/responses/AuthorizationException'
+  '/newsletters/{newsletterId}/links':
+    get:
+      operationId: v1.newsletters.links.index
+      description: |-
+        A named link (`data-bm-link` attribute) groups by its name. Any other link
+        groups by its URL without the `utm_*` parameters and the fragment. Use the
+        `key` of a link to list its contacts. The click rate is unique contacts
+        divided by delivered mails, times 100. Clicks can include link scanners,
+        for example Microsoft Safe Links.
+      summary: 'List the links of a newsletter with their clicks'
+      tags:
+        - Newsletters
+      parameters:
+        -
+          name: newsletterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        200:
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      delivered:
+                        type: integer
+                        minimum: 0
+                      links:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                            name:
+                              type:
+                                - string
+                                - 'null'
+                            url:
+                              type:
+                                - string
+                                - 'null'
+                            unique_contacts:
+                              type: integer
+                            total_clicks:
+                              type: integer
+                            click_rate:
+                              type:
+                                - number
+                                - 'null'
+                          required:
+                            - key
+                            - name
+                            - url
+                            - unique_contacts
+                            - total_clicks
+                            - click_rate
+                    required:
+                      - delivered
+                      - links
+                required:
+                  - data
         429:
           description: 'Too many requests'
           content:
@@ -1777,6 +1879,138 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+  '/newsletters/{newsletterId}/links/contacts':
+    get:
+      operationId: v1.newsletters.links.contacts.index
+      description: |-
+        Send the `key` of a link from the link list in the `link` parameter. Each
+        contact shows its number of clicks on that link and the time of the first
+        click. The list uses cursor pagination.
+      summary: 'List the contacts who clicked one link of a newsletter'
+      tags:
+        - Newsletters
+      parameters:
+        -
+          name: newsletterId
+          in: path
+          required: true
+          schema:
+            type: integer
+        -
+          name: link
+          in: query
+          required: true
+          description: 'A link key from the link list, for example `name:black-friday` or `url:https://example.com/sale`.'
+          schema:
+            type: string
+            maxLength: 2048.0
+        -
+          name: per_page
+          in: query
+          schema:
+            type:
+              - integer
+              - 'null'
+            minimum: 1.0
+            maximum: 200.0
+      responses:
+        200:
+          description: 'Paginated set of `LinkClickContactResource`'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LinkClickContactResource'
+                  links:
+                    type: object
+                    properties:
+                      first:
+                        type:
+                          - string
+                          - 'null'
+                      last:
+                        type:
+                          - string
+                          - 'null'
+                      prev:
+                        type:
+                          - string
+                          - 'null'
+                      next:
+                        type:
+                          - string
+                          - 'null'
+                    required:
+                      - first
+                      - last
+                      - prev
+                      - next
+                  meta:
+                    type: object
+                    properties:
+                      path:
+                        type:
+                          - string
+                          - 'null'
+                        description: 'Base path for paginator generated URLs.'
+                      per_page:
+                        type: integer
+                        description: 'Number of items shown per page.'
+                        minimum: 0
+                      next_cursor:
+                        type:
+                          - string
+                          - 'null'
+                        description: 'The "cursor" that points to the next set of items.'
+                      prev_cursor:
+                        type:
+                          - string
+                          - 'null'
+                        description: 'The "cursor" that points to the previous set of items.'
+                    required:
+                      - path
+                      - per_page
+                      - next_cursor
+                      - prev_cursor
+                required:
+                  - data
+                  - links
+                  - meta
+        429:
+          description: 'Too many requests'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: 'Error overview.'
+                required:
+                  - message
+          headers:
+            Retry-After:
+              description: 'The number of seconds to wait before you send the request again.'
+              schema:
+                type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/newsletters/{newsletterId}/test-mail':
     post:
       operationId: v1.newsletters.test-mail
@@ -1809,6 +2043,23 @@ paths:
                 required:
                   - message
                   - sent_to
+        429:
+          description: 'Too many requests'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: 'Error overview.'
+                required:
+                  - message
+          headers:
+            Retry-After:
+              description: 'The number of seconds to wait before you send the request again.'
+              schema:
+                type: integer
         404:
           $ref: '#/components/responses/ModelNotFoundException'
         401:
@@ -1838,23 +2089,6 @@ paths:
                   - errors
         403:
           $ref: '#/components/responses/AuthorizationException'
-        429:
-          description: 'Too many requests'
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  message:
-                    type: string
-                    description: 'Error overview.'
-                required:
-                  - message
-          headers:
-            Retry-After:
-              description: 'The number of seconds to wait before you send the request again.'
-              schema:
-                type: integer
   '/newsletters/{newsletterId}/ab-winner':
     post:
       operationId: v1.newsletters.ab-winner
@@ -1891,14 +2125,6 @@ paths:
                     $ref: '#/components/schemas/NewsletterResource'
                 required:
                   - data
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -1916,6 +2142,14 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/newsletters/{newsletterId}/variables':
     get:
       operationId: v1.newsletters.variables.show
@@ -1960,12 +2194,6 @@ paths:
                       - content_variables
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
         429:
           description: 'Too many requests'
           content:
@@ -1983,6 +2211,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
     patch:
       operationId: v1.newsletters.variables.update
       description: |-
@@ -2033,14 +2267,6 @@ paths:
                       - content_variables
                 required:
                   - data
-        422:
-          $ref: '#/components/responses/ValidationException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
         429:
           description: 'Too many requests'
           content:
@@ -2058,6 +2284,14 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        422:
+          $ref: '#/components/responses/ValidationException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
   '/sequences/{sequenceId}/steps/{sequenceStepId}/contact-mails/export':
     get:
       operationId: v1.sequences.steps.contact-mails.export
@@ -2190,14 +2424,6 @@ paths:
                 type: string
                 enum:
                   - chunked
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
         429:
           description: 'Too many requests'
           content:
@@ -2215,6 +2441,14 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
   /sequences:
     get:
       operationId: v1.sequences.index
@@ -2328,12 +2562,6 @@ paths:
                   - data
                   - links
                   - meta
-        422:
-          $ref: '#/components/responses/ValidationException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -2351,6 +2579,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        422:
+          $ref: '#/components/responses/ValidationException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/sequences/{sequenceId}':
     get:
       operationId: v1.sequences.show
@@ -2379,12 +2613,6 @@ paths:
                     $ref: '#/components/schemas/SequenceResource'
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
         429:
           description: 'Too many requests'
           content:
@@ -2402,6 +2630,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
   '/sequences/{sequenceId}/stats':
     get:
       operationId: v1.sequences.stats
@@ -2428,12 +2662,6 @@ paths:
                     $ref: '#/components/schemas/SequenceStatsResource'
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
         429:
           description: 'Too many requests'
           content:
@@ -2451,6 +2679,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
   '/sequences/{sequenceId}/variables':
     get:
       operationId: v1.sequences.variables.show
@@ -2495,12 +2729,6 @@ paths:
                       - content_variables
                 required:
                   - data
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -2518,6 +2746,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
     patch:
       operationId: v1.sequences.variables.update
       description: |-
@@ -2566,14 +2800,6 @@ paths:
                       - content_variables
                 required:
                   - data
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -2591,6 +2817,14 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/sequences/{sequenceId}/steps/{sequenceStepId}':
     get:
       operationId: v1.sequences.steps.show
@@ -2625,12 +2859,6 @@ paths:
                     $ref: '#/components/schemas/SequenceStepResource'
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
         429:
           description: 'Too many requests'
           content:
@@ -2648,6 +2876,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
   '/sequences/{sequenceId}/steps/{sequenceStepId}/stats':
     get:
       operationId: v1.sequences.steps.stats
@@ -2680,12 +2914,6 @@ paths:
                     $ref: '#/components/schemas/SequenceStepStatsResource'
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
         429:
           description: 'Too many requests'
           content:
@@ -2703,6 +2931,241 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+  '/sequences/{sequenceId}/steps/{sequenceStepId}/links':
+    get:
+      operationId: v1.sequences.steps.links.index
+      description: |-
+        A named link (`data-bm-link` attribute) groups by its name. Any other link
+        groups by its URL without the `utm_*` parameters and the fragment. Use the
+        `key` of a link to list its contacts. The click rate is unique contacts
+        divided by delivered mails, times 100. Clicks can include link scanners,
+        for example Microsoft Safe Links.
+      summary: 'List the links of a sequence step with their clicks'
+      tags:
+        - Sequences
+      parameters:
+        -
+          name: sequenceId
+          in: path
+          required: true
+          schema:
+            type: integer
+        -
+          name: sequenceStepId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        200:
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      delivered:
+                        type: integer
+                        minimum: 0
+                      links:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                            name:
+                              type:
+                                - string
+                                - 'null'
+                            url:
+                              type:
+                                - string
+                                - 'null'
+                            unique_contacts:
+                              type: integer
+                            total_clicks:
+                              type: integer
+                            click_rate:
+                              type:
+                                - number
+                                - 'null'
+                          required:
+                            - key
+                            - name
+                            - url
+                            - unique_contacts
+                            - total_clicks
+                            - click_rate
+                    required:
+                      - delivered
+                      - links
+                required:
+                  - data
+        429:
+          description: 'Too many requests'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: 'Error overview.'
+                required:
+                  - message
+          headers:
+            Retry-After:
+              description: 'The number of seconds to wait before you send the request again.'
+              schema:
+                type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+  '/sequences/{sequenceId}/steps/{sequenceStepId}/links/contacts':
+    get:
+      operationId: v1.sequences.steps.links.contacts.index
+      description: |-
+        Send the `key` of a link from the link list in the `link` parameter. Each
+        contact shows its number of clicks on that link and the time of the first
+        click. The list uses cursor pagination.
+      summary: 'List the contacts who clicked one link of a sequence step'
+      tags:
+        - Sequences
+      parameters:
+        -
+          name: sequenceId
+          in: path
+          required: true
+          schema:
+            type: integer
+        -
+          name: sequenceStepId
+          in: path
+          required: true
+          schema:
+            type: integer
+        -
+          name: link
+          in: query
+          required: true
+          description: 'A link key from the link list, for example `name:black-friday` or `url:https://example.com/sale`.'
+          schema:
+            type: string
+            maxLength: 2048.0
+        -
+          name: per_page
+          in: query
+          schema:
+            type:
+              - integer
+              - 'null'
+            minimum: 1.0
+            maximum: 200.0
+      responses:
+        200:
+          description: 'Paginated set of `LinkClickContactResource`'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LinkClickContactResource'
+                  links:
+                    type: object
+                    properties:
+                      first:
+                        type:
+                          - string
+                          - 'null'
+                      last:
+                        type:
+                          - string
+                          - 'null'
+                      prev:
+                        type:
+                          - string
+                          - 'null'
+                      next:
+                        type:
+                          - string
+                          - 'null'
+                    required:
+                      - first
+                      - last
+                      - prev
+                      - next
+                  meta:
+                    type: object
+                    properties:
+                      path:
+                        type:
+                          - string
+                          - 'null'
+                        description: 'Base path for paginator generated URLs.'
+                      per_page:
+                        type: integer
+                        description: 'Number of items shown per page.'
+                        minimum: 0
+                      next_cursor:
+                        type:
+                          - string
+                          - 'null'
+                        description: 'The "cursor" that points to the next set of items.'
+                      prev_cursor:
+                        type:
+                          - string
+                          - 'null'
+                        description: 'The "cursor" that points to the previous set of items.'
+                    required:
+                      - path
+                      - per_page
+                      - next_cursor
+                      - prev_cursor
+                required:
+                  - data
+                  - links
+                  - meta
+        429:
+          description: 'Too many requests'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: 'Error overview.'
+                required:
+                  - message
+          headers:
+            Retry-After:
+              description: 'The number of seconds to wait before you send the request again.'
+              schema:
+                type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
   '/sequences/{sequenceId}/steps/{sequenceStepId}/filters':
     patch:
       operationId: v1.sequences.steps.filters.update
@@ -2744,14 +3207,6 @@ paths:
                     $ref: '#/components/schemas/SequenceStepResource'
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
         429:
           description: 'Too many requests'
           content:
@@ -2769,6 +3224,14 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
   /blocks:
     get:
       operationId: v1.blocks.index
@@ -2792,10 +3255,6 @@ paths:
                       $ref: '#/components/schemas/BlockResource'
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -2813,6 +3272,10 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
     post:
       operationId: v1.blocks.store
       description: 'Creates a block with a name and HTML content.'
@@ -2837,12 +3300,6 @@ paths:
                     $ref: '#/components/schemas/BlockResource'
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -2860,6 +3317,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/blocks/{blockId}':
     get:
       operationId: v1.blocks.show
@@ -2886,12 +3349,6 @@ paths:
                     $ref: '#/components/schemas/BlockResource'
                 required:
                   - data
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -2909,6 +3366,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
     patch:
       operationId: v1.blocks.update
       description: 'Replaces the name and the HTML content of a block.'
@@ -2940,14 +3403,6 @@ paths:
                     $ref: '#/components/schemas/BlockResource'
                 required:
                   - data
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -2965,6 +3420,14 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
     delete:
       operationId: v1.blocks.destroy
       description: 'Deletes the block.'
@@ -2981,12 +3444,6 @@ paths:
       responses:
         204:
           description: 'No content'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -3004,6 +3461,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   /email-templates:
     get:
       operationId: v1.email-templates.index
@@ -3106,12 +3569,6 @@ paths:
                   - data
                   - links
                   - meta
-        422:
-          $ref: '#/components/responses/ValidationException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -3129,6 +3586,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        422:
+          $ref: '#/components/responses/ValidationException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   /email-templates/default:
     get:
       operationId: v1.email-templates.default
@@ -3150,21 +3613,6 @@ paths:
                     $ref: '#/components/schemas/EmailTemplateResource'
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        404:
-          description: 'No template is the default.'
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  message:
-                    type: string
-                required:
-                  - message
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -3182,6 +3630,21 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        404:
+          description: 'No template is the default.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                required:
+                  - message
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/email-templates/{emailTemplateId}':
     get:
       operationId: v1.email-templates.show
@@ -3208,12 +3671,6 @@ paths:
                     $ref: '#/components/schemas/EmailTemplateResource'
                 required:
                   - data
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -3231,6 +3688,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   /email-identities:
     get:
       operationId: v1.email-identities.index
@@ -3325,10 +3788,6 @@ paths:
                   - data
                   - links
                   - meta
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -3346,6 +3805,10 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/email-identities/{emailIdentityId}':
     get:
       operationId: v1.email-identities.show
@@ -3372,12 +3835,6 @@ paths:
                     $ref: '#/components/schemas/EmailIdentityResource'
                 required:
                   - data
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -3395,6 +3852,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   /email-logs:
     get:
       operationId: v1.email-logs.index
@@ -3501,10 +3964,6 @@ paths:
                   - data
                   - links
                   - meta
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -3522,6 +3981,10 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/email-logs/{emailLogId}':
     get:
       operationId: v1.email-logs.show
@@ -3548,12 +4011,6 @@ paths:
                     $ref: '#/components/schemas/EmailLogResource'
                 required:
                   - data
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -3571,6 +4028,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   /projects:
     get:
       operationId: v1.projects.index
@@ -3661,12 +4124,6 @@ paths:
                   - data
                   - links
                   - meta
-        422:
-          $ref: '#/components/responses/ValidationException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -3684,6 +4141,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        422:
+          $ref: '#/components/responses/ValidationException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
     post:
       operationId: v1.projects.store
       description: 'Creates a project with the given name.'
@@ -3708,12 +4171,6 @@ paths:
                     $ref: '#/components/schemas/ProjectResource'
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -3731,6 +4188,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/projects/{projectId}':
     get:
       operationId: v1.projects.show
@@ -3759,12 +4222,6 @@ paths:
                     $ref: '#/components/schemas/ProjectResource'
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
         429:
           description: 'Too many requests'
           content:
@@ -3782,6 +4239,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
     patch:
       operationId: v1.projects.update
       description: 'Changes the name of a project.'
@@ -3813,14 +4276,6 @@ paths:
                     $ref: '#/components/schemas/ProjectResource'
                 required:
                   - data
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -3838,6 +4293,14 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
     delete:
       operationId: v1.projects.destroy
       description: |-
@@ -3856,12 +4319,6 @@ paths:
       responses:
         204:
           description: 'No content'
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -3879,6 +4336,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   /webhook-endpoints:
     get:
       operationId: v1.webhook-endpoints.index
@@ -3979,11 +4442,10 @@ paths:
                   message:
                     type: string
                     description: 'Error overview.'
-                    example: 'Only an admin of the account can manage webhook endpoints.'
+                    examples:
+                      - 'Only an admin of the account can manage webhook endpoints.'
                 required:
                   - message
-        401:
-          $ref: '#/components/responses/AuthenticationException'
         429:
           description: 'Too many requests'
           content:
@@ -4001,6 +4463,8 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
     post:
       operationId: v1.webhook-endpoints.store
       description: |-
@@ -4028,12 +4492,6 @@ paths:
                     $ref: '#/components/schemas/WebhookEndpointResource'
                 required:
                   - data
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -4051,6 +4509,12 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
   '/webhook-endpoints/{webhookEndpointId}':
     get:
       operationId: v1.webhook-endpoints.show
@@ -4089,13 +4553,10 @@ paths:
                   message:
                     type: string
                     description: 'Error overview.'
-                    example: 'Only an admin of the account can manage webhook endpoints.'
+                    examples:
+                      - 'Only an admin of the account can manage webhook endpoints.'
                 required:
                   - message
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
         429:
           description: 'Too many requests'
           content:
@@ -4113,6 +4574,10 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
     patch:
       operationId: v1.webhook-endpoints.update
       description: 'Changes the description, or turns the endpoint on or off with `active`.'
@@ -4143,14 +4608,6 @@ paths:
                     $ref: '#/components/schemas/WebhookEndpointResource'
                 required:
                   - data
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
-        422:
-          $ref: '#/components/responses/ValidationException'
-        403:
-          $ref: '#/components/responses/AuthorizationException'
         429:
           description: 'Too many requests'
           content:
@@ -4168,6 +4625,14 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
     delete:
       operationId: v1.webhook-endpoints.destroy
       description: 'Deletes the webhook endpoint. Only an admin can call this endpoint.'
@@ -4194,13 +4659,10 @@ paths:
                   message:
                     type: string
                     description: 'Error overview.'
-                    example: 'Only an admin of the account can manage webhook endpoints.'
+                    examples:
+                      - 'Only an admin of the account can manage webhook endpoints.'
                 required:
                   - message
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
         429:
           description: 'Too many requests'
           content:
@@ -4218,6 +4680,10 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
   '/webhook-endpoints/{webhookEndpointId}/deliveries':
     get:
       operationId: v1.webhook-endpoints.deliveries
@@ -4324,13 +4790,10 @@ paths:
                   message:
                     type: string
                     description: 'Error overview.'
-                    example: 'Only an admin of the account can manage webhook endpoints.'
+                    examples:
+                      - 'Only an admin of the account can manage webhook endpoints.'
                 required:
                   - message
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
         429:
           description: 'Too many requests'
           content:
@@ -4348,6 +4811,10 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
   '/webhook-endpoints/{webhookEndpointId}/test':
     post:
       operationId: v1.webhook-endpoints.test
@@ -4387,13 +4854,10 @@ paths:
                   message:
                     type: string
                     description: 'Error overview.'
-                    example: 'Only an admin of the account can manage webhook endpoints.'
+                    examples:
+                      - 'Only an admin of the account can manage webhook endpoints.'
                 required:
                   - message
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
         429:
           description: 'Too many requests'
           content:
@@ -4411,6 +4875,10 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
   '/webhook-endpoints/{webhookEndpointId}/secret':
     post:
       operationId: v1.webhook-endpoints.secret
@@ -4449,13 +4917,10 @@ paths:
                   message:
                     type: string
                     description: 'Error overview.'
-                    example: 'Only an admin of the account can manage webhook endpoints.'
+                    examples:
+                      - 'Only an admin of the account can manage webhook endpoints.'
                 required:
                   - message
-        404:
-          $ref: '#/components/responses/ModelNotFoundException'
-        401:
-          $ref: '#/components/responses/AuthenticationException'
         429:
           description: 'Too many requests'
           content:
@@ -4473,6 +4938,667 @@ paths:
               description: 'The number of seconds to wait before you send the request again.'
               schema:
                 type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+  '/visual-automations/{visualAutomationId}/trigger':
+    post:
+      operationId: v1.visual-automations.trigger
+      description: |-
+        Starts the automation for one contact through the API trigger of the
+        workflow. Send the id of the contact in `contact_id` or the full email
+        in `email`. The contact starts at the steps after the API trigger. If
+        the workflow has more than one API trigger, the first one starts.
+        The re-entry setting of the automation decides if a contact can enter
+        it again. If the contact is in the automation now, or the setting does
+        not let it enter again, the response is 200 and `enrolled` is false.
+        The automation
+        must be live and must have an API trigger, or the response is 422.
+        The limit is 60 requests each minute for each user.
+      summary: 'Start a visual automation for a contact'
+      tags:
+        - 'Visual automations'
+      parameters:
+        -
+          name: visualAutomationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                contact_id:
+                  type: integer
+                  description: 'The id of the contact. Send `contact_id` or `email`, not both.'
+                email:
+                  type: string
+                  format: email
+                  description: 'The full email of the contact. Send `contact_id` or `email`, not both.'
+                  maxLength: 255.0
+      responses:
+        200:
+          description: 'The contact is in the automation, or the re-entry setting does not let it enter again now. Nothing changed. `enrollment_id` is the newest enrollment of the contact.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      enrolled:
+                        type: boolean
+                      enrollment_id:
+                        type:
+                          - integer
+                          - 'null'
+                      contact_id:
+                        type: integer
+                      visual_automation_id:
+                        type: integer
+                    required:
+                      - enrolled
+                      - enrollment_id
+                      - contact_id
+                      - visual_automation_id
+                required:
+                  - data
+        429:
+          description: 'Too many requests'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: 'Error overview.'
+                required:
+                  - message
+          headers:
+            Retry-After:
+              description: 'The number of seconds to wait before you send the request again.'
+              schema:
+                type: integer
+        422:
+          description: 'The automation is not live or has no API trigger (`visual_automation`). No contact of your account has this id or email, or the contact is unsubscribed (`contact_id`, `email`).'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  errors:
+                    type: object
+                    properties:
+                      visual_automation:
+                        type: array
+                        items:
+                          type: string
+                      contact_id:
+                        type: array
+                        items:
+                          type: string
+                      email:
+                        type: array
+                        items:
+                          type: string
+                required:
+                  - message
+                  - errors
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        201:
+          description: 'The contact is enrolled now.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      enrolled:
+                        type: boolean
+                      enrollment_id:
+                        type: integer
+                      contact_id:
+                        type: integer
+                      visual_automation_id:
+                        type: integer
+                    required:
+                      - enrolled
+                      - enrollment_id
+                      - contact_id
+                      - visual_automation_id
+                required:
+                  - data
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+  /visual-automations:
+    get:
+      operationId: v1.visual-automations.index
+      description: |-
+        Returns the visual automations of your client, newest first, with the
+        number of contacts that entered each one and the number of contacts in
+        it now.
+      summary: 'List visual automations'
+      tags:
+        - 'Visual automations'
+      parameters:
+        -
+          name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - draft
+              - live
+        -
+          name: per_page
+          in: query
+          schema:
+            type: integer
+            minimum: 1.0
+        -
+          name: cursor
+          in: query
+          schema:
+            type:
+              - string
+              - 'null'
+      responses:
+        200:
+          description: 'Paginated set of `VisualAutomationResource`'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VisualAutomationResource'
+                  links:
+                    type: object
+                    properties:
+                      first:
+                        type:
+                          - string
+                          - 'null'
+                      last:
+                        type:
+                          - string
+                          - 'null'
+                      prev:
+                        type:
+                          - string
+                          - 'null'
+                      next:
+                        type:
+                          - string
+                          - 'null'
+                    required:
+                      - first
+                      - last
+                      - prev
+                      - next
+                  meta:
+                    type: object
+                    properties:
+                      path:
+                        type:
+                          - string
+                          - 'null'
+                        description: 'Base path for paginator generated URLs.'
+                      per_page:
+                        type: integer
+                        description: 'Number of items shown per page.'
+                        minimum: 0
+                      next_cursor:
+                        type:
+                          - string
+                          - 'null'
+                        description: 'The "cursor" that points to the next set of items.'
+                      prev_cursor:
+                        type:
+                          - string
+                          - 'null'
+                        description: 'The "cursor" that points to the previous set of items.'
+                    required:
+                      - path
+                      - per_page
+                      - next_cursor
+                      - prev_cursor
+                required:
+                  - data
+                  - links
+                  - meta
+        429:
+          description: 'Too many requests'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: 'Error overview.'
+                required:
+                  - message
+          headers:
+            Retry-After:
+              description: 'The number of seconds to wait before you send the request again.'
+              schema:
+                type: integer
+        422:
+          $ref: '#/components/responses/ValidationException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+    post:
+      operationId: v1.visual-automations.store
+      description: |-
+        Creates a draft with the same checks as the dashboard. A draft enrolls
+        no contact. Switch it on with the status endpoint.
+      summary: 'Create a visual automation'
+      tags:
+        - 'Visual automations'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreVisualAutomationRequest'
+      responses:
+        201:
+          description: '`VisualAutomationResource`'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/VisualAutomationResource'
+                required:
+                  - data
+        429:
+          description: 'Too many requests'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: 'Error overview.'
+                required:
+                  - message
+          headers:
+            Retry-After:
+              description: 'The number of seconds to wait before you send the request again.'
+              schema:
+                type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+  '/visual-automations/{visualAutomationId}':
+    get:
+      operationId: v1.visual-automations.show
+      description: 'Returns one visual automation with its whole workflow graph.'
+      summary: 'Get a visual automation'
+      tags:
+        - 'Visual automations'
+      parameters:
+        -
+          name: visualAutomationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        200:
+          description: '`VisualAutomationResource`'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/VisualAutomationResource'
+                required:
+                  - data
+        429:
+          description: 'Too many requests'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: 'Error overview.'
+                required:
+                  - message
+          headers:
+            Retry-After:
+              description: 'The number of seconds to wait before you send the request again.'
+              schema:
+                type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+    patch:
+      operationId: v1.visual-automations.update
+      description: |-
+        Changes the fields that you send. A sent `workflow` replaces the whole
+        stored workflow, with its `goals` and `exit_conditions`. A sent `reentry` of `never` clears `reentry_wait_days`. A live automation cannot be changed: the response is
+        422. Pause it with the status endpoint first. Only `project_ids` can
+        change on a live automation.
+      summary: 'Update a visual automation'
+      tags:
+        - 'Visual automations'
+      parameters:
+        -
+          name: visualAutomationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateVisualAutomationRequest'
+      responses:
+        200:
+          description: '`VisualAutomationResource`'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/VisualAutomationResource'
+                required:
+                  - data
+        429:
+          description: 'Too many requests'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: 'Error overview.'
+                required:
+                  - message
+          headers:
+            Retry-After:
+              description: 'The number of seconds to wait before you send the request again.'
+              schema:
+                type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+    delete:
+      operationId: v1.visual-automations.destroy
+      description: |-
+        Deletes the automation. The contacts in it stop at their current step.
+        If another automation starts this automation, the response is 422.
+        Remove the start_automation step from that automation first.
+      summary: 'Delete a visual automation'
+      tags:
+        - 'Visual automations'
+      parameters:
+        -
+          name: visualAutomationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        204:
+          description: 'No content'
+        429:
+          description: 'Too many requests'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: 'Error overview.'
+                required:
+                  - message
+          headers:
+            Retry-After:
+              description: 'The number of seconds to wait before you send the request again.'
+              schema:
+                type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+  '/visual-automations/{visualAutomationId}/status':
+    patch:
+      operationId: v1.visual-automations.status
+      description: |-
+        Set `status` to `live` to switch the automation on, or to `draft` to
+        pause it. Before the automation goes live, the stored workflow gets the
+        same checks as in the dashboard: the save rules, a step after the
+        trigger, and a live sequence in each `add_sequence` step. If a check
+        fails, the response is 422 and `errors.status` lists the problems. A
+        live automation enrolls the contacts that match its trigger from now
+        on. A paused automation enrolls no contact, and the contacts in it wait
+        at their step until it goes live again.
+      summary: 'Change the status of a visual automation'
+      tags:
+        - 'Visual automations'
+      parameters:
+        -
+          name: visualAutomationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateVisualAutomationStatusRequest'
+      responses:
+        200:
+          description: '`VisualAutomationResource`'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/VisualAutomationResource'
+                required:
+                  - data
+        429:
+          description: 'Too many requests'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: 'Error overview.'
+                required:
+                  - message
+          headers:
+            Retry-After:
+              description: 'The number of seconds to wait before you send the request again.'
+              schema:
+                type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+  '/visual-automations/{visualAutomationId}/emails':
+    get:
+      operationId: v1.visual-automations.emails.index
+      description: |-
+        Returns the email of each `send_email` step, with its content, its
+        sender and its numbers. Each number counts distinct contacts: `sent`,
+        `delivered`, `opened`, `clicked`, `bounced`, `unsubscribed` and
+        `failed`. A contact that entered the automation again counts one time.
+      summary: 'List the emails of a visual automation'
+      tags:
+        - 'Visual automations'
+      parameters:
+        -
+          name: visualAutomationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        200:
+          description: 'Array of `VisualAutomationEmailResource`'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VisualAutomationEmailResource'
+                required:
+                  - data
+        429:
+          description: 'Too many requests'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: 'Error overview.'
+                required:
+                  - message
+          headers:
+            Retry-After:
+              description: 'The number of seconds to wait before you send the request again.'
+              schema:
+                type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
+  '/visual-automations/{visualAutomationId}/emails/{nodeId}':
+    put:
+      operationId: v1.visual-automations.emails.update
+      description: |-
+        Saves the email of the `send_email` step `nodeId`. The step does not
+        have to be in the saved workflow yet. Send `html_content` or
+        `markdown_content`, not both. A field that you do not send keeps its
+        value. Then put the returned `id` in the `value` of the step and save
+        the workflow. The response is 201 for a new email and 200 for a
+        changed email. A live automation cannot be changed: the response is
+        422. Before the automation goes live, the email needs a subject,
+        content and a verified sender.
+      summary: 'Create or update the email of a step'
+      tags:
+        - 'Visual automations'
+      parameters:
+        -
+          name: visualAutomationId
+          in: path
+          required: true
+          schema:
+            type: integer
+        -
+          name: nodeId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveVisualAutomationEmailRequest'
+      responses:
+        200:
+          description: '`VisualAutomationEmailResource`'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/VisualAutomationEmailResource'
+                required:
+                  - data
+        429:
+          description: 'Too many requests'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    description: 'Error overview.'
+                required:
+                  - message
+          headers:
+            Retry-After:
+              description: 'The number of seconds to wait before you send the request again.'
+              schema:
+                type: integer
+        404:
+          $ref: '#/components/responses/ModelNotFoundException'
+        422:
+          $ref: '#/components/responses/ValidationException'
+        401:
+          $ref: '#/components/responses/AuthenticationException'
+        403:
+          $ref: '#/components/responses/AuthorizationException'
 components:
   securitySchemes:
     http:
@@ -4565,8 +5691,8 @@ components:
         email:
           type: string
         extra_attributes:
-          type: array
-          items: {}
+          type: object
+          additionalProperties: {}
         unsubscribed_at:
           type:
             - string
@@ -4598,6 +5724,9 @@ components:
                 type: string
               status:
                 type: string
+                enum:
+                  - draft
+                  - live
             required:
               - id
               - name
@@ -4640,6 +5769,11 @@ components:
             - 'null'
         identity_status:
           type: string
+          enum:
+            - pending
+            - verifying
+            - verified
+            - failed
         verified_at:
           type:
             - string
@@ -4791,6 +5925,33 @@ components:
         - any
         - none
       title: FilterMode
+    LinkClickContactResource:
+      type: object
+      properties:
+        contact_mail_id:
+          type: integer
+        contact_id:
+          type: integer
+        email:
+          type: string
+        name:
+          type:
+            - string
+            - 'null'
+        clicks:
+          type: integer
+        first_clicked_at:
+          type:
+            - string
+            - 'null'
+      required:
+        - contact_mail_id
+        - contact_id
+        - email
+        - name
+        - clicks
+        - first_clicked_at
+      title: LinkClickContactResource
     MailListRequest:
       type: object
       properties:
@@ -4815,13 +5976,9 @@ components:
           type: object
           properties:
             subject:
-              type:
-                - string
-                - 'null'
+              type: string
             html_content:
-              type:
-                - string
-                - 'null'
+              type: string
             email_identity_id:
               type:
                 - integer
@@ -4876,6 +6033,10 @@ components:
                 type: array
                 items:
                   type: string
+                minItems: 1
+            required:
+              - category
+              - values
           maxItems: 20.0
       title: NewsletterContactsPreviewRequest
     NewsletterResource:
@@ -4889,23 +6050,42 @@ components:
           type: string
         status:
           type: string
+          enum:
+            - draft
+            - scheduled
+            - queued
+            - ab_testing
+            - sent
+            - failed
         subject:
-          type: string
+          type:
+            - string
+            - 'null'
         preview_text:
-          type: string
+          type:
+            - string
+            - 'null'
         email_identity_id:
-          type: string
+          type:
+            - integer
+            - 'null'
         email_identity:
           type:
             - array
             - 'null'
           items: {}
         email_template_id:
-          type: string
+          type:
+            - integer
+            - 'null'
         from_email:
-          type: string
+          type:
+            - string
+            - 'null'
         from_name:
-          type: string
+          type:
+            - string
+            - 'null'
         scheduled_at:
           type:
             - string
@@ -4925,18 +6105,29 @@ components:
           items:
             type: object
         content_variables:
-          type: array
-          items: {}
+          type: object
+          additionalProperties:
+            type:
+              - string
+              - 'null'
         ab_test_enabled:
           type: boolean
         ab_test_winner_variant:
           type:
             - string
             - 'null'
+          enum:
+            - a
+            - b
+            - null
         subject_b:
-          type: string
+          type:
+            - string
+            - 'null'
         preview_text_b:
-          type: string
+          type:
+            - string
+            - 'null'
         total_contacts_reached:
           type: integer
         project_ids:
@@ -4974,23 +6165,27 @@ components:
             - open_rate
             - unsubscribe_rate
         created_at:
-          type:
-            - string
-            - 'null'
+          type: string
           format: date-time
         updated_at:
+          type: string
+          format: date-time
+        html_content:
           type:
             - string
             - 'null'
-          format: date-time
-        html_content:
-          type: string
         text_content:
-          type: string
+          type:
+            - string
+            - 'null'
         html_content_b:
-          type: string
+          type:
+            - string
+            - 'null'
         text_content_b:
-          type: string
+          type:
+            - string
+            - 'null'
       required:
         - id
         - uuid
@@ -5059,6 +6254,37 @@ components:
         - name
         - created_at
       title: ProjectResource
+    SaveVisualAutomationEmailRequest:
+      type: object
+      description: |-
+        The email of a send_email node from the REST API. A field that the
+        request does not send keeps its value.
+      properties:
+        subject:
+          type:
+            - string
+            - 'null'
+          maxLength: 255.0
+        preview_text:
+          type:
+            - string
+            - 'null'
+          maxLength: 255.0
+        html_content:
+          type:
+            - string
+            - 'null'
+          maxLength: 524288.0
+        markdown_content:
+          type:
+            - string
+            - 'null'
+          maxLength: 524288.0
+        email_identity_id:
+          type:
+            - integer
+            - 'null'
+      title: SaveVisualAutomationEmailRequest
     SequenceResource:
       type: object
       properties:
@@ -5068,6 +6294,9 @@ components:
           type: string
         status:
           type: string
+          enum:
+            - draft
+            - live
         contacts_count:
           type: integer
         completed_count:
@@ -5124,6 +6353,9 @@ components:
           type: string
         status:
           type: string
+          enum:
+            - draft
+            - live
         stats:
           type: string
         mail_metrics:
@@ -5157,6 +6389,10 @@ components:
                 type: array
                 items:
                   type: string
+                minItems: 1
+            required:
+              - category
+              - values
           maxItems: 20.0
       required:
         - filters
@@ -5172,8 +6408,14 @@ components:
           type: integer
         delay_type:
           type: string
+          enum:
+            - days
+            - hours
         status:
           type: string
+          enum:
+            - draft
+            - live
         filters:
           type: array
           items: {}
@@ -5185,21 +6427,15 @@ components:
             id:
               type: integer
             subject:
-              type:
-                - string
-                - 'null'
+              type: string
             preview_text:
               type:
                 - string
                 - 'null'
             html_content:
-              type:
-                - string
-                - 'null'
+              type: string
             text_content:
-              type:
-                - string
-                - 'null'
+              type: string
             email_identity_id:
               type:
                 - integer
@@ -5256,13 +6492,21 @@ components:
         sequence_id:
           type: integer
         subject:
-          type: string
+          type:
+            - string
+            - 'null'
         delay_days:
           type: integer
         delay_type:
           type: string
+          enum:
+            - days
+            - hours
         status:
           type: string
+          enum:
+            - draft
+            - live
         stats:
           type: string
         mail_metrics:
@@ -5286,6 +6530,9 @@ components:
           type: string
         status:
           type: string
+          enum:
+            - draft
+            - live
         steps_count:
           type: integer
         contacts_count:
@@ -5330,6 +6577,11 @@ components:
             - string
             - 'null'
           maxLength: 524288.0
+        markdown_content:
+          type:
+            - string
+            - 'null'
+          maxLength: 524288.0
         status:
           type: string
           enum:
@@ -5365,6 +6617,11 @@ components:
             - string
             - 'null'
           maxLength: 524288.0
+        markdown_content_b:
+          type:
+            - string
+            - 'null'
+          maxLength: 524288.0
         content_variables:
           type:
             - array
@@ -5393,6 +6650,10 @@ components:
                 type: array
                 items:
                   type: string
+                minItems: 1
+            required:
+              - category
+              - values
           maxItems: 20.0
         project_ids:
           type: array
@@ -5408,17 +6669,269 @@ components:
       required:
         - name
       title: StoreProjectRequest
+    StoreVisualAutomationRequest:
+      type: object
+      description: |-
+        Validates a new or changed visual automation. A save never requires live
+        sequences: a new automation is a draft, and a live automation cannot be
+        saved (UpdateVisualAutomation). The activation checks the sequences.
+      properties:
+        name:
+          type: string
+          maxLength: 255.0
+        workflow:
+          type: object
+          properties:
+            nodes:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    maxLength: 255.0
+                  type:
+                    type: string
+                    enum:
+                      - trigger
+                      - condition
+                      - action
+                      - delay
+                  position:
+                    type: object
+                    properties:
+                      x:
+                        type: number
+                      'y':
+                        type: number
+                    required:
+                      - x
+                      - 'y'
+                  data:
+                    type:
+                      - object
+                      - 'null'
+                    properties:
+                      trigger_type:
+                        type:
+                          - string
+                          - 'null'
+                        enum:
+                          - contact_added_to_list
+                          - removed_from_list
+                          - tag_added
+                          - removed_tag
+                          - added_to_sequence
+                          - sequence_finished
+                          - attribute_changed
+                          - contact_subscribed
+                          - contact_resubscribed
+                          - api
+                          - link_clicked
+                          - null
+                      action_type:
+                        type:
+                          - string
+                          - 'null'
+                        enum:
+                          - add_tag
+                          - remove_tag
+                          - add_list
+                          - remove_list
+                          - add_sequence
+                          - unsubscribe_contact
+                          - webhook
+                          - set_attribute
+                          - remove_from_sequence
+                          - exit_automation
+                          - start_automation
+                          - send_email
+                          - null
+                      condition_type:
+                        type:
+                          - string
+                          - 'null'
+                        enum:
+                          - has_tag
+                          - not_has_tag
+                          - in_list
+                          - not_in_list
+                          - subscribed_to_topic
+                          - not_subscribed_to_topic
+                          - in_sequence
+                          - not_in_sequence
+                          - opened_email
+                          - clicked_email
+                          - attribute
+                          - in_segment
+                          - not_in_segment
+                          - random_split
+                          - null
+                      value:
+                        type:
+                          - integer
+                          - 'null'
+                      duration:
+                        type:
+                          - integer
+                          - 'null'
+                        minimum: 1.0
+                      unit:
+                        type:
+                          - string
+                          - 'null'
+                        enum:
+                          - minutes
+                          - hours
+                          - days
+                          - null
+                      url:
+                        type:
+                          - string
+                          - 'null'
+                        maxLength: 2048.0
+                      attribute_key:
+                        type:
+                          - string
+                          - 'null'
+                        maxLength: 255.0
+                      attribute_value:
+                        type:
+                          - string
+                          - 'null'
+                        maxLength: 1000.0
+                      days:
+                        type:
+                          - integer
+                          - 'null'
+                        minimum: 1.0
+                        maximum: 365.0
+                      percent:
+                        type:
+                          - integer
+                          - 'null'
+                        minimum: 1.0
+                        maximum: 99.0
+                      operator:
+                        type:
+                          - string
+                          - 'null'
+                        maxLength: 50.0
+                      link_name:
+                        type:
+                          - string
+                          - 'null'
+                        maxLength: 100.0
+                required:
+                  - id
+                  - type
+                  - position
+              minItems: 1.0
+              maxItems: 200.0
+              uniqueItems: true
+            edges:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    maxLength: 255.0
+                  source:
+                    type: string
+                    maxLength: 255.0
+                  target:
+                    type: string
+                    maxLength: 255.0
+                  sourceHandle:
+                    type:
+                      - string
+                      - 'null'
+                    enum:
+                      - 'yes'
+                      - 'no'
+                      - null
+                  targetHandle:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 255.0
+                required:
+                  - id
+                  - source
+                  - target
+              maxItems: 200.0
+              uniqueItems: true
+            goals:
+              type:
+                - array
+                - 'null'
+              items:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    enum:
+                      - has_tag
+                      - in_list
+                      - subscribed_to_topic
+                      - in_sequence
+                  value:
+                    type: integer
+                    minimum: 1.0
+                required:
+                  - type
+                  - value
+              maxItems: 10.0
+            exit_conditions:
+              type:
+                - array
+                - 'null'
+              items:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    enum:
+                      - has_tag
+                      - in_list
+                      - subscribed_to_topic
+                      - in_sequence
+                  value:
+                    type: integer
+                    minimum: 1.0
+                required:
+                  - type
+                  - value
+              maxItems: 10.0
+          required:
+            - nodes
+            - edges
+        reentry:
+          type: string
+          enum:
+            - never
+            - after_exit
+        reentry_wait_days:
+          type:
+            - integer
+            - 'null'
+          minimum: 0.0
+          maximum: 365.0
+        project_ids:
+          type: array
+          items:
+            type: integer
+      required:
+        - name
+        - workflow
+      title: StoreVisualAutomationRequest
     StoreWebhookEndpointRequest:
       type: object
       properties:
         url:
           type: string
           maxLength: 2048.0
-        description:
-          type:
-            - string
-            - 'null'
-          maxLength: 255.0
         events:
           type: array
           items:
@@ -5431,6 +6944,11 @@ components:
               - sequence_step.sent
               - sequence.completed
           minItems: 1.0
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 255.0
       required:
         - url
         - events
@@ -5550,6 +7068,11 @@ components:
             - string
             - 'null'
           maxLength: 524288.0
+        markdown_content:
+          type:
+            - string
+            - 'null'
+          maxLength: 524288.0
         status:
           type: string
           enum:
@@ -5585,6 +7108,11 @@ components:
             - string
             - 'null'
           maxLength: 524288.0
+        markdown_content_b:
+          type:
+            - string
+            - 'null'
+          maxLength: 524288.0
         content_variables:
           type:
             - array
@@ -5613,6 +7141,10 @@ components:
                 type: array
                 items:
                   type: string
+                minItems: 1
+            required:
+              - category
+              - values
           maxItems: 20.0
         project_ids:
           type: array
@@ -5628,9 +7160,285 @@ components:
       required:
         - name
       title: UpdateProjectRequest
+    UpdateVisualAutomationRequest:
+      type: object
+      description: |-
+        Validates a partial change of a visual automation through the API. Each
+        top-level field of the save request is optional. A sent workflow gets all
+        the rules of a save, and it replaces the stored workflow.
+      properties:
+        name:
+          type: string
+          maxLength: 255.0
+        workflow:
+          type: object
+          properties:
+            nodes:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    maxLength: 255.0
+                  type:
+                    type: string
+                    enum:
+                      - trigger
+                      - condition
+                      - action
+                      - delay
+                  position:
+                    type: object
+                    properties:
+                      x:
+                        type: number
+                      'y':
+                        type: number
+                    required:
+                      - x
+                      - 'y'
+                  data:
+                    type:
+                      - object
+                      - 'null'
+                    properties:
+                      trigger_type:
+                        type:
+                          - string
+                          - 'null'
+                        enum:
+                          - contact_added_to_list
+                          - removed_from_list
+                          - tag_added
+                          - removed_tag
+                          - added_to_sequence
+                          - sequence_finished
+                          - attribute_changed
+                          - contact_subscribed
+                          - contact_resubscribed
+                          - api
+                          - link_clicked
+                          - null
+                      action_type:
+                        type:
+                          - string
+                          - 'null'
+                        enum:
+                          - add_tag
+                          - remove_tag
+                          - add_list
+                          - remove_list
+                          - add_sequence
+                          - unsubscribe_contact
+                          - webhook
+                          - set_attribute
+                          - remove_from_sequence
+                          - exit_automation
+                          - start_automation
+                          - send_email
+                          - null
+                      condition_type:
+                        type:
+                          - string
+                          - 'null'
+                        enum:
+                          - has_tag
+                          - not_has_tag
+                          - in_list
+                          - not_in_list
+                          - subscribed_to_topic
+                          - not_subscribed_to_topic
+                          - in_sequence
+                          - not_in_sequence
+                          - opened_email
+                          - clicked_email
+                          - attribute
+                          - in_segment
+                          - not_in_segment
+                          - random_split
+                          - null
+                      value:
+                        type:
+                          - integer
+                          - 'null'
+                      duration:
+                        type:
+                          - integer
+                          - 'null'
+                        minimum: 1.0
+                      unit:
+                        type:
+                          - string
+                          - 'null'
+                        enum:
+                          - minutes
+                          - hours
+                          - days
+                          - null
+                      url:
+                        type:
+                          - string
+                          - 'null'
+                        maxLength: 2048.0
+                      attribute_key:
+                        type:
+                          - string
+                          - 'null'
+                        maxLength: 255.0
+                      attribute_value:
+                        type:
+                          - string
+                          - 'null'
+                        maxLength: 1000.0
+                      days:
+                        type:
+                          - integer
+                          - 'null'
+                        minimum: 1.0
+                        maximum: 365.0
+                      percent:
+                        type:
+                          - integer
+                          - 'null'
+                        minimum: 1.0
+                        maximum: 99.0
+                      operator:
+                        type:
+                          - string
+                          - 'null'
+                        maxLength: 50.0
+                      link_name:
+                        type:
+                          - string
+                          - 'null'
+                        maxLength: 100.0
+                required:
+                  - id
+                  - type
+                  - position
+              minItems: 1.0
+              maxItems: 200.0
+              uniqueItems: true
+            edges:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    maxLength: 255.0
+                  source:
+                    type: string
+                    maxLength: 255.0
+                  target:
+                    type: string
+                    maxLength: 255.0
+                  sourceHandle:
+                    type:
+                      - string
+                      - 'null'
+                    enum:
+                      - 'yes'
+                      - 'no'
+                      - null
+                  targetHandle:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 255.0
+                required:
+                  - id
+                  - source
+                  - target
+              maxItems: 200.0
+              uniqueItems: true
+            goals:
+              type:
+                - array
+                - 'null'
+              items:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    enum:
+                      - has_tag
+                      - in_list
+                      - subscribed_to_topic
+                      - in_sequence
+                  value:
+                    type: integer
+                    minimum: 1.0
+                required:
+                  - type
+                  - value
+              maxItems: 10.0
+            exit_conditions:
+              type:
+                - array
+                - 'null'
+              items:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    enum:
+                      - has_tag
+                      - in_list
+                      - subscribed_to_topic
+                      - in_sequence
+                  value:
+                    type: integer
+                    minimum: 1.0
+                required:
+                  - type
+                  - value
+              maxItems: 10.0
+          required:
+            - nodes
+            - edges
+        reentry:
+          type: string
+          enum:
+            - never
+            - after_exit
+        reentry_wait_days:
+          type:
+            - integer
+            - 'null'
+          minimum: 0.0
+          maximum: 365.0
+        project_ids:
+          type: array
+          items:
+            type: integer
+      required:
+        - workflow
+      title: UpdateVisualAutomationRequest
+    UpdateVisualAutomationStatusRequest:
+      type: object
+      description: |-
+        Validates the status value. VisualAutomationStatusService checks the
+        stored workflow under a row lock before the automation goes live.
+      properties:
+        status:
+          type: string
+          enum:
+            - draft
+            - live
+      required:
+        - status
+      title: UpdateVisualAutomationStatusRequest
     UpdateWebhookEndpointRequest:
       type: object
       properties:
+        url:
+          type: string
+        events:
+          type: array
+          items:
+            type: string
         active:
           type: boolean
         description:
@@ -5639,6 +7447,215 @@ components:
             - 'null'
           maxLength: 255.0
       title: UpdateWebhookEndpointRequest
+    VisualAutomationEmailResource:
+      type: object
+      properties:
+        id:
+          type: integer
+        node_id:
+          type: string
+        subject:
+          type:
+            - string
+            - 'null'
+        preview_text:
+          type:
+            - string
+            - 'null'
+        html_content:
+          type:
+            - string
+            - 'null'
+        template_slot_content:
+          type:
+            - string
+            - 'null'
+        email_identity_id:
+          type:
+            - integer
+            - 'null'
+        email_template_id:
+          type:
+            - integer
+            - 'null'
+        email_template:
+          type:
+            - object
+            - 'null'
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            html_content:
+              type: string
+            is_default:
+              type: boolean
+          required:
+            - id
+            - name
+            - html_content
+            - is_default
+        sender:
+          type:
+            - object
+            - 'null'
+          properties:
+            email:
+              type:
+                - string
+                - 'null'
+            name:
+              type:
+                - string
+                - 'null'
+            verified:
+              type:
+                - boolean
+                - 'null'
+          required:
+            - email
+            - name
+            - verified
+        stats:
+          type: object
+          properties:
+            sent:
+              type: integer
+            delivered:
+              type: integer
+            opened:
+              type: integer
+            clicked:
+              type: integer
+            bounced:
+              type: integer
+            unsubscribed:
+              type: integer
+            failed:
+              type: integer
+          required:
+            - sent
+            - delivered
+            - opened
+            - clicked
+            - bounced
+            - unsubscribed
+            - failed
+      required:
+        - id
+        - node_id
+        - subject
+        - preview_text
+        - html_content
+        - template_slot_content
+        - email_identity_id
+        - email_template_id
+        - email_template
+        - sender
+        - stats
+      title: VisualAutomationEmailResource
+    VisualAutomationResource:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        status:
+          type: string
+        workflow:
+          type: object
+          properties:
+            nodes:
+              type: array
+              items:
+                type: object
+                additionalProperties: {}
+            edges:
+              type: array
+              items:
+                type: object
+                additionalProperties: {}
+            goals:
+              type:
+                - array
+                - 'null'
+              items:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    enum:
+                      - has_tag
+                      - in_list
+                      - subscribed_to_topic
+                      - in_sequence
+                  value:
+                    type: integer
+                required:
+                  - type
+                  - value
+            exit_conditions:
+              type:
+                - array
+                - 'null'
+              items:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    enum:
+                      - has_tag
+                      - in_list
+                      - subscribed_to_topic
+                      - in_sequence
+                  value:
+                    type: integer
+                required:
+                  - type
+                  - value
+          required:
+            - nodes
+            - edges
+        reentry:
+          type: string
+          enum:
+            - never
+            - after_exit
+        reentry_wait_days:
+          type:
+            - integer
+            - 'null'
+        enrollments_count:
+          type: integer
+        active_enrollments_count:
+          type: integer
+        created_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        updated_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        project_ids:
+          type: array
+          items:
+            type: integer
+      required:
+        - id
+        - name
+        - status
+        - workflow
+        - reentry
+        - reentry_wait_days
+        - enrollments_count
+        - created_at
+        - updated_at
+      title: VisualAutomationResource
     WebhookDeliveryResource:
       type: object
       properties:

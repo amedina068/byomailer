@@ -42,6 +42,11 @@ class DocumentationApiController extends Controller
         return Inertia::render('documentation/api/Sequences');
     }
 
+    public function linkClicks(): Response
+    {
+        return Inertia::render('documentation/api/LinkClicks');
+    }
+
     public function projects(): Response
     {
         return Inertia::render('documentation/api/Projects');
@@ -75,5 +80,10 @@ class DocumentationApiController extends Controller
     public function webhooks(): Response
     {
         return Inertia::render('documentation/api/Webhooks');
+    }
+
+    public function visualAutomations(): Response
+    {
+        return Inertia::render('documentation/api/VisualAutomations');
     }
 }

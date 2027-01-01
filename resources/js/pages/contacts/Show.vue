@@ -668,7 +668,7 @@ const contactIdList = computed(() => [props.contact.id]);
 </script>
 
 <template>
-    <AppLayout :breadcrumbs="breadcrumbs">
+    <AppLayout :breadcrumbs="breadcrumbs" :title="contact.name || 'Contact'">
         <Head :title="`Contact · ${contact.name || 'Unknown'}`" />
 
         <div class="space-y-6">
@@ -1263,7 +1263,7 @@ const contactIdList = computed(() => [props.contact.id]);
                             <span
                                 v-for="topic in contact.topics"
                                 :key="topic.id"
-                                class="inline-flex items-center gap-1.5 rounded border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400"
+                                class="inline-flex items-center gap-1.5 rounded border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700"
                                 :title="topic.list_name ?? ''"
                             >
                                 <span
@@ -1281,7 +1281,6 @@ const contactIdList = computed(() => [props.contact.id]);
                     </section>
                 </div>
 
-                <!-- Messages -->
                 <section
                     class="overflow-hidden rounded-lg border border-border bg-card shadow-sm lg:col-span-2"
                 >
@@ -1311,16 +1310,17 @@ const contactIdList = computed(() => [props.contact.id]);
                                 <div
                                     v-for="n in 4"
                                     :key="n"
-                                    class="h-9 animate-pulse"
-                                    style="
-                                        background-color: var(--bm-surface-2);
-                                        border-radius: var(--bm-radius);
-                                    "
+                                    class="h-9 animate-pulse rounded-(--bm-radius) bg-(--bm-surface-2)"
                                 />
                             </div>
                         </template>
 
-                        <div class="overflow-x-auto">
+                        <div
+                            class="overflow-x-auto"
+                            role="region"
+                            aria-label="Emails of the contact"
+                            tabindex="0"
+                        >
                             <table class="min-w-full text-sm">
                                 <thead>
                                     <tr
@@ -1338,7 +1338,7 @@ const contactIdList = computed(() => [props.contact.id]);
                                         <th class="px-4 py-2.5 font-semibold">
                                             Unsubscribed
                                         </th>
-                                        <th class="px-4 py-2.5" />
+                                        <td class="px-4 py-2.5" />
                                     </tr>
                                 </thead>
                                 <tbody>

@@ -8,6 +8,8 @@ use App\Models\ContactMail;
 use App\Models\Sequence;
 use App\Models\SequenceStep;
 use App\Models\User;
+use App\Models\VisualAutomation;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -20,6 +22,7 @@ class SequenceStatusService
     public function __construct(
         private readonly EmailSendingGate $emailSendingGate,
         private readonly SendableContentCheck $sendableContentCheck,
+        private readonly VisualAutomationStatusService $visualAutomationStatusService,
     ) {}
 
     /**
@@ -117,7 +120,7 @@ class SequenceStatusService
     /**
      * Count the contacts and mails that a status change of the sequence touches.
      *
-     * @return array{enrolled_contacts: int, pending_mails: int, pending_mails_due_now: int, live_steps: int, total_steps: int, live_automation_ids: list<int>}
+     * @return array{enrolled_contacts: int, pending_mails: int, pending_mails_due_now: int, live_steps: int, total_steps: int, live_automation_ids: list<int>, live_visual_automation_ids: list<int>}
      */
     public function sequenceImpact(Sequence $sequence): array
     {
@@ -125,11 +128,12 @@ class SequenceStatusService
         $liveSteps = $sequence->steps()->where('status', SequenceStatus::Live)->count();
 
         return [
-            'enrolled_contacts' => $sequence->contacts()->wherePivotNull('completed_at')->count(),
+            'enrolled_contacts' => $sequence->pivotContactsCount(fn (Builder $pivot): Builder => $pivot->whereNull('completed_at')),
             ...$this->pendingMailCounts($stepIds),
             'live_steps' => $liveSteps,
             'total_steps' => count($stepIds),
             'live_automation_ids' => $this->liveAutomationIdsAddingTo($sequence),
+            'live_visual_automation_ids' => $this->liveVisualAutomationIdsAddingTo($sequence),
         ];
     }
 
@@ -141,7 +145,7 @@ class SequenceStatusService
     public function stepImpact(Sequence $sequence, SequenceStep $step): array
     {
         return [
-            'enrolled_contacts' => $sequence->contacts()->wherePivotNull('completed_at')->count(),
+            'enrolled_contacts' => $sequence->pivotContactsCount(fn (Builder $pivot): Builder => $pivot->whereNull('completed_at')),
             ...$this->pendingMailCounts([$step->id]),
         ];
     }
@@ -180,6 +184,21 @@ class SequenceStatusService
             ->live()
             ->get()
             ->filter(fn (Automation $automation): bool => in_array($sequence->id, $automationStatusService->sequenceIds($automation), true))
+            ->pluck('id')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function liveVisualAutomationIdsAddingTo(Sequence $sequence): array
+    {
+        return VisualAutomation::query()
+            ->where('client_id', $sequence->client_id)
+            ->live()
+            ->get(['id', 'workflow'])
+            ->filter(fn (VisualAutomation $automation): bool => in_array($sequence->id, $this->visualAutomationStatusService->sequenceIds($automation), true))
             ->pluck('id')
             ->values()
             ->all();

@@ -679,46 +679,11 @@ parameters:
 			path: app/Http/Requests/StoreUserStorageSettingRequest.php
 
 		-
-			message: '#^Method App\\Http\\Requests\\StoreVisualAutomationRequest\:\:validateResourceOwnership\(\) has parameter \$nodes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Requests/StoreVisualAutomationRequest.php
-
-		-
-			message: '#^Method App\\Http\\Requests\\StoreVisualAutomationRequest\:\:withValidator\(\) has parameter \$validator with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: app/Http/Requests/StoreVisualAutomationRequest.php
-
-		-
-			message: '#^Unable to resolve the template type TKey in call to function collect$#'
-			identifier: argument.templateType
-			count: 2
-			path: app/Http/Requests/StoreVisualAutomationRequest.php
-
-		-
-			message: '#^Unable to resolve the template type TValue in call to function collect$#'
-			identifier: argument.templateType
-			count: 2
-			path: app/Http/Requests/StoreVisualAutomationRequest.php
-
-		-
-			message: '#^Method App\\Http\\Requests\\UpdateVisualAutomationStatusRequest\:\:withValidator\(\) has parameter \$validator with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: app/Http/Requests/UpdateVisualAutomationStatusRequest.php
-
-		-
 			message: '#^Using nullsafe property access "\?\-\>emailIdentity" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1
 			path: app/Http/Resources/Api/NewsletterResource.php
 
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$message\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Resources/ContactMailResource.php
 
 		-
 			message: '#^Access to an undefined property App\\Http\\Resources\\ContactMailSummaryResource\:\:\$newsletter_id\.$#'
@@ -749,12 +714,6 @@ parameters:
 			identifier: nullsafe.neverNull
 			count: 1
 			path: app/Http/Resources/UserResource.php
-
-		-
-			message: '#^Method App\\Imports\\MailListContactsImport\:\:collection\(\) has parameter \$rows with generic class Illuminate\\Support\\Collection but does not specify its types\: TKey, TValue$#'
-			identifier: missingType.generics
-			count: 1
-			path: app/Imports/MailListContactsImport.php
 
 		-
 			message: '#^Method App\\Imports\\MailListContactsImport\:\:mapRow\(\) has parameter \$row with generic class Illuminate\\Support\\Collection but does not specify its types\: TKey, TValue$#'
@@ -1303,18 +1262,6 @@ parameters:
 			path: app/Services/NewsletterTransport.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\ContactMail\:\:\$step_id\.$#'
-			identifier: property.notFound
-			count: 3
-			path: app/Services/SequenceAnalyticsService.php
-
-		-
-			message: '#^Parameter \#1 \$stepIds of method App\\Services\\SequenceAnalyticsService\:\:mailMetricsForStepIds\(\) expects Illuminate\\Support\\Collection\<int, int\>, Illuminate\\Support\\Collection\<int, int\<0, max\>\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Services/SequenceAnalyticsService.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\ContactMail\:\:\$sequence_step_id\.$#'
 			identifier: property.notFound
 			count: 1
@@ -1471,21 +1418,9 @@ parameters:
 			path: database/factories/SequenceStepFactory.php
 
 		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Schema\\ForeignKeyDefinition\:\:after\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: database/migrations/2026_02_25_224055_add_message_id_to_contact_mails_table.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
 			identifier: property.notFound
 			count: 2
-			path: database/seeders/DatabaseSeeder.php
-
-		-
-			message: '#^Call to an undefined method Database\\Factories\\ClientFactory\:\:subscribed\(\)\.$#'
-			identifier: method.notFound
-			count: 1
 			path: database/seeders/DatabaseSeeder.php
 
 		-

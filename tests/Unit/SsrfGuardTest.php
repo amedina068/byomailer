@@ -43,6 +43,18 @@ class SsrfGuardTest extends TestCase
             'metadata' => ['https://169.254.169.254/hook'],
             'all zeros' => ['https://0.0.0.0/hook'],
             'cgnat' => ['https://100.64.0.1/hook'],
+            'cgnat end' => ['https://100.127.255.254/hook'],
+            'this network' => ['https://0.1.2.3/hook'],
+            'ietf protocol' => ['https://192.0.0.8/hook'],
+            'documentation 1' => ['https://192.0.2.1/hook'],
+            'documentation 2' => ['https://198.51.100.1/hook'],
+            'documentation 3' => ['https://203.0.113.1/hook'],
+            '6to4 relay' => ['https://192.88.99.1/hook'],
+            'benchmark start' => ['https://198.18.0.1/hook'],
+            'benchmark end' => ['https://198.19.255.254/hook'],
+            'multicast start' => ['https://224.0.0.1/hook'],
+            'multicast end' => ['https://239.255.255.250/hook'],
+            'broadcast' => ['https://255.255.255.255/hook'],
             'reserved 240' => ['https://240.0.0.1/hook'],
             'ipv6 loopback literal' => ['https://[::1]/hook'],
             'ipv6 mapped metadata literal' => ['https://[::ffff:169.254.169.254]/hook'],
@@ -54,6 +66,27 @@ class SsrfGuardTest extends TestCase
     {
         // resolver returns a public IP, proving the literal-host check (not DNS) does the blocking
         $this->assertFalse($this->guardResolving('93.184.216.34')->isSafe($url));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function publicNeighbours(): array
+    {
+        return array_map(fn (string $ip): array => [$ip], [
+            'before benchmark' => '198.17.255.255',
+            'after benchmark' => '198.20.0.0',
+            'before cgnat' => '100.63.255.255',
+            'after cgnat' => '100.128.0.0',
+            'before multicast' => '223.255.255.254',
+            'after documentation 1' => '192.0.3.1',
+        ]);
+    }
+
+    #[DataProvider('publicNeighbours')]
+    public function test_allows_the_public_addresses_next_to_a_blocked_range(string $ip): void
+    {
+        $this->assertSame($ip, $this->guardResolving($ip)->assertSafe('https://example.com/hook'));
     }
 
     public function test_rejects_when_dns_rebinds_to_private_ip(): void
