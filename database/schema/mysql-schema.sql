@@ -97,9 +97,11 @@ CREATE TABLE `clients` (
   `updated_at` timestamp NULL DEFAULT NULL,
   `sunset_inactive_days` smallint unsigned DEFAULT NULL,
   `postal_address` text COLLATE utf8mb4_unicode_ci,
+  `aws_external_id` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `clients_uuid_unique` (`uuid`),
-  UNIQUE KEY `clients_slug_unique` (`slug`)
+  UNIQUE KEY `clients_slug_unique` (`slug`),
+  UNIQUE KEY `clients_aws_external_id_unique` (`aws_external_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `contact_attributes`;
@@ -326,8 +328,9 @@ CREATE TABLE `email_credentials` (
   `client_id` bigint unsigned NOT NULL,
   `user_id` bigint unsigned NOT NULL,
   `type` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ses',
-  `access_key` text COLLATE utf8mb4_unicode_ci NOT NULL,
-  `secret_key` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `access_key` text COLLATE utf8mb4_unicode_ci,
+  `secret_key` text COLLATE utf8mb4_unicode_ci,
+  `role_arn` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `region` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'us-east-1',
   `tenant_name` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `aws_account_id` varchar(12) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -1170,11 +1173,12 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (112,'2026_11_17_00
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (113,'2026_11_18_000001_add_client_foreign_keys',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (114,'2026_11_19_171019_add_last_dispatched_contact_id_to_newsletters_table',1);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (115,'2026_11_24_000001_add_google_id_to_users_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (116,'2026_12_17_000001_add_next_check_at_to_visual_automation_contact_steps_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (117,'2026_12_17_100000_add_reentry_to_visual_automations',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (118,'2026_12_17_200000_create_visual_automation_emails_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (119,'2026_12_21_100000_add_link_name_and_client_details_to_contact_mail_clicks_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (120,'2026_12_22_042959_add_exit_reason_to_visual_automation_enrollments_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (121,'2026_12_22_120000_add_start_depth_to_visual_automation_enrollments_table',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (122,'2026_12_29_150000_add_record_indexes_to_contact_pivot_tables',1);
-INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (123,'2026_12_31_000001_add_email_key_to_contacts_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (116,'2026_11_25_043224_add_aws_role_to_email_credentials_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (117,'2026_12_17_000001_add_next_check_at_to_visual_automation_contact_steps_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (118,'2026_12_17_100000_add_reentry_to_visual_automations',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (119,'2026_12_17_200000_create_visual_automation_emails_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (120,'2026_12_21_100000_add_link_name_and_client_details_to_contact_mail_clicks_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (121,'2026_12_22_042959_add_exit_reason_to_visual_automation_enrollments_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (122,'2026_12_22_120000_add_start_depth_to_visual_automation_enrollments_table',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (123,'2026_12_29_150000_add_record_indexes_to_contact_pivot_tables',1);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (124,'2026_12_31_000001_add_email_key_to_contacts_table',1);

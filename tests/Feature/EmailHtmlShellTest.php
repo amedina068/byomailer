@@ -11,6 +11,7 @@ use App\Models\Newsletter;
 use App\Models\User;
 use App\Services\SesBulkEmailService;
 use App\Services\SesClientManager;
+use App\Services\SesCredentials;
 use App\Services\SesTenantService;
 use App\Support\EmailHtmlCleaner;
 use Aws\Result;
@@ -138,7 +139,7 @@ class EmailHtmlShellTest extends TestCase
         $clients = Mockery::mock(SesClientManager::class);
         $clients->shouldReceive('v2ClientFor')->andReturn($client);
 
-        (new SesBulkEmailService($clients, Mockery::mock(SesTenantService::class)))
+        (new SesBulkEmailService($clients, Mockery::mock(SesTenantService::class), app(SesCredentials::class)))
             ->createNewsletterTemplate($newsletter, $user);
 
         return $capturedPayload['TemplateContent']['Html'];

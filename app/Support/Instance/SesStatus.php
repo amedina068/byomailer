@@ -13,12 +13,13 @@ use stdClass;
 /**
  * The Amazon SES state of the accounts of this instance, from the database.
  *
- * Each account (client) enters its own AWS keys in Settings, AWS credentials.
+ * Each account (client) enters its own AWS keys in Settings, AWS credentials, or
+ * connects an IAM role.
  * The scheduler reads the send quota each hour (`ses:fetch-quota`). This class
  * reads only the stored values, so it makes no AWS call and it is fast.
  *
  * It never decrypts the AWS keys. The query only checks that the two key
- * columns have a value.
+ * columns or the role column have a value.
  */
 class SesStatus
 {
@@ -69,7 +70,7 @@ class SesStatus
     }
 
     /**
-     * The SES credentials that have both AWS keys, one row for each account,
+     * The SES credentials that have both AWS keys or an IAM role, one row for each account,
      * with the name of the account.
      *
      * @return Collection<int, stdClass>
@@ -80,10 +81,15 @@ class SesStatus
             ->toBase()
             ->leftJoin('clients', 'clients.id', '=', 'email_credentials.client_id')
             ->where('email_credentials.type', 'ses')
-            ->whereNotNull('email_credentials.access_key')
-            ->where('email_credentials.access_key', '!=', '')
-            ->whereNotNull('email_credentials.secret_key')
-            ->where('email_credentials.secret_key', '!=', '')
+            ->where(fn ($query) => $query
+                ->where(fn ($keys) => $keys
+                    ->whereNotNull('email_credentials.access_key')
+                    ->where('email_credentials.access_key', '!=', '')
+                    ->whereNotNull('email_credentials.secret_key')
+                    ->where('email_credentials.secret_key', '!=', ''))
+                ->orWhere(fn ($role) => $role
+                    ->whereNotNull('email_credentials.role_arn')
+                    ->where('email_credentials.role_arn', '!=', '')))
             ->when($clientId !== null, fn ($query) => $query->where('email_credentials.client_id', $clientId))
             ->orderBy('email_credentials.client_id')
             ->get([
