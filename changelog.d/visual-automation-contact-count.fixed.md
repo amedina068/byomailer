@@ -1,1 +1,0 @@
-- The visual automation list, builder and report pages now count each contact one time. A contact that entered an automation again no longer counts two times.
