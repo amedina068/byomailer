@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AwsCredentialsException;
 use App\Models\EmailIdentity;
 use Closure;
 use Illuminate\Support\Facades\Cache;
@@ -20,6 +21,7 @@ class TrackingDomainVerifier
 
     public function __construct(
         private SesConfigurationSetService $configService,
+        private SesCredentials $credentials,
         private SesTrackingProbe $probe,
         private SsrfGuard $ssrfGuard,
     ) {}
@@ -174,12 +176,19 @@ class TrackingDomainVerifier
             }
         }
 
+        try {
+            $aws = $this->credentials->for($credential);
+        } catch (AwsCredentialsException $exception) {
+            return ['verified' => false, 'error' => $exception->getMessage()];
+        }
+
         $result = $this->configService->putTrackingOptions(
             $identity->configuration_set_name,
             $domain,
-            $credential->access_key,
-            $credential->secret_key,
-            $credential->region
+            $aws->getAccessKeyId(),
+            $aws->getSecretKey(),
+            $credential->region,
+            $aws->getSecurityToken()
         );
 
         if (! $result['success']) {

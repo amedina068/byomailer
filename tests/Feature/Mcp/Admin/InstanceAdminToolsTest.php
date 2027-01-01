@@ -182,6 +182,15 @@ class InstanceAdminToolsTest extends TestCase
         $response->assertDontSee($credential->access_key)->assertDontSee($credential->secret_key);
     }
 
+    public function test_get_ses_status_counts_an_account_that_connects_an_iam_role(): void
+    {
+        EmailCredential::factory()->role()->create(['user_id' => $this->owner->id, 'client_id' => $this->owner->client_id]);
+
+        $data = $this->payload(InstanceAdminServer::tool(GetSesStatusTool::class, ['account_id' => $this->owner->client_id]));
+
+        $this->assertTrue($data['accounts'][0]['credentials']);
+    }
+
     public function test_invite_user_returns_a_link_and_sends_the_invitation(): void
     {
         Mail::fake();

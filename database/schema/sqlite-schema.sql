@@ -204,7 +204,8 @@ CREATE TABLE IF NOT EXISTS "clients"(
   "role" varchar not null default 'customer',
   "timezone" varchar not null default 'UTC',
   "sunset_inactive_days" integer,
-  "postal_address" text
+  "postal_address" text,
+  "aws_external_id" varchar
 );
 CREATE UNIQUE INDEX "clients_uuid_unique" on "clients"("uuid");
 CREATE UNIQUE INDEX "clients_slug_unique" on "clients"("slug");
@@ -687,51 +688,6 @@ CREATE INDEX "contacts_country_index" on "contacts"("country");
 CREATE INDEX "contacts_timezone_index" on "contacts"("timezone");
 CREATE INDEX "contacts_user_id_index" on "contacts"("user_id");
 CREATE UNIQUE INDEX "contacts_uuid_unique" on "contacts"("uuid");
-CREATE TABLE IF NOT EXISTS "email_credentials"(
-  "id" integer primary key autoincrement not null,
-  "user_id" integer not null,
-  "type" varchar not null default('ses'),
-  "access_key" text not null,
-  "secret_key" text not null,
-  "region" varchar not null default('us-east-1'),
-  "configuration_set_name" varchar,
-  "configuration_set_created_at" datetime,
-  "sns_topic_arn" varchar,
-  "sns_subscription_arn" varchar,
-  "sns_subscription_confirmed_at" datetime,
-  "created_at" datetime,
-  "updated_at" datetime,
-  "production_access_enabled" tinyint(1) not null default('0'),
-  "sending_enabled" tinyint(1) not null default('1'),
-  "max_24_hour_send" integer not null default('200'),
-  "max_send_rate" integer not null default('1'),
-  "sent_last_24_hours" integer not null default('0'),
-  "quota_fetched_at" datetime,
-  "client_id" integer not null,
-  "open_tracking_enabled" tinyint(1) not null default('1'),
-  "click_tracking_enabled" tinyint(1) not null default('1'),
-  "custom_tracking_domain" varchar,
-  "custom_tracking_domain_verified_at" datetime,
-  "can_create_template" tinyint(1) not null default('0'),
-  "can_delete_template" tinyint(1) not null default('0'),
-  "can_send_bulk_email" tinyint(1) not null default('0'),
-  "can_send_email" tinyint(1) not null default('0'),
-  "permissions_checked_at" datetime,
-  "permissions_alert_count" integer not null default('0'),
-  "permissions_alerted_at" datetime,
-  "tenant_name" varchar,
-  "aws_account_id" varchar,
-  "enforcement_status" varchar,
-  foreign key("user_id") references "users"("id") on delete cascade on update no action,
-  foreign key("client_id") references "clients"("id") on delete cascade
-);
-CREATE UNIQUE INDEX "email_credentials_client_id_type_unique" on "email_credentials"(
-  "client_id",
-  "type"
-);
-CREATE INDEX "email_credentials_user_id_index" on "email_credentials"(
-  "user_id"
-);
 CREATE TABLE IF NOT EXISTS "email_identities"(
   "id" integer primary key autoincrement not null,
   "user_id" integer not null,
@@ -904,6 +860,55 @@ CREATE UNIQUE INDEX "user_storage_settings_user_id_unique" on "user_storage_sett
   "user_id"
 );
 CREATE UNIQUE INDEX "users_google_id_unique" on "users"("google_id");
+CREATE TABLE IF NOT EXISTS "email_credentials"(
+  "id" integer primary key autoincrement not null,
+  "user_id" integer not null,
+  "type" varchar not null default('ses'),
+  "access_key" text,
+  "secret_key" text,
+  "region" varchar not null default('us-east-1'),
+  "configuration_set_name" varchar,
+  "configuration_set_created_at" datetime,
+  "sns_topic_arn" varchar,
+  "sns_subscription_arn" varchar,
+  "sns_subscription_confirmed_at" datetime,
+  "created_at" datetime,
+  "updated_at" datetime,
+  "production_access_enabled" tinyint(1) not null default('0'),
+  "sending_enabled" tinyint(1) not null default('1'),
+  "max_24_hour_send" integer not null default('200'),
+  "max_send_rate" integer not null default('1'),
+  "sent_last_24_hours" integer not null default('0'),
+  "quota_fetched_at" datetime,
+  "client_id" integer not null,
+  "open_tracking_enabled" tinyint(1) not null default('1'),
+  "click_tracking_enabled" tinyint(1) not null default('1'),
+  "custom_tracking_domain" varchar,
+  "custom_tracking_domain_verified_at" datetime,
+  "can_create_template" tinyint(1) not null default('0'),
+  "can_delete_template" tinyint(1) not null default('0'),
+  "can_send_bulk_email" tinyint(1) not null default('0'),
+  "can_send_email" tinyint(1) not null default('0'),
+  "permissions_checked_at" datetime,
+  "permissions_alert_count" integer not null default('0'),
+  "permissions_alerted_at" datetime,
+  "tenant_name" varchar,
+  "aws_account_id" varchar,
+  "enforcement_status" varchar,
+  "role_arn" varchar,
+  foreign key("client_id") references "clients"("id") on delete cascade on update no action,
+  foreign key("user_id") references "users"("id") on delete cascade on update no action
+);
+CREATE UNIQUE INDEX "email_credentials_client_id_type_unique" on "email_credentials"(
+  "client_id",
+  "type"
+);
+CREATE INDEX "email_credentials_user_id_index" on "email_credentials"(
+  "user_id"
+);
+CREATE UNIQUE INDEX "clients_aws_external_id_unique" on "clients"(
+  "aws_external_id"
+);
 CREATE INDEX "va_contact_steps_status_wait_until_index" on "visual_automation_contact_steps"(
   "status",
   "wait_until"
@@ -1059,14 +1064,15 @@ INSERT INTO migrations VALUES(112,'2026_11_17_000003_add_deactivated_at_to_users
 INSERT INTO migrations VALUES(113,'2026_11_18_000001_add_client_foreign_keys',1);
 INSERT INTO migrations VALUES(114,'2026_11_19_171019_add_last_dispatched_contact_id_to_newsletters_table',1);
 INSERT INTO migrations VALUES(115,'2026_11_24_000001_add_google_id_to_users_table',1);
-INSERT INTO migrations VALUES(116,'2026_12_17_000001_add_next_check_at_to_visual_automation_contact_steps_table',1);
-INSERT INTO migrations VALUES(117,'2026_12_17_100000_add_reentry_to_visual_automations',1);
-INSERT INTO migrations VALUES(118,'2026_12_17_200000_create_visual_automation_emails_table',1);
-INSERT INTO migrations VALUES(119,'2026_12_18_154230_add_setup_guide_hidden_at_to_users_table',1);
-INSERT INTO migrations VALUES(120,'2026_12_21_100000_add_link_name_and_client_details_to_contact_mail_clicks_table',1);
-INSERT INTO migrations VALUES(121,'2026_12_22_042959_add_exit_reason_to_visual_automation_enrollments_table',1);
-INSERT INTO migrations VALUES(122,'2026_12_22_120000_add_start_depth_to_visual_automation_enrollments_table',1);
-INSERT INTO migrations VALUES(123,'2026_12_29_150000_add_record_indexes_to_contact_pivot_tables',1);
-INSERT INTO migrations VALUES(124,'2026_12_31_000001_add_email_key_to_contacts_table',1);
-INSERT INTO migrations VALUES(125,'2027_01_01_000001_add_legacy_placeholders_to_messages_table',1);
+INSERT INTO migrations VALUES(116,'2026_11_25_043224_add_aws_role_to_email_credentials_table',1);
+INSERT INTO migrations VALUES(117,'2026_12_17_000001_add_next_check_at_to_visual_automation_contact_steps_table',1);
+INSERT INTO migrations VALUES(118,'2026_12_17_100000_add_reentry_to_visual_automations',1);
+INSERT INTO migrations VALUES(119,'2026_12_17_200000_create_visual_automation_emails_table',1);
+INSERT INTO migrations VALUES(120,'2026_12_18_154230_add_setup_guide_hidden_at_to_users_table',1);
+INSERT INTO migrations VALUES(121,'2026_12_21_100000_add_link_name_and_client_details_to_contact_mail_clicks_table',1);
+INSERT INTO migrations VALUES(122,'2026_12_22_042959_add_exit_reason_to_visual_automation_enrollments_table',1);
+INSERT INTO migrations VALUES(123,'2026_12_22_120000_add_start_depth_to_visual_automation_enrollments_table',1);
+INSERT INTO migrations VALUES(124,'2026_12_29_150000_add_record_indexes_to_contact_pivot_tables',1);
+INSERT INTO migrations VALUES(125,'2026_12_31_000001_add_email_key_to_contacts_table',1);
+INSERT INTO migrations VALUES(126,'2027_01_01_000001_add_legacy_placeholders_to_messages_table',1);
 COMMIT;
