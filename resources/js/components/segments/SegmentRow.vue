@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import { PhArchive, PhArrowCounterClockwise } from '@phosphor-icons/vue';
 import { computed } from 'vue';
 
@@ -93,16 +93,6 @@ const navigate = (): void => {
     router.visit(props.viewUrl);
 };
 
-/** Opens the segment only when the key event starts on the row itself. */
-const navigateFromRow = (event: KeyboardEvent): void => {
-    if (event.target !== event.currentTarget) {
-        return;
-    }
-
-    event.preventDefault();
-    navigate();
-};
-
 const onHover = (event: Event, on: boolean): void => {
     (event.currentTarget as HTMLElement).style.backgroundColor = on
         ? 'var(--bm-surface-2)'
@@ -124,24 +114,22 @@ const onArchiveAction = (event: Event): void => {
 
 <template>
     <tr
-        class="group cursor-pointer transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        class="group cursor-pointer transition-colors has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-ring"
         style="border-bottom: 1px solid var(--bm-border)"
-        tabindex="0"
-        role="button"
         @click="navigate"
-        @keydown.enter="navigateFromRow"
-        @keydown.space="navigateFromRow"
         @mouseenter="(e) => onHover(e, true)"
         @mouseleave="(e) => onHover(e, false)"
     >
         <td class="px-4 py-3">
             <div class="flex flex-col gap-0.5">
-                <span
-                    class="truncate text-[13px] font-medium"
+                <Link
+                    :href="viewUrl"
+                    class="truncate text-[13px] font-medium outline-none"
                     style="color: var(--bm-text-1)"
+                    @click.stop
                 >
                     {{ segment.name }}
-                </span>
+                </Link>
                 <span
                     v-if="segment.description"
                     class="truncate text-xs"

@@ -36,6 +36,7 @@ use App\Http\Controllers\Api\WebhookEndpointTestController;
 use App\Http\Controllers\SequenceStepContactMailExportController;
 use App\Http\Middleware\EnforceAccessLevel;
 use App\Http\Middleware\EnforceReadAccess;
+use App\Http\Middleware\RefuseUnreadableApiInput;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -53,7 +54,7 @@ Route::pattern('sequenceStepId', '[0-9]+');
 Route::pattern('projectId', '[0-9]+');
 Route::pattern('visualAutomationId', '[0-9]+');
 
-Route::middleware(['auth:sanctum', EnforceAccessLevel::class, 'throttle:api'])
+Route::middleware(['auth:sanctum', EnforceAccessLevel::class, 'throttle:api', RefuseUnreadableApiInput::class])
     ->prefix('v1')
     ->name('api.v1.')
     ->group(function (): void {

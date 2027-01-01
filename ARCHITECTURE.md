@@ -291,6 +291,7 @@ An action is a small class with one public method, for example `CreateMailList`,
 | `VisualAutomationEngine` | Enrolls contacts and processes the nodes of a visual automation. |
 | `VisualAutomationActions` | Runs the `webhook`, `set_attribute` and `remove_from_sequence` actions of a visual automation for one contact. |
 | `VisualAutomationEmailSender` | Sends the email of a `send_email` node to one contact, with the sequence send rules and a fixed failure reason. |
+| `SequenceAnalyticsService` | Counts the contacts and the mails of a sequence and its steps. Read [Sequence statistics](#sequence-statistics). |
 | `LinkClickReport` | Groups the clicks of one newsletter or one sequence step by link. Read [Named links and the link report](#named-links-and-the-link-report). |
 | `VisualAutomationEmailStats` | Counts the sent, delivered, opened, clicked, bounced, unsubscribed and failed contacts of each `send_email` node. |
 | `VisualAutomationConditionEvaluator` | Evaluates the engagement, attribute, segment and random split conditions of a visual automation. |
@@ -320,13 +321,24 @@ An action is a small class with one public method, for example `CreateMailList`,
 
 Other jobs are `ProcessContactImportBatchJob`, `BackfillTopicSubscribersJob` and `SyncContactToByomailerList`. The last job adds a new user to a list in another BYOMailer instance, only when `BYOMAILER_API_URL` and the related settings exist.
 
-Horizon runs on Redis. `config/horizon.php` has one supervisor for each queue: `default`, `newsletter`, `sequences`, `automations`, `ses-events`, `tracking-domains` and `webhooks`. Only the owner can open `/horizon`.
+Horizon runs on Redis. Only the owner can open `/horizon`. `config/horizon.php` has two supervisors, because each supervisor and each idle worker uses approximately 50 MB of memory:
+
+| Supervisor | Queues, in the order that a worker reads them | Workers |
+|------------|-----------------------------------------------|---------|
+| `sending` | `newsletter` | 1 to `HORIZON_SENDING_MAX_PROCESSES` (2) |
+| `background` | `ses-events`, `automations`, `sequences`, `tracking-domains`, `default`, `webhooks` | 2 to `HORIZON_BACKGROUND_MAX_PROCESSES` (4) |
+
+The newsletters have their own supervisor, because the chunks that wait for the send rate stay in the queue during the full send. In `background`, the queues with short jobs come first. While a large import runs in `default`, the webhooks wait.
+
+A supervisor gives its `tries` and `timeout` to a job that sets none. If the timeout of the queue is shorter, set `$timeout` in the job. `HorizonSupervisorsTest` fails when a queue has no supervisor, or when a job can run longer than the limit of its queue.
 
 ### Events and listeners
 
 The contact events are `ContactSubscribed`, `ContactUnsubscribed`, `ContactResubscribed`, `ContactListsSynced`, `ContactTagsSynced`, `ContactSequencesSynced`, `ContactSequenceFinished` and `ContactAttributesChanged`. The campaign events are `NewsletterSent` and `SequenceStepSent`.
 
 Laravel finds the listeners in `app/Listeners`. The listeners run the automations and enroll contacts in visual automations. They also schedule the first sequence step, remove contacts that no longer match the sequence filters, and send the outgoing webhooks. `EventListenerRegistrationTest` counts the listeners of each event.
+
+An event queues a job only when the job has work. A sync that adds and removes no list or tag fires no event. The listeners that enroll contacts need a live visual automation of the client. `AdvanceVisualAutomationOnSequenceFinished` needs an active enrollment of the contact, and `WebhookEventListener` needs an active endpoint. `shouldQueue()` reads the database for each event. It uses no cache, so a new automation or endpoint gets the next event.
 
 ### Support (`app/Support`)
 
@@ -425,11 +437,26 @@ Newsletter chunks and sequence mails go through the `ses-sending` rate limiter. 
 
 An A/B test sends variant A and variant B to two halves of the audience. The status is then `ab_testing`. `PickAbTestWinner` records the winner, sends no email and fires `newsletter.sent`.
 
+The newsletter list (`GET /newsletters`) gets one `NewsletterSummaryResource` for each newsletter. This resource has no body and no metrics. The metrics come after the list, in the deferred prop `metrics`, with the newsletter id as the key.
+
+`NewsletterListMetrics` makes this prop. An old newsletter is `sent` or `failed`, and its send ended more than 7 days ago. The cache keeps the metrics of the old newsletters for 24 hours for each client. The metrics of the other newsletters are live.
+
+The API list (`GET /api/v1/newsletters`) reads the ids of one page first. Then it counts the mails of the newsletters on that page only. Its metrics are always live.
+
 ### Sequences
 
 When a contact joins a sequence, `ScheduleFirstSequenceStep` creates the first contact mail with a `scheduled_at` time. `contact-mails:send-due-sequence-steps` runs each minute and claims the due rows. `SendSequenceContactMailJob` sends them. When SES reports the delivery, `ProcessSesEventJob` asks `SequenceStepScheduler` to schedule the next step.
 
 A sequence sends only through its live steps. A contact who does not match the step filters skips that step. A contact who no longer matches the sequence filters leaves the sequence.
+
+#### Sequence statistics
+
+`SequenceAnalyticsService::pageStats()` gives all the numbers of the sequence page. It reads `contact_mails` two times, for any number of steps:
+
+- One query groups the mails by step. A contact has one mail for each step (`contact_mailable_unique`), so the count of mails is also the count of contacts of that step.
+- One query groups the mails by contact and finds the last step that each contact reached. The sequence totals need it, because one contact gets the mails of many steps.
+
+The page loads `stats` and `statusImpact` with `Inertia::defer`. The first response does not read `contact_mails`, so a prefetch from a sequence card does not start these queries.
 
 ### Opt-in
 
@@ -444,6 +471,10 @@ SES sends each event (send, delivery, open, click, bounce, complaint, reject, re
 1. `ses-events:poll` is a long-running process. It reads the queue with long polling and dispatches `ProcessSesEventJob` for each message. Then it deletes the message.
 2. `ProcessSesEventJob` runs on the `ses-events` queue. It finds the clients that own the topic, and looks for the contact mail in those clients only.
 3. The job updates the contact mail. A status never moves back, and a terminal event always wins.
+
+Each event runs in one transaction. `ContactMail::lockWithContact()` locks the contact row first, then the mail row, and reads both again. So the events of one contact run one after the other, and a status comes from the current row. After a deadlock, the transaction runs again, 3 times at most. The Laravel events of the transaction start after the commit, so a retry does not send them two times.
+
+A transaction that changes the mails of one contact must lock the contact first. `SequenceStepScheduler::exitSequence` and the skip of a step in `SendSequenceContactMailJob` use the same order. A `catch` block in such a transaction must throw a deadlock error again, because the database has already rolled back the transaction.
 
 The job also does these steps:
 
@@ -489,10 +520,14 @@ Each email identity has its own open and click tracking flags. SES does the trac
 
 A **custom tracking domain** replaces the SES tracking host in links and in the open pixel:
 
-1. The domain owner points an A record to `TRACKING_PROXY_IP`.
+1. The domain owner adds a CNAME record to `r.<region>.awstrack.me` with the Cloudflare proxy on. Cloudflare serves the certificate, because SES has none for the domain.
 2. `email-identities:check-tracking-domain-dns` runs every 30 minutes. It dispatches `VerifyTrackingDomainJob` for each domain that is not verified.
-3. `TrackingDomainVerifier` makes sure that the A record is correct. Then it sets the domain in the SES tracking options.
-4. The TLS proxy (Caddy with on-demand TLS) calls `GET /tls/ask` with `TRACKING_PROXY_ASK_TOKEN`. The endpoint answers 200 only for a verified domain.
+3. `TrackingDomainVerifier` uses `SesTrackingProbe` to open the domain over HTTPS. SES sends its region in a header. If the region is the region of the credential, the verifier sets the domain in the SES tracking options.
+
+An install can also run a Caddy proxy with on-demand TLS, for domains with no CDN (`deploy/tracking-proxy/Caddyfile`):
+
+1. The domain owner points an A record to `TRACKING_PROXY_IP`. The verifier then uses the proxy and does not use the probe.
+2. Caddy calls `GET /tls/ask` with `TRACKING_PROXY_ASK_TOKEN`. The endpoint answers 200 only for a verified domain, or for a domain that the verifier activates now.
 
 A **custom link domain** serves the unsubscribe and preference links of an identity, for example `links.example.com`:
 
@@ -592,6 +627,15 @@ A visual automation can have goals and exit conditions in `workflow.goals` and `
 | Documentation | `/documentation`, `/documentation/api/*`, `/documentation/guides/*`, `/documentation/postman`, `/documentation/openapi`, `/byomailer-docs.md` | Documentation*Controller |
 
 The dashboard pages are Inertia pages in `resources/js/pages`. Wayfinder makes the route helpers in `resources/js/actions`, `resources/js/routes` and `resources/js/wayfinder`. Git ignores these folders.
+
+### Dashboard statistics
+
+The first response of `GET /dashboard` reads no row of `contact_mails`. `DashboardController` sends the statistics in the deferred prop `stats`. The cache keeps them for 60 seconds for each client.
+
+- One query on `contact_mails_client_sent_at_index` counts the mails. It starts on the first day of the month or 5 days before the 7-day window, whichever is earlier. A delivery or a bounce that comes after this margin is not in the count.
+- The query has an index hint. `delivered_at` is not in the index, so without the hint MySQL reads each mail of the client.
+- The number of unsubscribes counts the contacts that unsubscribed themselves (`contacts.unsubscribed_by_contact`). It does not include the contacts that a user or the app unsubscribed, for example after a hard bounce. The contact growth chart counts all of them.
+- `Newsletter::scopeWithMetricsCounts()` counts the mails of the five latest newsletters with one query.
 
 ### REST API (`routes/api.php`, under `/api/v1`)
 
@@ -702,7 +746,8 @@ A user can connect an S3 or R2 bucket in **Settings > Storage**. When the connec
 | `ses:send-sequence-blocked-digest` | Daily at 09:00 |
 | `geoip:download` | Monday and Thursday at 03:00, only with `MAXMIND_LICENSE_KEY` |
 | `contacts:apply-sunset` | Daily at 04:00 |
-| `model:prune` (`WebhookDelivery`) | Daily |
+| `model:prune` (`WebhookDelivery`, `EmailLog`) | Daily. It deletes the email logs that are older than `EMAIL_LOG_RETENTION_DAYS` (default 90). With 0, it keeps all of them. |
+| `queue:prune-failed --hours=720` | Daily at 05:00. It deletes the failed jobs that are older than 30 days. It does not run with the `null` and `dynamodb` failed job drivers. |
 | `summary:send-weekly` | Hourly on Thursday, Friday and Saturday. It sends on Friday at 17:00 in the time zone of each account. |
 
 `ses-events:poll` is not in the schedule. It is a long-running process, the same as a queue worker.
@@ -718,6 +763,7 @@ Other commands:
 | `contacts:backfill-last-engaged`, `messages:resync-templates` | Backfill and rebuild data. |
 | `email-identities:sync-hostname-origins` | Pin the Cloudflare custom hostnames to the origin server. |
 | `tenancy:orphans` | List the rows with no client. |
+| `byomailer:contacts:duplicates` | List the contacts that have the same email in a different letter case. |
 
 ---
 
@@ -728,7 +774,6 @@ Other commands:
 | PHPUnit (feature and unit) | `tests/Feature`, `tests/Unit` | `php artisan test --parallel` |
 | Vitest (Vue and TypeScript) | `resources/js/**/*.test.ts` | `npm test` |
 | Playwright (end to end) | `tests/e2e` | `npm run test:e2e` |
-| SSR smoke test | `tests/Ssr` | `npm run test:ssr` |
 | Load tests (k6) | `tests/load` | Read `tests/load/README.md` |
 
 `phpunit.xml` uses SQLite, the `sync` queue and the `array` cache. `tests/Concerns` has helpers for SES notifications and the SES send queue. Vitest uses `happy-dom`.
@@ -742,6 +787,7 @@ Other commands:
 - **BelongsToClient trait**: Each resource model uses it. Read [Multi-Tenancy](#multi-tenancy).
 - **HasUuid trait**: Creates the UUID of a model on creation. Public links use the UUID, for example `/unsubscribe/{contactMail}`.
 - **HasProjects trait**: Gives `projects()` and `syncProjects()` to newsletters, sequences, automations and visual automations.
+- **CountsPivotContacts trait**: Counts the contacts of a list, a tag, a topic or a sequence. It counts the pivot rows and does not read `contacts`. Use `withPivotContactsCount()`, not `withCount('contacts')`. A pivot row has the client of its contact, and it goes away when the contact is deleted.
 - **ResolvesSegmentFilters trait**: A newsletter or a sequence reads its audience from its segment, or from its own filters.
 - **Guarded = []**: Models allow mass assignment. FormRequests validate the input.
 - **Enums for statuses and roles**: `app/Enums`, for example `NewsletterStatus`, `SequenceStatus`, `UserRole` and `SesEventType`.

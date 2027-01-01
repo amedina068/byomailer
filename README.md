@@ -58,7 +58,7 @@ HTTPS is automatic. Caddy gets the certificate on the first request. Open and cl
 
 To put the app behind your own proxy, set `CADDY_ENABLED=false` and send the traffic to port 8080. To send the invitations and the password resets, set the `MAIL_*` variables. Read [Reverse proxy and TLS](https://byomailer.com/docs/self-hosting/reverse-proxy-and-tls) and [Configuration](https://byomailer.com/docs/getting-started/configuration).
 
-A version tag (`v0.1.0` and later) publishes the image for `linux/amd64` and `linux/arm64`. Before the first tag, build the image from a clone: `docker build -t ghcr.io/amedina068/byomailer .`
+A version tag (`v0.1.0` and later) publishes the image for `linux/amd64` and `linux/arm64`. To build the image from a clone, run `docker build -t ghcr.io/amedina068/byomailer .`
 
 ## Install with an AI agent
 
@@ -180,11 +180,12 @@ Each command accepts `--json` for scripts and agents.
 |---|---|
 | `byomailer:status` | Shows the version, the database, the queue, the scheduler, the mail driver and the SES status. |
 | `byomailer:doctor` | Finds problems and gives the fix for each, also for SES and SQS. `--fix` applies the safe fixes. |
+| `byomailer:contacts:duplicates` | Lists the contacts that have the same email in a different letter case. It changes nothing. |
 | `byomailer:install` | Creates the owner. Returns a one-time login link. `--with-token` also makes an API token. |
 | `byomailer:token:create` | Makes an API token. `byomailer:token:list` and `byomailer:token:revoke` manage the tokens. |
 | `byomailer:setup-url` | Shows the setup URL again. |
 | `byomailer:user:list` | Lists the users. |
-| `byomailer:user:password` | Sets a new password for a user. |
+| `byomailer:user:password` | Sets a new password for a user, revokes the API tokens of the user, and shows a one-time login link. |
 | `byomailer:mcp:connect` | Prints the line that connects an AI agent. |
 
 Run a command in the container: `docker exec byomailer php artisan byomailer:doctor`.

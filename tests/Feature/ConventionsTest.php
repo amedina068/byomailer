@@ -104,12 +104,12 @@ class ConventionsTest extends TestCase
         'resources/js/components/newsletters/FiltersForm.vue' => 673,
         'resources/js/components/TiptapEditor.vue' => 772,
         'resources/js/pages/contacts/Show.vue' => 1453,
-        'resources/js/pages/Dashboard.vue' => 1035,
+        'resources/js/pages/Dashboard.vue' => 808,
         'resources/js/pages/documentation/api/Newsletters.vue' => 1129,
         'resources/js/pages/documentation/Api.vue' => 737,
         'resources/js/pages/newsletters/Create.vue' => 1526,
         'resources/js/pages/newsletters/Show.vue' => 603,
-        'resources/js/pages/sequences/Show.vue' => 886,
+        'resources/js/pages/sequences/Show.vue' => 762,
         'resources/js/pages/sequences/steps/Show.vue' => 785,
         'resources/js/pages/visual-automations/Show.vue' => 869,
     ];
@@ -339,6 +339,20 @@ class ConventionsTest extends TestCase
 
         $this->assertSame([], $offenders, 'Return one response type from a controller method. Give the other client '
             .'its own controller method or invokable controller: '.implode(', ', $offenders));
+    }
+
+    public function test_contact_counts_do_not_join_the_contacts_table(): void
+    {
+        $offenders = array_values(array_filter(
+            $this->phpFilesIn('app'),
+            fn (string $path): bool => preg_match(
+                '/->(with|load)Count\(\s*(\[[^\]]*)?[\'"]contacts( as \w+)?[\'"]/',
+                file_get_contents($this->app->basePath($path)),
+            ) === 1,
+        ));
+
+        $this->assertSame([], $offenders, 'Use `withPivotContactsCount()` or `pivotContactsCount()` of `CountsPivotContacts`. '
+            .'`withCount(\'contacts\')` reads one contact row for each pivot row: '.implode(', ', $offenders));
     }
 
     /**

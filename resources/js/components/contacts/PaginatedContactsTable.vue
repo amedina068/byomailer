@@ -264,11 +264,7 @@ const onRowClick = (event: MouseEvent, id: number): void => {
                         :key="contact.id"
                         class="cursor-pointer transition-colors hover:bg-[var(--bm-surface-2)] focus-visible:outline-none"
                         style="border-bottom: 1px solid var(--bm-border)"
-                        role="link"
-                        tabindex="0"
                         @click="onRowClick($event, contact.id)"
-                        @keydown.enter.prevent="navigateToContact(contact.id)"
-                        @keydown.space.prevent="navigateToContact(contact.id)"
                     >
                         <td class="px-4 py-3">
                             <Link

@@ -101,13 +101,13 @@ Add these to the global CSS file, imported BEFORE Tailwind directives.
   --bm-accent-bright-dim: rgba(106, 175, 0, 0.08);
 
   /* Semantic colors — saturated but not neon */
-  --bm-success:      #1A8A4A;
+  --bm-success:      #167840;
   --bm-success-dim:  rgba(26, 138, 74, 0.06);
   --bm-success-light: #E8F5EE;   /* bg tint for success banners */
-  --bm-error:        #DC3030;
+  --bm-error:        #CC2828;
   --bm-error-dim:    rgba(220, 48, 48, 0.05);
   --bm-error-light:  #FDF0F0;
-  --bm-warning:      #A86E00;
+  --bm-warning:      #8F5E00;
   --bm-warning-dim:  rgba(168, 110, 0, 0.06);
   --bm-warning-light: #FFF8EB;
   --bm-info:         #2563EB;
@@ -140,8 +140,8 @@ Add these to the global CSS file, imported BEFORE Tailwind directives.
   --bm-sidebar-surface: #1A1A1E;
   --bm-sidebar-border:  #2A2A30;
   --bm-sidebar-text-1:  #ECECEC;
-  --bm-sidebar-text-2:  #888888;
-  --bm-sidebar-text-3:  #555555;
+  --bm-sidebar-text-2:  #A0A0A0;
+  --bm-sidebar-text-3:  #7C7C7C;
 }
 ```
 

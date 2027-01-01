@@ -114,6 +114,14 @@
                         }
                     },
                     {
+                        "name": "email",
+                        "in": "query",
+                        "description": "Return only the contact with this full email, in any letter case. To find one contact, use this filter. It is much faster than `search`.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
                         "name": "search",
                         "in": "query",
                         "description": "Return only contacts whose name or email contains this text.",
@@ -531,7 +539,7 @@
         "/lists/{listId}/contacts": {
             "post": {
                 "operationId": "v1.lists.contacts.store",
-                "description": "Adds the contact with this email to the list. If the email is new, the\ncontact is created and the response is 201. If the contact exists, it is\nupdated and the response is 200. When the list has opt-in and the contact is\nnew on the list, the contact gets a confirmation email. A newsletter or a\nsequence reaches the contact through this list only after it confirms. Tags\nin `tags` are created when they do not exist. A new contact with a\nblacklisted email gets 422.\nThe request never changes the subscription. An unsubscribed contact stays\nunsubscribed. To subscribe it again, use the subscribe endpoint.",
+                "description": "Adds the contact with this email to the list. If the email is new, the\ncontact is created and the response is 201. If the contact exists, it is\nupdated and the response is 200. The letter case of the email is not\nimportant: `Ada@example.com` and `ada@example.com` are one contact, and the\ncontact keeps the first text of its email. When the list has opt-in and the contact is\nnew on the list, the contact gets a confirmation email. A newsletter or a\nsequence reaches the contact through this list only after it confirms. Tags\nin `tags` are created when they do not exist. A new contact with a\nblacklisted email gets 422.\nThe request never changes the subscription. An unsubscribed contact stays\nunsubscribed. To subscribe it again, use the subscribe endpoint.",
                 "summary": "Add a contact to a list",
                 "tags": [
                     "Contacts"
@@ -7202,7 +7210,7 @@
         "/visual-automations/{visualAutomationId}/trigger": {
             "post": {
                 "operationId": "v1.visual-automations.trigger",
-                "description": "Starts the automation for one contact through the API trigger of the\nworkflow. Send the id of the contact in `contact_id` or the exact email\nin `email`. The contact starts at the steps after the API trigger. If\nthe workflow has more than one API trigger, the first one starts.\nThe re-entry setting of the automation decides if a contact can enter\nit again. If the contact is in the automation now, or the setting does\nnot let it enter again, the response is 200 and `enrolled` is false.\nThe automation\nmust be live and must have an API trigger, or the response is 422.\nThe limit is 60 requests each minute for each user.",
+                "description": "Starts the automation for one contact through the API trigger of the\nworkflow. Send the id of the contact in `contact_id` or the full email\nin `email`. The contact starts at the steps after the API trigger. If\nthe workflow has more than one API trigger, the first one starts.\nThe re-entry setting of the automation decides if a contact can enter\nit again. If the contact is in the automation now, or the setting does\nnot let it enter again, the response is 200 and `enrolled` is false.\nThe automation\nmust be live and must have an API trigger, or the response is 422.\nThe limit is 60 requests each minute for each user.",
                 "summary": "Start a visual automation for a contact",
                 "tags": [
                     "Visual automations"
@@ -7230,7 +7238,7 @@
                                     "email": {
                                         "type": "string",
                                         "format": "email",
-                                        "description": "The exact email of the contact. Send `contact_id` or `email`, not both.",
+                                        "description": "The full email of the contact. Send `contact_id` or `email`, not both.",
                                         "maxLength": 255
                                     }
                                 }
@@ -8727,9 +8735,14 @@
                                     "type": "array",
                                     "items": {
                                         "type": "string"
-                                    }
+                                    },
+                                    "minItems": 1
                                 }
-                            }
+                            },
+                            "required": [
+                                "category",
+                                "values"
+                            ]
                         },
                         "maxItems": 20
                     }
@@ -9212,9 +9225,14 @@
                                     "type": "array",
                                     "items": {
                                         "type": "string"
-                                    }
+                                    },
+                                    "minItems": 1
                                 }
-                            }
+                            },
+                            "required": [
+                                "category",
+                                "values"
+                            ]
                         },
                         "maxItems": 20
                     }
@@ -9573,9 +9591,14 @@
                                     "type": "array",
                                     "items": {
                                         "type": "string"
-                                    }
+                                    },
+                                    "minItems": 1
                                 }
-                            }
+                            },
+                            "required": [
+                                "category",
+                                "values"
+                            ]
                         },
                         "maxItems": 20
                     },
@@ -10240,9 +10263,14 @@
                                     "type": "array",
                                     "items": {
                                         "type": "string"
-                                    }
+                                    },
+                                    "minItems": 1
                                 }
-                            }
+                            },
+                            "required": [
+                                "category",
+                                "values"
+                            ]
                         },
                         "maxItems": 20
                     },
@@ -10627,6 +10655,15 @@
             "UpdateWebhookEndpointRequest": {
                 "type": "object",
                 "properties": {
+                    "url": {
+                        "type": "string"
+                    },
+                    "events": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
                     "active": {
                         "type": "boolean"
                     },

@@ -24,7 +24,7 @@ class SequenceContentTool extends Tool
 
         $sequence = Sequence::query()
             ->with(['steps.message.emailIdentity', 'steps.message.template'])
-            ->withCount('contacts')
+            ->withPivotContactsCount()
             ->find($validated['sequence_id']);
 
         if (! $sequence) {

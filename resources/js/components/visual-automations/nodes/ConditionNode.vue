@@ -151,7 +151,7 @@ const engagement = computed(() => isEngagement(conditionType.value));
         />
 
         <div class="mt-4 flex items-center justify-between text-xs font-medium">
-            <span class="text-emerald-500">{{ branchLabel(data, 'yes') }}</span>
+            <span class="text-emerald-700">{{ branchLabel(data, 'yes') }}</span>
             <span class="text-red-400">{{ branchLabel(data, 'no') }}</span>
         </div>
     </NodeCard>

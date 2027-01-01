@@ -32,7 +32,9 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
     Route::get('settings', fn () => redirect('/settings/profile'));
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::patch('settings/profile', [ProfileController::class, 'update'])
+        ->middleware('throttle:email-change')
+        ->name('profile.update');
 });
 
 Route::middleware(['auth', EnsureUserIsActive::class, 'verified', EnforceAccessLevel::class])->group(function () {

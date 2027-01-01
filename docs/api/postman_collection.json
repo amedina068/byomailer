@@ -79,6 +79,15 @@
                                 {
                                     "disabled": true,
                                     "description": {
+                                        "content": "Return only the contact with this full email, in any letter case. To find one contact, use this filter. It is much faster than `search`.",
+                                        "type": "text/plain"
+                                    },
+                                    "key": "email",
+                                    "value": "<string>"
+                                },
+                                {
+                                    "disabled": true,
+                                    "description": {
                                         "content": "Return only contacts whose name or email contains this text.",
                                         "type": "text/plain"
                                     },
@@ -165,6 +174,15 @@
                                             },
                                             "key": "topics[]",
                                             "value": "<integer>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "Return only the contact with this full email, in any letter case. To find one contact, use this filter. It is much faster than `search`.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "email",
+                                            "value": "<string>"
                                         },
                                         {
                                             "disabled": true,
@@ -269,6 +287,15 @@
                                         {
                                             "disabled": true,
                                             "description": {
+                                                "content": "Return only the contact with this full email, in any letter case. To find one contact, use this filter. It is much faster than `search`.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "email",
+                                            "value": "<string>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
                                                 "content": "Return only contacts whose name or email contains this text.",
                                                 "type": "text/plain"
                                             },
@@ -369,6 +396,15 @@
                                         {
                                             "disabled": true,
                                             "description": {
+                                                "content": "Return only the contact with this full email, in any letter case. To find one contact, use this filter. It is much faster than `search`.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "email",
+                                            "value": "<string>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
                                                 "content": "Return only contacts whose name or email contains this text.",
                                                 "type": "text/plain"
                                             },
@@ -465,6 +501,15 @@
                                             },
                                             "key": "topics[]",
                                             "value": "<integer>"
+                                        },
+                                        {
+                                            "disabled": true,
+                                            "description": {
+                                                "content": "Return only the contact with this full email, in any letter case. To find one contact, use this filter. It is much faster than `search`.",
+                                                "type": "text/plain"
+                                            },
+                                            "key": "email",
+                                            "value": "<string>"
                                         },
                                         {
                                             "disabled": true,
@@ -1718,7 +1763,7 @@
                     "request": {
                         "name": "Add a contact to a list",
                         "description": {
-                            "content": "Adds the contact with this email to the list. If the email is new, the\ncontact is created and the response is 201. If the contact exists, it is\nupdated and the response is 200. When the list has opt-in and the contact is\nnew on the list, the contact gets a confirmation email. A newsletter or a\nsequence reaches the contact through this list only after it confirms. Tags\nin `tags` are created when they do not exist. A new contact with a\nblacklisted email gets 422.\nThe request never changes the subscription. An unsubscribed contact stays\nunsubscribed. To subscribe it again, use the subscribe endpoint.",
+                            "content": "Adds the contact with this email to the list. If the email is new, the\ncontact is created and the response is 201. If the contact exists, it is\nupdated and the response is 200. The letter case of the email is not\nimportant: `Ada@example.com` and `ada@example.com` are one contact, and the\ncontact keeps the first text of its email. When the list has opt-in and the contact is\nnew on the list, the contact gets a confirmation email. A newsletter or a\nsequence reaches the contact through this list only after it confirms. Tags\nin `tags` are created when they do not exist. A new contact with a\nblacklisted email gets 422.\nThe request never changes the subscription. An unsubscribed contact stays\nunsubscribed. To subscribe it again, use the subscribe endpoint.",
                             "type": "text/plain"
                         },
                         "url": {
@@ -8263,7 +8308,7 @@
                         "method": "POST",
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                            "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
                             "options": {
                                 "raw": {
                                     "headerFamily": "json",
@@ -8302,7 +8347,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -8351,7 +8396,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -8400,7 +8445,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -8449,7 +8494,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -8498,7 +8543,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -8569,7 +8614,7 @@
                         "method": "POST",
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ]\n}",
+                            "raw": "{\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ]\n}",
                             "options": {
                                 "raw": {
                                     "headerFamily": "json",
@@ -8610,7 +8655,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ]\n}",
+                                    "raw": "{\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -8661,7 +8706,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ]\n}",
+                                    "raw": "{\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -8712,7 +8757,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ]\n}",
+                                    "raw": "{\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -8763,7 +8808,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ]\n}",
+                                    "raw": "{\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -8814,7 +8859,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ]\n}",
+                                    "raw": "{\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -9193,7 +9238,7 @@
                         "method": "PATCH",
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                            "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
                             "options": {
                                 "raw": {
                                     "headerFamily": "json",
@@ -9244,7 +9289,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -9305,7 +9350,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -9366,7 +9411,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -9427,7 +9472,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -9488,7 +9533,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -9549,7 +9594,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
+                                    "raw": "{\n  \"title\": \"<string,null>\",\n  \"subject\": \"<string,null>\",\n  \"preview_text\": \"<string,null>\",\n  \"html_content\": \"<string,null>\",\n  \"markdown_content\": \"<string,null>\",\n  \"status\": \"draft\",\n  \"scheduled_at\": \"<string,null-date-time>\",\n  \"email_identity_id\": \"<integer,null>\",\n  \"email_template_id\": \"<integer,null>\",\n  \"ab_test_enabled\": \"<boolean>\",\n  \"subject_b\": \"<string,null>\",\n  \"preview_text_b\": \"<string,null>\",\n  \"html_content_b\": \"<string,null>\",\n  \"markdown_content_b\": \"<string,null>\",\n  \"content_variables\": [\n    \"<string,null>\",\n    \"<string,null>\"\n  ],\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ],\n  \"project_ids\": [\n    \"<integer>\",\n    \"<integer>\"\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -16903,7 +16948,7 @@
                         "method": "PATCH",
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ]\n}",
+                            "raw": "{\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ]\n}",
                             "options": {
                                 "raw": {
                                     "headerFamily": "json",
@@ -16967,7 +17012,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ]\n}",
+                                    "raw": "{\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -17041,7 +17086,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ]\n}",
+                                    "raw": "{\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -17115,7 +17160,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ]\n}",
+                                    "raw": "{\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -17189,7 +17234,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ]\n}",
+                                    "raw": "{\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -17263,7 +17308,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ]\n}",
+                                    "raw": "{\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -17337,7 +17382,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"filters\": [\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"connector\": \"and\",\n      \"category\": \"attributes\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\",\n      \"values\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ]\n}",
+                                    "raw": "{\n  \"filters\": [\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    },\n    {\n      \"category\": \"attributes\",\n      \"values\": [\n        \"<string>\"\n      ],\n      \"connector\": \"and\",\n      \"mode\": \"all\",\n      \"operator\": \"<string>\",\n      \"field\": \"<string>\"\n    }\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -23845,7 +23890,7 @@
                         "method": "PATCH",
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"active\": \"<boolean>\",\n  \"description\": \"<string,null>\"\n}",
+                            "raw": "{\n  \"url\": \"<string>\",\n  \"events\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"active\": \"<boolean>\",\n  \"description\": \"<string,null>\"\n}",
                             "options": {
                                 "raw": {
                                     "headerFamily": "json",
@@ -23896,7 +23941,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"active\": \"<boolean>\",\n  \"description\": \"<string,null>\"\n}",
+                                    "raw": "{\n  \"url\": \"<string>\",\n  \"events\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"active\": \"<boolean>\",\n  \"description\": \"<string,null>\"\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -23957,7 +24002,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"active\": \"<boolean>\",\n  \"description\": \"<string,null>\"\n}",
+                                    "raw": "{\n  \"url\": \"<string>\",\n  \"events\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"active\": \"<boolean>\",\n  \"description\": \"<string,null>\"\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -24018,7 +24063,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"active\": \"<boolean>\",\n  \"description\": \"<string,null>\"\n}",
+                                    "raw": "{\n  \"url\": \"<string>\",\n  \"events\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"active\": \"<boolean>\",\n  \"description\": \"<string,null>\"\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -24079,7 +24124,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"active\": \"<boolean>\",\n  \"description\": \"<string,null>\"\n}",
+                                    "raw": "{\n  \"url\": \"<string>\",\n  \"events\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"active\": \"<boolean>\",\n  \"description\": \"<string,null>\"\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -24140,7 +24185,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"active\": \"<boolean>\",\n  \"description\": \"<string,null>\"\n}",
+                                    "raw": "{\n  \"url\": \"<string>\",\n  \"events\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"active\": \"<boolean>\",\n  \"description\": \"<string,null>\"\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -24201,7 +24246,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"active\": \"<boolean>\",\n  \"description\": \"<string,null>\"\n}",
+                                    "raw": "{\n  \"url\": \"<string>\",\n  \"events\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"active\": \"<boolean>\",\n  \"description\": \"<string,null>\"\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -25560,7 +25605,7 @@
                     "request": {
                         "name": "Start a visual automation for a contact",
                         "description": {
-                            "content": "Starts the automation for one contact through the API trigger of the\nworkflow. Send the id of the contact in `contact_id` or the exact email\nin `email`. The contact starts at the steps after the API trigger. If\nthe workflow has more than one API trigger, the first one starts.\nThe re-entry setting of the automation decides if a contact can enter\nit again. If the contact is in the automation now, or the setting does\nnot let it enter again, the response is 200 and `enrolled` is false.\nThe automation\nmust be live and must have an API trigger, or the response is 422.\nThe limit is 60 requests each minute for each user.",
+                            "content": "Starts the automation for one contact through the API trigger of the\nworkflow. Send the id of the contact in `contact_id` or the full email\nin `email`. The contact starts at the steps after the API trigger. If\nthe workflow has more than one API trigger, the first one starts.\nThe re-entry setting of the automation decides if a contact can enter\nit again. If the contact is in the automation now, or the setting does\nnot let it enter again, the response is 200 and `enrolled` is false.\nThe automation\nmust be live and must have an API trigger, or the response is 422.\nThe limit is 60 requests each minute for each user.",
                             "type": "text/plain"
                         },
                         "url": {

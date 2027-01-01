@@ -155,7 +155,7 @@ class VisualAutomationEmailSender
         return match (true) {
             ! $decision->allowed => $decision->reason ?? EmailSendingGate::SES_SENDING_DISABLED_REASON,
             $this->contactFilterService->isBlacklisted($contact->email, $contact->client_id) => self::BLACKLISTED,
-            $contact->unsubscribed_at !== null => self::UNSUBSCRIBED,
+            $contact->unsubscribed_at !== null || $contact->hasUnsubscribedCopy() => self::UNSUBSCRIBED,
             $contact->sunset_at !== null => self::SUNSET,
             ! $this->permissionChecker->hasAll($user, SesPermissionChecker::SEND_EMAIL) => SesPermissionChecker::FAILURE_REASON,
             default => null,

@@ -113,7 +113,7 @@ function globalResubscribe(): void {
 </script>
 
 <template>
-    <div class="min-h-dvh bg-background px-6 py-12 text-zinc-900 antialiased">
+    <main class="min-h-dvh bg-background px-6 py-12 text-zinc-900 antialiased">
         <Head title="Email preferences" />
 
         <div class="mx-auto max-w-xl space-y-8">
@@ -133,15 +133,14 @@ function globalResubscribe(): void {
                     Choose which emails you want to receive at
                     <span class="font-mono text-zinc-900">{{
                         contact.email
-                    }}</span
-                    >. Turn a topic
+                    }}</span>. Turn a topic
                     <span class="font-semibold text-emerald-700">on</span> to
                     get it,
                     <span class="font-semibold text-zinc-900">off</span> to
                     stop.
                 </p>
                 <p
-                    class="mt-4 font-mono text-xs tracking-wide text-zinc-500 uppercase tabular-nums"
+                    class="mt-4 font-mono text-xs tracking-wide text-zinc-600 uppercase tabular-nums"
                 >
                     <span class="text-zinc-900">{{ subscribedCount }}</span>
                     of
@@ -152,7 +151,7 @@ function globalResubscribe(): void {
 
             <div
                 v-if="topics.length === 0"
-                class="rounded-[var(--bm-radius-md)] border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500"
+                class="rounded-[var(--bm-radius-md)] border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-600"
             >
                 No topics available for your subscriptions.
             </div>
@@ -190,14 +189,14 @@ function globalResubscribe(): void {
                             </span>
                             <span
                                 v-else
-                                class="inline-flex items-center gap-1 text-zinc-500"
+                                class="inline-flex items-center gap-1 text-zinc-600"
                             >
                                 <span
                                     class="size-1.5 rounded-full bg-zinc-400"
                                 />
                                 Paused
                             </span>
-                            <span v-if="topic.list_name" class="text-zinc-400">
+                            <span v-if="topic.list_name" class="text-zinc-600">
                                 · {{ topic.list_name }}
                             </span>
                         </div>
@@ -245,7 +244,7 @@ function globalResubscribe(): void {
 
                 <button
                     type="button"
-                    class="text-left text-xs text-zinc-500 underline-offset-4 transition-colors hover:text-zinc-900 hover:underline sm:text-right"
+                    class="text-left text-xs text-zinc-600 underline-offset-4 transition-colors hover:text-zinc-900 hover:underline sm:text-right"
                     @click="unsubscribeAll"
                 >
                     Turn off all topics
@@ -256,7 +255,7 @@ function globalResubscribe(): void {
                 <button
                     v-if="!unsubscribeAllConfirm && !unsubscribedAll"
                     type="button"
-                    class="text-xs text-zinc-500 underline underline-offset-4 transition-colors hover:text-red-600"
+                    class="text-xs text-zinc-600 underline underline-offset-4 transition-colors hover:text-red-600"
                     @click="unsubscribeAllConfirm = true"
                 >
                     Unsubscribe from all emails
@@ -269,7 +268,7 @@ function globalResubscribe(): void {
                     <button
                         type="button"
                         :disabled="unsubscribingAll"
-                        class="font-semibold text-red-600 underline underline-offset-4 hover:text-red-700 disabled:opacity-50"
+                        class="font-semibold text-red-700 underline underline-offset-4 hover:text-red-800 disabled:opacity-50"
                         @click="globalUnsubscribe"
                     >
                         {{
@@ -278,10 +277,10 @@ function globalResubscribe(): void {
                                 : 'Yes, unsubscribe'
                         }}
                     </button>
-                    <span class="text-zinc-400">·</span>
+                    <span class="text-zinc-600">·</span>
                     <button
                         type="button"
-                        class="text-zinc-500 hover:text-zinc-900"
+                        class="text-zinc-600 hover:text-zinc-900"
                         @click="unsubscribeAllConfirm = false"
                     >
                         Cancel
@@ -295,7 +294,7 @@ function globalResubscribe(): void {
                     <span class="text-emerald-700">
                         You are unsubscribed from all emails.
                     </span>
-                    <span class="text-zinc-400">·</span>
+                    <span class="text-zinc-600">·</span>
                     <button
                         type="button"
                         :disabled="resubscribingAll"
@@ -311,5 +310,5 @@ function globalResubscribe(): void {
                 </div>
             </div>
         </div>
-    </div>
+    </main>
 </template>

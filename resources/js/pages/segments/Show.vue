@@ -99,20 +99,18 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-const sentenceContext = computed(
-    (): FilterSentenceContext => ({
-        lists: props.lists.map((list) => ({ id: list.id, name: list.name })),
-        topics: (props.topics ?? []).map((topic) => ({
-            id: topic.id,
-            name: topic.name,
-            list_name: topic.list_name,
-        })),
-        newsletters: (props.filterNewsletters ?? []).map((newsletter) => ({
-            id: newsletter.id,
-            title: newsletter.title,
-        })),
-    }),
-);
+const sentenceContext = computed((): FilterSentenceContext => ({
+    lists: props.lists.map((list) => ({ id: list.id, name: list.name })),
+    topics: (props.topics ?? []).map((topic) => ({
+        id: topic.id,
+        name: topic.name,
+        list_name: topic.list_name,
+    })),
+    newsletters: (props.filterNewsletters ?? []).map((newsletter) => ({
+        id: newsletter.id,
+        title: newsletter.title,
+    })),
+}));
 
 const filters = computed(() => props.segment.filters ?? []);
 const hasMatches = computed(() => props.matchingCount > 0);
@@ -323,7 +321,13 @@ const goTo = (url: string | null): void => {
                     </p>
                 </div>
 
-                <div v-if="hasMatches" class="mt-4 overflow-x-auto">
+                <div
+                    v-if="hasMatches"
+                    class="mt-4 overflow-x-auto"
+                    role="region"
+                    aria-label="Contacts in this segment"
+                    tabindex="0"
+                >
                     <table class="min-w-full text-sm">
                         <thead
                             class="text-left text-[11px] tracking-wide uppercase"

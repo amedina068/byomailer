@@ -27,7 +27,7 @@ class SequenceStepContactController extends Controller
     {
         $sequence = Sequence::query()
             ->with(['steps'])
-            ->withCount('contacts')
+            ->withPivotContactsCount()
             ->findOrFail($sequenceId);
 
         $sequenceStep = SequenceStep::query()

@@ -206,13 +206,19 @@ class SequenceStepScheduler
      * "sequence finished" automations, for example the removal of a tag that
      * the "added to sequence" automations added. The reason goes on each
      * skipped mail.
+     *
+     * The contact is locked first, as in `ContactMail::lockWithContact()`.
+     * Inside another transaction, only that transaction can run again after a
+     * deadlock.
      */
     public function exitSequence(Contact $contact, Sequence $sequence, string $reason = self::FILTER_EXIT_REASON): void
     {
         DB::transaction(function () use ($contact, $sequence, $reason): void {
+            Contact::withoutGlobalScopes()->whereKey($contact->id)->lockForUpdate()->value('id');
+
             $this->cancelPendingSequenceMails($contact, $sequence->id, $reason);
             $this->completeSequence($contact, $sequence);
-        });
+        }, attempts: 3);
     }
 
     /**

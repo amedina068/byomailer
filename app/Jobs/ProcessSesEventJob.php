@@ -19,9 +19,11 @@ use Carbon\CarbonImmutable;
 use Exception;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -31,12 +33,23 @@ use Throwable;
 
 class ProcessSesEventJob implements ShouldQueue
 {
+    use DetectsConcurrencyErrors;
     use Dispatchable;
     use InteractsWithQueue;
     use Queueable;
     use SerializesModels;
 
+    public int $timeout = 60;
+
     private const string BOUNCE_TYPE_PERMANENT = 'permanent';
+
+    /**
+     * The email log does not keep the full list of headers. It uses much space,
+     * and `mail.commonHeaders` has the sender, the recipient and the subject.
+     *
+     * @var list<string>
+     */
+    private const array HEADER_KEYS = ['mail.headers', 'mail.headersTruncated'];
 
     /**
      * Soft bounces in a row that suppress a contact. A delivery resets the count.
@@ -232,6 +245,10 @@ class ProcessSesEventJob implements ShouldQueue
     }
 
     /**
+     * SES sends many events of one contact at the same moment, for example the
+     * clicks of a link scanner. The transaction locks the contact first, so
+     * these events run one after the other. It runs again after a deadlock.
+     *
      * @param  array<string, mixed>  $event
      * @param  array<int, int>  $clientIds
      */
@@ -255,7 +272,13 @@ class ProcessSesEventJob implements ShouldQueue
             return;
         }
 
-        Tenant::run($contactMail->client_id, fn () => DB::transaction(fn () => $this->applyEvent($contactMail, $type, $event)));
+        Tenant::run($contactMail->client_id, fn () => DB::transaction(function () use ($contactMail, $type, $event): void {
+            $currentMail = $contactMail->lockWithContact();
+
+            if ($currentMail) {
+                $this->applyEvent($currentMail, $type, $event);
+            }
+        }, attempts: 3));
     }
 
     /**
@@ -404,7 +427,8 @@ class ProcessSesEventJob implements ShouldQueue
     /**
      * Mails sent since the UUID tag carry `contact_mail_uuid`. Mails sent before
      * it carry the integer `contact_mail_id`. Both lookups stay inside the
-     * clients that own the topic.
+     * clients that own the topic. The mail has only the columns that
+     * `lockWithContact()` needs. The transaction reads the full row.
      *
      * @param  array<string, mixed>  $event
      * @param  array<int, int>  $clientIds
@@ -412,7 +436,7 @@ class ProcessSesEventJob implements ShouldQueue
     private function findContactMail(array $event, array $clientIds): ?ContactMail
     {
         $query = ContactMail::withoutGlobalScopes()
-            ->with(['contact' => fn ($contacts) => $contacts->withoutGlobalScopes()])
+            ->select(['id', 'client_id', 'contact_id'])
             ->whereIn('client_id', $clientIds);
 
         $uuid = data_get($event, 'mail.tags.contact_mail_uuid.0');
@@ -601,6 +625,10 @@ class ProcessSesEventJob implements ShouldQueue
     }
 
     /**
+     * The caller saves the mail. An error of the location does not lose the
+     * open. A deadlock is different: the database has already rolled back the
+     * transaction, so the error must go up to `DB::transaction()`.
+     *
      * @param  array<string, mixed>  $event
      */
     private function recordOpenGeoData(ContactMail $contactMail, array $event): void
@@ -619,7 +647,7 @@ class ProcessSesEventJob implements ShouldQueue
 
             $geo = $this->geoIpService->lookup($ipAddress);
 
-            $contactMail->update([
+            $contactMail->fill([
                 'open_ip_address' => $ipAddress,
                 'open_user_agent' => $userAgent,
                 'open_timezone' => $geo['timezone'],
@@ -634,6 +662,10 @@ class ProcessSesEventJob implements ShouldQueue
                 ]));
             }
         } catch (Exception $e) {
+            if ($this->causedByConcurrencyError($e)) {
+                throw $e;
+            }
+
             report($e);
         }
     }
@@ -668,10 +700,14 @@ class ProcessSesEventJob implements ShouldQueue
                 ->where('message_id', $messageId)
                 ->update([
                     'status' => $status,
-                    'sns_payload' => json_encode($event),
+                    'sns_payload' => json_encode(Arr::except($event, self::HEADER_KEYS)),
                     'updated_at' => now(),
                 ]);
         } catch (Throwable $e) {
+            if ($this->causedByConcurrencyError($e)) {
+                throw $e;
+            }
+
             Log::error('ProcessSesEventJob: failed to update email log', [
                 'error' => $e->getMessage(),
             ]);

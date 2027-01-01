@@ -3,7 +3,7 @@
 # One image runs all of BYOMailer. s6-overlay keeps these processes running:
 #   - NGINX and PHP-FPM (the web server), from serversideup/php
 #   - the queue worker (queue:work, or Horizon when QUEUE_CONNECTION=redis)
-#   - the scheduler (schedule:work)
+#   - the scheduler (schedule:run each minute)
 #   - the SES events poller, only when the SQS settings are set
 #   - Caddy with automatic HTTPS, only when APP_DOMAIN is set
 #
@@ -90,6 +90,16 @@ COPY deploy/docker/mysql-client.cnf /etc/mysql/conf.d/byomailer-client.cnf
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
 COPY deploy/docker/Caddyfile /etc/caddy/Caddyfile
 
+# Write the hidden URLs of access-log.conf to the access log. The build stops if
+# the log format of the base image changes.
+COPY deploy/docker/access-log.conf /etc/nginx/conf.d/access-log.conf
+RUN sed -i \
+        -e 's|"$request" |"$request_method $logged_uri $server_protocol" |' \
+        -e 's|"$http_referer"|"$logged_referer"|' \
+        /etc/nginx/nginx.conf.template \
+    && grep -q '"$request_method $logged_uri $server_protocol"' /etc/nginx/nginx.conf.template \
+    && grep -q '"$logged_referer"' /etc/nginx/nginx.conf.template
+
 # The image entrypoint runs these scripts at start, before s6 starts the
 # services: 05 prepares /data, 50 (serversideup) runs the migrations, and 60
 # makes the storage link.
@@ -116,6 +126,9 @@ USER www-data
 # The defaults for one container with SQLite. Each value can change with -e.
 # APP_URL has no default here: config/app.php derives it from APP_DOMAIN, or
 # uses http://localhost:8080.
+#
+# PHP-FPM uses OPcache. The PHP commands do not: they do not share the cache, so
+# each command fills its own copy, uses more memory and starts more slowly.
 ENV APP_NAME=BYOMailer \
     APP_ENV=production \
     APP_DEBUG=false \
@@ -128,12 +141,12 @@ ENV APP_NAME=BYOMailer \
     CACHE_STORE=file \
     SESSION_DRIVER=file \
     MAIL_MAILER=log \
-    INERTIA_SSR_ENABLED=false \
     AUTORUN_ENABLED=true \
     AUTORUN_LARAVEL_MIGRATION_ISOLATION=true \
     AUTORUN_LARAVEL_MIGRATION_TIMEOUT=300 \
     BYOMAILER_PREPARE_ON_START=true \
     PHP_OPCACHE_ENABLE=1 \
+    PHP_OPCACHE_ENABLE_CLI=0 \
     HEALTHCHECK_PATH=/up \
     SHOW_WELCOME_MESSAGE=false
 
@@ -144,8 +157,19 @@ COPY --from=assets --chown=www-data:www-data /var/www/html/public/build ./public
 RUN composer dump-autoload --no-dev --optimize \
     && mkdir -p storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
 
+# The version that byomailer:status shows. The publish workflow gives the
+# version of the release. A local build has the version "dev", or a value that
+# you set with --build-arg APP_VERSION=1.2.3. These lines are near the end, so
+# that a new version does not build the other layers again.
+ARG APP_VERSION=dev
+ENV APP_VERSION=${APP_VERSION}
+
 VOLUME ["/data"]
 EXPOSE 8080 80 443
+
+# The base image sets SIGQUIT, and s6 (process 1) ignores it. With SIGTERM, s6
+# stops the services, and the queue worker can finish its job.
+STOPSIGNAL SIGTERM
 
 # A new MySQL database loads database/schema/mysql-schema.sql, so the first
 # start takes less than a minute. The start period allows for a slow disk.

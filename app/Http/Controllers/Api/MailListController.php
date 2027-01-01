@@ -33,7 +33,8 @@ class MailListController extends Controller
 
         $lists = MailList::query()
             ->latest('id')
-            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))))
+            ->withQueryString();
 
         return MailListResource::collection($lists);
     }

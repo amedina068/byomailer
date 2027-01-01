@@ -307,4 +307,54 @@ class TeamManagementTest extends TestCase
 
         $this->assertSame(UserRole::Viewer, $member->fresh()->role);
     }
+
+    public function test_an_admin_cannot_archive_the_owner_of_the_instance(): void
+    {
+        $owner = User::factory()->create(['role' => UserRole::Admin, 'is_owner' => true]);
+        $owner->createToken('cli');
+        $admin = User::factory()->for($owner->client)->create(['role' => UserRole::Admin]);
+
+        $this->actingAs($admin)
+            ->post(route('team.archive', $owner))
+            ->assertSessionHasErrors('member');
+
+        $this->assertNull($owner->fresh()->archived_at);
+        $this->assertSame(1, $owner->tokens()->count());
+    }
+
+    public function test_an_admin_cannot_change_the_role_of_the_owner_of_the_instance(): void
+    {
+        $owner = User::factory()->create(['role' => UserRole::Admin, 'is_owner' => true]);
+        $admin = User::factory()->for($owner->client)->create(['role' => UserRole::Admin]);
+
+        $this->actingAs($admin)
+            ->patch(route('team.update', $owner), ['role' => UserRole::Viewer->value])
+            ->assertSessionHasErrors('role');
+
+        $this->assertSame(UserRole::Admin, $owner->fresh()->role);
+    }
+
+    public function test_the_owner_of_the_instance_can_change_its_own_role(): void
+    {
+        $owner = User::factory()->create(['role' => UserRole::Admin, 'is_owner' => true]);
+        User::factory()->for($owner->client)->create(['role' => UserRole::Admin]);
+
+        $this->actingAs($owner)
+            ->patch(route('team.update', $owner), ['role' => UserRole::Editor->value])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(UserRole::Editor, $owner->fresh()->role);
+    }
+
+    public function test_the_team_page_tells_which_member_is_the_owner_of_the_instance(): void
+    {
+        $owner = User::factory()->create(['role' => UserRole::Admin, 'is_owner' => true, 'created_at' => now()->subDay()]);
+        $admin = User::factory()->for($owner->client)->create(['role' => UserRole::Admin]);
+
+        $this->actingAs($admin)
+            ->get(route('team.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('teamMembers.0.is_owner', true)
+                ->where('teamMembers.1.is_owner', false));
+    }
 }

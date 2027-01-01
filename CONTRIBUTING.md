@@ -77,7 +77,7 @@ npm run test:e2e
 
 `npm run test:e2e` starts the app itself. It does these steps:
 
-1. `tests/e2e/prepare-env.mjs` writes `.env.e2e` from `.env.example`. The file sets a new SQLite file in the temporary folder, the `array` mailer, the `sync` queue, no SSR, and an AWS endpoint on a closed local port.
+1. `tests/e2e/prepare-env.mjs` writes `.env.e2e` from `.env.example`. The file sets a new SQLite file in the temporary folder, the `array` mailer, the `sync` queue, and an AWS endpoint on a closed local port.
 2. `php artisan migrate:fresh --env=e2e --seed --seeder="Database\Seeders\E2eSeeder"` makes a known state. The seeder makes the owner `e2e@example.com` with the password `password`, one tag, and one contact.
 3. `php artisan serve --env=e2e` serves the app on port 8123.
 
@@ -88,6 +88,7 @@ The tests need no `.env` file and no secret. The script keeps the `APP_KEY` of a
 You can change the defaults with these variables:
 
 - `E2E_PORT`: the port of the app. The default is `8123`.
+- `E2E_SETUP_PORT`: the port of the second server, for the setup page. The default is the next port after `E2E_PORT`.
 - `E2E_PHP`: the PHP binary. The default is `php`.
 - `E2E_DATABASE`: the path of the SQLite file.
 - `E2E_BROWSER_CHANNEL`: set it to `chrome` to use the installed Google Chrome instead of the Chromium of Playwright.
@@ -104,7 +105,9 @@ CI=true npm run test:e2e
 
 If a test fails, Playwright writes a trace to `test-results/`. With `CI` set, it also writes an HTML report to `playwright-report/`. When the CI job fails, it uploads the two folders as the `playwright-report` artifact.
 
-The tests do not cover the setup page and the sign-up page. The seeder makes the owner, so the setup page is closed. Registration is off by default. One test makes sure that the setup page answers 404.
+`tests/e2e/accessibility.spec.ts` runs [axe](https://github.com/dequelabs/axe-core) on the public pages, the login, the setup page and the dashboard. It scans each page at desktop width with a light and with a dark operating system, and at phone width. A new fault fails the test. If you add a page, add its address to that file. Do not switch off a rule. If a fault must stay, name it in `KnownFault` with its reason.
+
+The setup page closes when a user exists. For this reason, Playwright starts a second server with an empty database for the scan of the setup page. The tests do not create the owner there. The tests do not cover the sign-up page, because registration is off by default.
 
 ## Code style and checks
 
@@ -138,9 +141,11 @@ CI also runs `composer audit --locked`. The audit reads `composer.lock` and repo
 composer audit --locked
 ```
 
+If you change the `Dockerfile` or a file in `deploy/docker/`, build the image and run `bash tests/docker/image-test.sh byomailer:test 1.2.3`. The test starts the image on an empty volume, and then runs the status and doctor commands. It needs Docker and `jq`. CI runs it on each pull request. To test the upgrade from the last release, run `bash tests/docker/upgrade-test.sh byomailer:test 1.2.3`.
+
 A new push to a pull request cancels the CI run of the old commit. Each push to `main` runs to the end.
 
-If you change `install.sh`, run `shellcheck install.sh`. The installer keeps all its code in functions, and its last line calls `main`. A partial download then runs nothing. Before you open the pull request, run the installer with `--dry-run`.
+If you change `install.sh`, run `shellcheck install.sh` and `bash tests/install/installer-test.sh`. The tests use stub commands, so they need no Docker. The installer keeps all its code in functions, and its last line calls `main`. A partial download then runs nothing. Before you open the pull request, run the installer with `--dry-run`.
 
 If you change the install steps or a `byomailer:` command, also change `README.md` and `INSTALL.md`. `INSTALL.md` gives the steps to an AI agent, so each command and each JSON field in it must be correct.
 

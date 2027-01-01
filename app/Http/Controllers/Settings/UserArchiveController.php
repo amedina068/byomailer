@@ -25,6 +25,8 @@ class UserArchiveController extends Controller
             ]);
         }
 
+        $this->ensureNotOwner($request->user(), $teamMember, 'member');
+
         if ($teamMember->archived_at !== null) {
             return redirect()->route('team.index')->with('success', 'Member already archived.');
         }

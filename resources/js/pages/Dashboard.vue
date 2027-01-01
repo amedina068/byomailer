@@ -2,21 +2,23 @@
 import { Deferred, Head, Link } from '@inertiajs/vue3';
 import {
     PhBookOpen,
-    PhCheckCircle,
-    PhCurrencyDollar,
-    PhCursorClick,
     PhLightning,
     PhListDashes,
     PhPaperPlaneTilt,
     PhUploadSimple,
-    PhUserMinus,
-    PhWarning,
 } from '@phosphor-icons/vue';
 import { computed } from 'vue';
 
 import ContactTable from '@/components/contacts/ContactTable.vue';
 import ContactGrowthChart from '@/components/dashboard/ContactGrowthChart.vue';
+import MonthlySesCostCard, {
+    type MonthlySesCost,
+} from '@/components/dashboard/MonthlySesCostCard.vue';
+import NewslettersEmptyState from '@/components/dashboard/NewslettersEmptyState.vue';
 import SesSetupSteps from '@/components/dashboard/SesSetupSteps.vue';
+import WeeklyStatCards, {
+    type WeeklyStats,
+} from '@/components/dashboard/WeeklyStatCards.vue';
 import NewsletterRow from '@/components/newsletters/NewsletterRow.vue';
 import SequenceCard from '@/components/sequences/SequenceCard.vue';
 import SesPermissionBanner from '@/components/SesPermissionBanner.vue';
@@ -30,7 +32,6 @@ import {
 } from '@/routes/contacts';
 import { create as listsCreate } from '@/routes/lists';
 import {
-    create as newslettersCreate,
     show as newsletterShow,
     index as newslettersIndex,
 } from '@/routes/newsletters';
@@ -81,23 +82,10 @@ interface SequenceSummary {
     created_at?: string | null;
 }
 
-interface WeeklyStats {
-    sent: number;
-    delivered: number;
-    unsubscribed: number;
-    clicked: number;
-    bounced: number;
-}
-
 interface SesQuota {
     max_24_hour_send?: number | null;
     max_send_rate?: number | null;
     sent_last_24_hours?: number | null;
-}
-
-interface MonthlySesCost {
-    emails_sent: number;
-    estimated_cost: number;
 }
 
 interface ContactGrowthPoint {
@@ -117,8 +105,7 @@ const props = defineProps<{
         eventsConfigured: boolean;
         canConfigureEvents: boolean;
     };
-    monthlySesCost: MonthlySesCost;
-    weeklyStats: WeeklyStats;
+    stats?: { monthlySesCost: MonthlySesCost; weeklyStats: WeeklyStats };
     contactGrowth?: ContactGrowthPoint[];
     sesQuota?: SesQuota | null;
     latestNewsletters?: NewsletterSummary[];
@@ -172,49 +159,12 @@ const formatNumber = (value: number | null | undefined): string => {
 
     return value.toLocaleString();
 };
-const statCards = computed(() => [
-    {
-        label: 'Mails sent',
-        value: props.weeklyStats.sent,
-        icon: PhPaperPlaneTilt,
-        color: '--bm-info',
-        bg: 'var(--bm-info-dim)',
-    },
-    {
-        label: 'Delivered',
-        value: props.weeklyStats.delivered,
-        icon: PhCheckCircle,
-        color: '--bm-success',
-        bg: 'var(--bm-success-dim)',
-    },
-    {
-        label: 'Unsubscribes',
-        value: props.weeklyStats.unsubscribed,
-        icon: PhUserMinus,
-        color: '--bm-error',
-        bg: 'var(--bm-error-dim)',
-    },
-    {
-        label: 'Clicks',
-        value: props.weeklyStats.clicked,
-        icon: PhCursorClick,
-        color: '--bm-accent',
-        bg: 'var(--bm-accent-dim)',
-    },
-    {
-        label: 'Bounced',
-        value: props.weeklyStats.bounced,
-        icon: PhWarning,
-        color: '--bm-warning',
-        bg: 'var(--bm-warning-dim)',
-    },
-]);
 </script>
 
 <template>
     <Head title="Dashboard" />
 
-    <AppLayout :breadcrumbs="breadcrumbs">
+    <AppLayout :breadcrumbs="breadcrumbs" title="Dashboard">
         <section class="space-y-6">
             <!-- First run: the SES steps come first. -->
             <SesSetupSteps
@@ -492,141 +442,44 @@ const statCards = computed(() => [
                     </div>
 
                     <!-- Monthly SES Costs -->
-                    <div
-                        class="p-5"
-                        style="
-                            background-color: var(--bm-surface);
-                            border: 1px solid var(--bm-border);
-                            border-radius: var(--bm-radius-md);
-                            box-shadow: var(--bm-shadow-xs);
-                        "
-                    >
-                        <div class="mb-4 flex items-center gap-3">
+                    <Deferred data="stats">
+                        <template #fallback>
                             <div
-                                class="flex h-10 w-10 shrink-0 items-center justify-center"
+                                class="h-40 animate-pulse sm:h-36"
                                 style="
-                                    background-color: var(--bm-accent-dim);
-                                    border-radius: var(--bm-radius);
+                                    background-color: var(--bm-surface);
+                                    border: 1px solid var(--bm-border);
+                                    border-radius: var(--bm-radius-md);
                                 "
-                            >
-                                <PhCurrencyDollar
-                                    :size="20"
-                                    style="color: var(--bm-accent)"
-                                />
-                            </div>
-                            <div>
-                                <h2
-                                    class="text-base font-semibold"
-                                    style="color: var(--bm-text-1)"
-                                >
-                                    Month SES costs
-                                </h2>
-                                <p
-                                    class="text-xs"
-                                    style="color: var(--bm-text-3)"
-                                >
-                                    Estimated at the SES à la carte rate of
-                                    $0.10 per 1,000 emails
-                                </p>
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <p
-                                    class="text-[10px] font-semibold tracking-widest uppercase"
-                                    style="color: var(--bm-text-3)"
-                                >
-                                    Emails sent
-                                </p>
-                                <p
-                                    class="text-2xl font-bold tabular-nums"
-                                    style="
-                                        font-family: var(--bm-font-mono);
-                                        color: var(--bm-text-1);
-                                    "
-                                >
-                                    {{
-                                        formatNumber(
-                                            props.monthlySesCost.emails_sent,
-                                        )
-                                    }}
-                                </p>
-                            </div>
-                            <div>
-                                <p
-                                    class="text-[10px] font-semibold tracking-widest uppercase"
-                                    style="color: var(--bm-text-3)"
-                                >
-                                    Estimated cost
-                                </p>
-                                <p
-                                    class="text-2xl font-bold tabular-nums"
-                                    style="
-                                        font-family: var(--bm-font-mono);
-                                        color: var(--bm-accent);
-                                    "
-                                >
-                                    ${{
-                                        props.monthlySesCost.estimated_cost.toFixed(
-                                            2,
-                                        )
-                                    }}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
+                            />
+                        </template>
+                        <MonthlySesCostCard
+                            v-if="stats"
+                            :cost="stats.monthlySesCost"
+                        />
+                    </Deferred>
                 </div>
 
                 <!-- Weekly Stats -->
-                <div class="grid min-w-0 grid-cols-2 gap-4 lg:grid-cols-5">
-                    <div
-                        v-for="stat in statCards"
-                        :key="stat.label"
-                        class="p-5"
-                        style="
-                            background-color: var(--bm-surface);
-                            border: 1px solid var(--bm-border);
-                            border-radius: var(--bm-radius-md);
-                            box-shadow: var(--bm-shadow-xs);
-                        "
-                    >
-                        <div class="flex items-center gap-3">
+                <Deferred data="stats">
+                    <template #fallback>
+                        <div
+                            class="grid min-w-0 grid-cols-2 gap-4 lg:grid-cols-5"
+                        >
                             <div
-                                class="flex h-10 w-10 shrink-0 items-center justify-center"
-                                :style="{
-                                    backgroundColor: stat.bg,
-                                    borderRadius: 'var(--bm-radius)',
-                                }"
-                            >
-                                <component
-                                    :is="stat.icon"
-                                    :size="20"
-                                    :style="{ color: `var(${stat.color})` }"
-                                />
-                            </div>
-                            <div>
-                                <p
-                                    class="text-[10px] font-semibold tracking-widest uppercase"
-                                    style="color: var(--bm-text-3)"
-                                >
-                                    {{ stat.label }}
-                                </p>
-                                <p
-                                    class="text-2xl font-bold tabular-nums"
-                                    style="
-                                        font-family: var(--bm-font-mono);
-                                        color: var(--bm-text-1);
-                                    "
-                                >
-                                    {{ stat.value }}
-                                </p>
-                            </div>
+                                v-for="n in 5"
+                                :key="n"
+                                class="h-28 animate-pulse"
+                                style="
+                                    background-color: var(--bm-surface);
+                                    border: 1px solid var(--bm-border);
+                                    border-radius: var(--bm-radius-md);
+                                "
+                            />
                         </div>
-                        <p class="mt-2 text-xs" style="color: var(--bm-text-3)">
-                            Last 7 days
-                        </p>
-                    </div>
-                </div>
+                    </template>
+                    <WeeklyStatCards v-if="stats" :stats="stats.weeklyStats" />
+                </Deferred>
 
                 <Deferred data="contactGrowth">
                     <template #fallback>
@@ -764,35 +617,7 @@ const statCards = computed(() => [
                                     </tbody>
                                 </table>
                             </div>
-                            <div
-                                v-else
-                                class="flex flex-col items-center py-8 text-center"
-                            >
-                                <div
-                                    class="mb-3 flex h-12 w-12 items-center justify-center"
-                                    style="
-                                        background-color: var(--bm-elevated);
-                                        border-radius: var(--bm-radius);
-                                    "
-                                >
-                                    <PhPaperPlaneTilt
-                                        :size="24"
-                                        style="color: var(--bm-text-3)"
-                                    />
-                                </div>
-                                <p
-                                    class="mb-4 text-sm"
-                                    style="color: var(--bm-text-3)"
-                                >
-                                    No newsletters yet. Create your first
-                                    campaign to start sending.
-                                </p>
-                                <Button as-child size="sm">
-                                    <Link :href="newslettersCreate().url"
-                                        >Create Newsletter</Link
-                                    >
-                                </Button>
-                            </div>
+                            <NewslettersEmptyState v-else />
                         </div>
                     </div>
                 </Deferred>

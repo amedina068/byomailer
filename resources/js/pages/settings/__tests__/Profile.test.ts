@@ -56,4 +56,25 @@ describe('Profile settings page', () => {
             text.indexOf('Team settings'),
         );
     });
+
+    it('asks for the current password only when the email changes', async () => {
+        const page = mount(Profile, {
+            props: {
+                mustVerifyEmail: true,
+                timezones: ['UTC'],
+                sunsetInactiveDays: null,
+                postalAddress: null,
+                isInstanceOwner: false,
+            },
+        });
+        const password = () => page.find('input[name="current_password"]');
+
+        expect(password().exists()).toBe(false);
+
+        await page.get('input[name="email"]').setValue('new@example.com');
+        expect(password().exists()).toBe(true);
+
+        await page.get('input[name="email"]').setValue('ana@example.com');
+        expect(password().exists()).toBe(false);
+    });
 });

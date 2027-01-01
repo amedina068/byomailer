@@ -64,7 +64,18 @@ You can run the installer again. It replaces the container and keeps the volume.
 
 ### MySQL mode (only if the human asks for it)
 
-The default database is SQLite, and the default queue is the database queue. Use MySQL 8.4, Redis and Horizon only if the human asks for them. Do these steps instead of the installer:
+The default database is SQLite, and the default queue is the database queue. Use MySQL 8.4, Redis and Horizon only if the human asks for them.
+
+The MySQL mode needs much more memory than the SQLite mode. Tell the human before you start. These are the measured values with an empty database, no traffic and no SES events worker:
+
+| Mode | Memory at idle |
+|---|---|
+| SQLite (the default) | approximately 95 MB |
+| MySQL, Redis and Horizon | approximately 510 MB (web container with Horizon 307 MB, MySQL 201 MB, Redis 3 MB) |
+
+The values do not include the operating system and Docker. BYOMailer uses more memory when it sends email. If the server has little free memory, use the SQLite mode.
+
+Do these steps instead of the installer:
 
 ```bash
 git clone https://github.com/amedina068/byomailer.git
@@ -122,6 +133,8 @@ docker exec byomailer php artisan byomailer:doctor --json --no-interaction
 
 On a new instance, the SES checks are `warn`: `ses_credentials`, `ses_region`, `ses_quota`, `ses_identity` and `ses_events`. This is correct. The human connects SES after the first login. Give the human the `fix` of each SES check. The `ses_events` fix comes first, because the AWS connection needs the SQS queue.
 
+If `contact_copies` is `warn`, an old SQLite database has more than one contact for one email. Run `byomailer:contacts:duplicates --json --no-interaction` to list these contacts. The command changes nothing. Show the list to the human.
+
 For a short summary of the instance, run `byomailer:status --json --no-interaction`.
 
 ## 6. Connect the MCP server
@@ -177,6 +190,6 @@ Give the human these items:
 | The browser cannot open the domain | Run `getent hosts <domain>`. It must return the IP address of the server. If not, the DNS record is missing. |
 | No HTTPS certificate | Make sure that ports 80 and 443 are open in the firewall. Caddy needs both. |
 | The setup URL is lost | Run `docker exec byomailer php artisan byomailer:setup-url --json`. |
-| A user cannot log in | Run `docker exec byomailer php artisan byomailer:user:password <email> --generate --json`. |
+| A user cannot log in | CAUTION: The next command revokes all the API tokens of the user. Each integration of the user then needs a new token. Tell the human first. Then run `docker exec byomailer php artisan byomailer:user:password <email> --generate --json`. Give `login_url` to the user. It logs the user in one time, for 15 minutes, also when the login has too many attempts. |
 | `users_without_owner`, exit code `3` | Run `byomailer:user:list --json`. Ask the human which user becomes the owner. |
 | The `ses_events` check is `warn` | The instance does not receive bounces and complaints. Give the human the [SES events guide](https://byomailer.com/docs/self-hosting/ses-events). |

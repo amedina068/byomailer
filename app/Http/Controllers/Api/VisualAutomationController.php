@@ -42,7 +42,8 @@ class VisualAutomationController extends Controller
         $automations = $this->query()
             ->when($request->filled('status'), fn (Builder $query) => $query->where('status', $request->input('status')))
             ->latest('id')
-            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))))
+            ->withQueryString();
 
         return VisualAutomationResource::collection($automations);
     }

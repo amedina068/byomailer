@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\UniqueContactEmail;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreContactRequest extends FormRequest
 {
@@ -29,18 +29,8 @@ class StoreContactRequest extends FormRequest
                 'required',
                 'email',
                 'max:255',
-                Rule::unique('contacts')->where('client_id', $this->user()->client_id),
+                new UniqueContactEmail,
             ],
-        ];
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    public function messages(): array
-    {
-        return [
-            'email.unique' => 'A contact with this email already exists.',
         ];
     }
 }

@@ -1262,18 +1262,6 @@ parameters:
 			path: app/Services/NewsletterTransport.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\ContactMail\:\:\$step_id\.$#'
-			identifier: property.notFound
-			count: 3
-			path: app/Services/SequenceAnalyticsService.php
-
-		-
-			message: '#^Parameter \#1 \$stepIds of method App\\Services\\SequenceAnalyticsService\:\:mailMetricsForStepIds\(\) expects Illuminate\\Support\\Collection\<int, int\>, Illuminate\\Support\\Collection\<int, int\<0, max\>\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Services/SequenceAnalyticsService.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\ContactMail\:\:\$sequence_step_id\.$#'
 			identifier: property.notFound
 			count: 1

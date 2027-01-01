@@ -33,6 +33,7 @@ class UserResource extends JsonResource
             'archived_at' => $this->archived_at,
             'created_at' => $this->created_at,
             'is_current_user' => $request->user()?->id === $this->id,
+            'is_owner' => $this->isOwner(),
         ];
     }
 }

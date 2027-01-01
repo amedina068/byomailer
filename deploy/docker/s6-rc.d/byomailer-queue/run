@@ -7,8 +7,11 @@
 # Set BYOMAILER_QUEUE_WORKER=false when another container runs the worker.
 #
 # The queue list holds each queue of the Horizon supervisors. The SES events
-# come first, so a large newsletter does not hold back the bounces. The test
-# DockerRuntimeFilesTest fails when a Horizon queue is not in the list.
+# come first, so a large newsletter does not hold back the bounces. During a
+# send, the queues after `newsletter` wait until the send is complete. Thus
+# the queues with short jobs are before it, and the imports (`default`) and
+# the webhooks are after it. The test DockerRuntimeFilesTest fails when a
+# Horizon queue is not in the list.
 cd /var/www/html || exit 1
 
 if [ "${BYOMAILER_QUEUE_WORKER:-true}" != "true" ]; then
@@ -34,7 +37,7 @@ case "${QUEUE_CONNECTION:-sync}" in
         [ "${BYOMAILER_QUEUE_VERBOSE:-false}" = "true" ] && quiet=""
         # shellcheck disable=SC2086
         exec php artisan queue:work "${QUEUE_CONNECTION}" $quiet \
-            --queue=ses-events,sequences,newsletter,automations,webhooks,tracking-domains,default \
+            --queue=ses-events,automations,sequences,tracking-domains,newsletter,default,webhooks \
             --sleep=1 --tries=3 --timeout=300 --memory=256 --max-time=3600
         ;;
 esac

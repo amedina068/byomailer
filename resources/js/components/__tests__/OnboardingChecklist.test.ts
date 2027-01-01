@@ -7,13 +7,14 @@ const page = vi.hoisted(() => ({
         auth: { user: { role: 'admin' } },
         onboardingChecklist: {
             completed: 1,
-            total: 3,
+            total: 4,
             steps: [
                 {
                     key: 'aws',
                     label: 'Connect AWS',
                     completed: true,
                     href: '/a',
+                    method: 'get',
                     adminOnly: true,
                 },
                 {
@@ -21,6 +22,7 @@ const page = vi.hoisted(() => ({
                     label: 'Add an email identity',
                     completed: false,
                     href: '/b',
+                    method: 'get',
                     adminOnly: true,
                 },
                 {
@@ -28,6 +30,15 @@ const page = vi.hoisted(() => ({
                     label: 'Create a list',
                     completed: false,
                     href: '/c',
+                    method: 'get',
+                    adminOnly: false,
+                },
+                {
+                    key: 'newsletter',
+                    label: 'Send a newsletter',
+                    completed: false,
+                    href: '/d',
+                    method: 'post',
                     adminOnly: false,
                 },
             ],
@@ -37,8 +48,9 @@ const page = vi.hoisted(() => ({
 
 vi.mock('@inertiajs/vue3', () => ({
     Link: defineComponent({
-        props: ['href'],
-        template: '<a :href="href"><slot /></a>',
+        props: ['href', 'method', 'as'],
+        template:
+            '<component :is="as" :href="href" :data-method="method"><slot /></component>',
     }),
     usePage: () => page,
 }));
@@ -104,4 +116,28 @@ describe('OnboardingChecklist', () => {
             );
         },
     );
+
+    it.each(['admin', 'editor'])(
+        'sends a POST for the step that makes a record for an %s',
+        async (role) => {
+            page.props.auth.user = { role };
+            const wrapper = await mountOpenChecklist();
+            const button = wrapper.get('[data-step="newsletter"] button');
+
+            expect(button.attributes('href')).toBe('/d');
+            expect(button.attributes('data-method')).toBe('post');
+        },
+    );
+
+    it('shows the step that makes a record to a viewer as text', async () => {
+        page.props.auth.user = { role: 'viewer' };
+        const step = (await mountOpenChecklist()).get(
+            '[data-step="newsletter"]',
+        );
+
+        expect(step.find('button').exists()).toBe(false);
+        expect(step.text()).toContain(
+            'Ask an admin or an editor of the account to do this step.',
+        );
+    });
 });

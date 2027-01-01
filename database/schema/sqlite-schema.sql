@@ -667,6 +667,7 @@ CREATE TABLE IF NOT EXISTS "contacts"(
   "soft_bounce_count" integer not null default('0'),
   "last_engaged_at" datetime,
   "sunset_at" datetime,
+  "email_key" varchar as(LOWER(email)),
   foreign key("user_id") references "users"("id") on delete cascade on update no action,
   foreign key("client_id") references "clients"("id") on delete cascade
 );
@@ -929,6 +930,16 @@ CREATE UNIQUE INDEX "va_emails_automation_node_unique" on "visual_automation_ema
   "visual_automation_id",
   "node_id"
 );
+CREATE INDEX "contact_tag_tag_id_index" on "contact_tag"("tag_id");
+CREATE INDEX "contact_list_list_id_index" on "contact_list"("list_id");
+CREATE INDEX "contact_sequence_sequence_id_index" on "contact_sequence"(
+  "sequence_id"
+);
+CREATE INDEX "contacts_client_email_key_index" on "contacts"(
+  "client_id",
+  "email_key",
+  "unsubscribed_at"
+);
 
 INSERT INTO migrations VALUES(1,'0001_01_01_000000_create_users_table',1);
 INSERT INTO migrations VALUES(2,'0001_01_01_000001_create_cache_table',1);
@@ -1049,4 +1060,6 @@ INSERT INTO migrations VALUES(117,'2026_12_17_200000_create_visual_automation_em
 INSERT INTO migrations VALUES(118,'2026_12_21_100000_add_link_name_and_client_details_to_contact_mail_clicks_table',1);
 INSERT INTO migrations VALUES(119,'2026_12_22_042959_add_exit_reason_to_visual_automation_enrollments_table',1);
 INSERT INTO migrations VALUES(120,'2026_12_22_120000_add_start_depth_to_visual_automation_enrollments_table',1);
+INSERT INTO migrations VALUES(121,'2026_12_29_150000_add_record_indexes_to_contact_pivot_tables',1);
+INSERT INTO migrations VALUES(122,'2026_12_31_000001_add_email_key_to_contacts_table',1);
 COMMIT;

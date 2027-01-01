@@ -1,0 +1,23 @@
+# Starts byomailer-scheduler.service at the start of each minute.
+#
+# Install:
+#   sudo cp byomailer-scheduler.service byomailer-scheduler.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now byomailer-scheduler.timer
+#
+# An older version of the service ran `schedule:work` all the time. If you
+# have that version, stop it before you copy the files:
+#   sudo systemctl disable --now byomailer-scheduler.service
+#
+# Run only one scheduler for each instance.
+
+[Unit]
+Description=Run the BYOMailer scheduler each minute
+
+[Timer]
+OnCalendar=*:*:00
+# The default accuracy is one minute, and a run can then start late.
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

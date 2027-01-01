@@ -35,7 +35,8 @@ class EmailTemplateController extends Controller
             ->when(! $request->boolean('archived'), fn ($q) => $q->whereNull('archived_at'))
             ->when($request->has('is_default'), fn ($q) => $q->where('is_default', $request->boolean('is_default')))
             ->latest('id')
-            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))));
+            ->cursorPaginate(max(1, min(100, (int) $request->input('per_page', 25))))
+            ->withQueryString();
 
         return EmailTemplateResource::collection($templates);
     }

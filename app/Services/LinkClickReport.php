@@ -6,6 +6,7 @@ use App\Models\ContactMail;
 use App\Models\ContactMailClick;
 use App\Models\Newsletter;
 use App\Models\SequenceStep;
+use App\Support\ContactLinkMask;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -180,7 +181,7 @@ class LinkClickReport
         $parts = parse_url(trim($url));
 
         if ($parts === false || ! isset($parts['host'])) {
-            return trim($url);
+            return ContactLinkMask::text(trim($url));
         }
 
         $base = strtolower($parts['scheme'] ?? 'https').'://'
@@ -195,8 +196,9 @@ class LinkClickReport
             ->filter(fn (string $pair): bool => $pair !== '' && ! str_starts_with(strtolower($pair), 'utm_'))
             ->implode('&');
 
-        return $base
+        // A link to another site can have the contact page in its query.
+        return ContactLinkMask::text($base
             .($parts['path'] ?? '')
-            .($query !== '' ? '?'.$query : '');
+            .($query !== '' ? '?'.$query : ''));
     }
 }

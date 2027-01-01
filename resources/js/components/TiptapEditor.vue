@@ -535,7 +535,7 @@ const handleDrop = async (event: DragEvent): Promise<void> => {
 
         <div
             v-if="uploadError"
-            class="border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
+            class="border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
         >
             {{ uploadError }}
             <button
